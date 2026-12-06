@@ -246,9 +246,9 @@ A track is scrobbled once it is longer than 30 seconds and the listener heard at
 Available when `LIBREFM_ENABLED=1` or `LISTENBRAINZ_ENABLED=1`. Scrobbling follows the same rules as Last.fm, and a listener can link any combination of the three services.
 
 - `librefm connect` / `librefm disconnect` / `librefm status` / `librefm on` / `librefm off`
-- `listenbrainz connect <token>` / `listenbrainz disconnect` / `listenbrainz status` / `listenbrainz on` / `listenbrainz off`
+- `listenbrainz connect` / `listenbrainz disconnect` / `listenbrainz status` / `listenbrainz on` / `listenbrainz off`
 
-The ListenBrainz token is only accepted in a direct message to the bot or in the dashboard profile. A token posted in a channel is deleted when the bot may delete messages and is never stored.
+`listenbrainz connect` in a community sends you a direct message, and you paste your ListenBrainz token there. The dashboard profile takes the token as well. A token posted in a channel is deleted when the bot may delete messages and is never stored.
 
 ### Guild Config
 

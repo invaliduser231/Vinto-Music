@@ -1,5 +1,6 @@
 import { ValidationError } from '../../core/errors.ts';
 import { createCommand } from './commandHelpers.ts';
+import { buildInfoPayload } from './responseUtils.ts';
 import { relativeTimestamp } from '../fluxerMarkdown.ts';
 import { LastFmApiError } from '../../integrations/lastfm/LastFmClient.ts';
 import {
@@ -148,17 +149,18 @@ async function handleListenBrainzConnect(ctx: CommandContextLike, rawToken: stri
       await ctx.reply.warning(ctx.t('listenbrainz.tokenInChannel'));
       return;
     }
-    await ctx.reply.info(ctx.t('scrobble.connectStart', { service: LISTENBRAINZ_LABEL }), [
-      { name: ctx.t('listenbrainz.connectStep1'), value: LISTENBRAINZ_TOKEN_URL },
-      { name: ctx.t('listenbrainz.connectStep2'), value: `\`${ctx.prefix}listenbrainz connect <token>\`` },
-    ]);
+
+    const sent = await sendListenBrainzDm(ctx, userId);
+    await (sent
+      ? ctx.reply.success(ctx.t('listenbrainz.dmSent'))
+      : ctx.reply.warning(ctx.t('listenbrainz.dmFailed')));
     return;
   }
 
   if (!rawToken) {
     await ctx.reply.info(ctx.t('scrobble.connectStart', { service: LISTENBRAINZ_LABEL }), [
       { name: ctx.t('listenbrainz.connectStep1'), value: LISTENBRAINZ_TOKEN_URL },
-      { name: ctx.t('listenbrainz.connectStep2Dm'), value: `\`${ctx.prefix}listenbrainz connect <token>\`` },
+      { name: ctx.t('listenbrainz.connectStep2Dm'), value: ctx.t('listenbrainz.connectStep2DmValue') },
     ]);
     return;
   }
@@ -179,6 +181,29 @@ async function handleListenBrainzConnect(ctx: CommandContextLike, rawToken: stri
 
   await listenbrainz.accounts.link(userId, userName, token);
   await ctx.reply.success(ctx.t('scrobble.connected', { service: LISTENBRAINZ_LABEL, user: userName }));
+}
+
+async function sendListenBrainzDm(ctx: CommandContextLike, userId: string): Promise<boolean> {
+  if (!ctx.rest?.createDmChannel || !ctx.rest.sendMessage) return false;
+
+  try {
+    const channel = await ctx.rest.createDmChannel(userId) as { id?: unknown } | null;
+    const channelId = String(channel?.id ?? '').trim();
+    if (!channelId) return false;
+
+    await ctx.rest.sendMessage(channelId, buildInfoPayload(
+      ctx,
+      ctx.t('scrobble.connectStart', { service: LISTENBRAINZ_LABEL }),
+      ctx.t('listenbrainz.dmIntro'),
+      [
+        { name: ctx.t('listenbrainz.connectStep1'), value: LISTENBRAINZ_TOKEN_URL },
+        { name: ctx.t('listenbrainz.connectStep2Dm'), value: ctx.t('listenbrainz.connectStep2DmValue') },
+      ],
+    ));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function errorText(err: unknown): string {

@@ -294,6 +294,7 @@ export type CommandContextLike = {
     ) => Promise<unknown>;
     editMessage?: (channelId: string, messageId: string, payload: MessagePayload) => Promise<unknown>;
     deleteMessage?: (channelId: string, messageId: string) => Promise<unknown>;
+    createDmChannel?: (userId: string) => Promise<unknown>;
     getGuildMember?: (guildId: string, userId: string) => Promise<unknown>;
     setGuildMemberDeaf?: (guildId: string, userId: string, deaf: boolean) => Promise<unknown>;
     getGuild?: (guildId: string) => Promise<unknown>;

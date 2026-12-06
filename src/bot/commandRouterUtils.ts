@@ -1,4 +1,5 @@
 import { parseCommand } from '../utils/commandParser.ts';
+import { normalizeListenBrainzToken } from '../integrations/listenbrainz/ListenBrainzClient.ts';
 import type { AllowedMentions, MessageLike, MessagePayload, ReplyOptions, TrackLike } from '../types/core.ts';
 
 interface EmojiPayload {
@@ -69,6 +70,12 @@ export function parseMentionCommand(content: string, botUserId: string | null | 
     if (parsed) return parsed;
   }
   return null;
+}
+
+export function parseDirectMessageToken(content: string | null | undefined) {
+  const token = normalizeListenBrainzToken(content);
+  if (!token) return null;
+  return { name: 'listenbrainz', args: ['connect', token], rawArgs: `connect ${token}` };
 }
 
 export function isDirectBotMention(content: string | null | undefined, botUserId: string | null | undefined): boolean {

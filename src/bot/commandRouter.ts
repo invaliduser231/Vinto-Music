@@ -18,6 +18,7 @@ import {
   isLeftEmoji,
   isRightEmoji,
   normalizeEmojiName,
+  parseDirectMessageToken,
   parseMentionCommand,
   parseSearchPickIndex,
   SEND_PERMISSION_PREFLIGHT_BYPASS,
@@ -358,6 +359,9 @@ export class CommandRouter {
     }
     if (!parsed) {
       parsed = parseMentionCommand(content, this.botUserId);
+    }
+    if (!parsed && !guildId) {
+      parsed = parseDirectMessageToken(content);
     }
     if (!parsed) return;
 

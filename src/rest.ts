@@ -469,6 +469,13 @@ export class RestClient {
     return this.request('POST', `/channels/${channelId}/typing`, { retryUnsafe: true });
   }
 
+  async createDmChannel(userId: string) {
+    return this.request('POST', '/users/@me/channels', {
+      body: { recipient_id: userId },
+      retryUnsafe: false,
+    });
+  }
+
   async sendMessage(channelId: string, payload: MessagePayload | string) {
     const body = normalizeMessagePayload(payload);
 

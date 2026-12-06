@@ -6,6 +6,7 @@ import { CommandRegistry } from '../src/bot/commandRegistry.ts';
 import { createTranslator } from '../src/i18n/index.ts';
 import { ValidationError } from '../src/core/errors.ts';
 import { LastFmApiError } from '../src/integrations/lastfm/LastFmClient.ts';
+import { parseDirectMessageToken } from '../src/bot/commandRouterUtils.ts';
 
 const GUILD_ID = '1474874137937518680';
 const AUTHOR_ID = '100000000000000001';
@@ -93,9 +94,11 @@ function createContext(options: {
   args: string[];
   listenbrainz?: ReturnType<typeof createListenBrainz> | null;
   librefm?: ReturnType<typeof createLibreFm> | null;
+  dmFails?: boolean;
 }) {
   const replies: Array<{ kind: string; text: string; fields: unknown }> = [];
   const deleted: string[] = [];
+  const directMessages: Array<{ channelId: string; payload: unknown }> = [];
   const guildId = options.guildId === undefined ? GUILD_ID : options.guildId;
   const reply = (kind: string) => async (text: string, fields?: unknown) => {
     replies.push({ kind, text, fields: fields ?? null });
@@ -114,6 +117,13 @@ function createContext(options: {
       async deleteMessage(channelId: string, messageId: string) {
         deleted.push(`${channelId}:${messageId}`);
       },
+      async createDmChannel(userId: string) {
+        if (options.dmFails) throw new Error('CANNOT_SEND_MESSAGES_TO_USER');
+        return { id: `dm-${userId}` };
+      },
+      async sendMessage(channelId: string, payload: unknown) {
+        directMessages.push({ channelId, payload });
+      },
     },
     scrobbleAccounts: {
       listenbrainz: options.listenbrainz ?? null,
@@ -127,7 +137,7 @@ function createContext(options: {
     },
   };
 
-  return { context, replies, deleted };
+  return { context, replies, deleted, directMessages };
 }
 
 async function run(name: string, context: unknown) {
@@ -179,15 +189,39 @@ test('a token listenbrainz rejects is not stored', async () => {
   assert.equal(listenbrainz.accounts.linked.size, 0);
 });
 
-test('connect without a token in a channel explains the direct message flow', async () => {
+test('connect in a community sends the instructions by direct message', async () => {
   const listenbrainz = createListenBrainz();
-  const { context, replies, deleted } = createContext({ args: ['connect'], listenbrainz });
+  const { context, replies, deleted, directMessages } = createContext({ args: ['connect'], listenbrainz });
 
   await run('listenbrainz', context);
 
   assert.deepEqual(deleted, []);
-  assert.equal(replies[0]?.kind, 'info');
-  assert.match(JSON.stringify(replies[0]?.fields), /listenbrainz\.org\/settings/);
+  assert.equal(directMessages.length, 1);
+  assert.equal(directMessages[0]?.channelId, `dm-${AUTHOR_ID}`);
+  assert.match(JSON.stringify(directMessages[0]?.payload), /listenbrainz\.org\/settings/);
+  assert.equal(replies[0]?.kind, 'success');
+  assert.equal(listenbrainz.accounts.linked.size, 0);
+});
+
+test('a blocked direct message points to the dashboard instead', async () => {
+  const listenbrainz = createListenBrainz();
+  const { context, replies, directMessages } = createContext({ args: ['connect'], listenbrainz, dmFails: true });
+
+  await run('listenbrainz', context);
+
+  assert.equal(directMessages.length, 0);
+  assert.equal(replies[0]?.kind, 'warning');
+  assert.match(replies[0]?.text ?? '', /dashboard/);
+});
+
+test('a bare token sent by direct message is read as a connect command', () => {
+  assert.deepEqual(parseDirectMessageToken(`  ${TOKEN} `), {
+    name: 'listenbrainz',
+    args: ['connect', TOKEN],
+    rawArgs: `connect ${TOKEN}`,
+  });
+  assert.equal(parseDirectMessageToken('hello there'), null);
+  assert.equal(parseDirectMessageToken(''), null);
 });
 
 test('libre.fm connect hands out an auth link and finishes after approval', async () => {
