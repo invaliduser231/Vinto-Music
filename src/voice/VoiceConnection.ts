@@ -613,23 +613,22 @@ export class VoiceConnection {
     if (!grant.endpoint || !grant.token) throw new Error('Voice server response is missing endpoint or token.');
 
     const previous = this.room;
-    const room = this._createRoom();
-    await room.connect(toVoiceRoomUrl(grant.endpoint), grant.token, {
-      autoSubscribe: this.earrapeProtectionEnabled,
-      dynacast: false,
-    });
     this._stopRemoteAudioMonitoring();
     this._detachRoomListeners();
+    const room = this._createRoom();
     this.room = room;
     this._attachRoomListeners(room);
+    try {
+      await room.connect(toVoiceRoomUrl(grant.endpoint), grant.token, { autoSubscribe: this.earrapeProtectionEnabled, dynacast: false });
+    } finally {
+      await previous?.disconnect?.().catch(() => null);
+      this._detachRoomFfiListener(previous);
+      this._resetRoomPreConnectEvents(previous);
+      this._disposeRoomHandles(previous);
+      previous?.removeAllListeners?.();
+    }
     this.connectionId = grant.connection_id ?? this.connectionId;
     this.logger?.info?.('Moved to the main stage room', { guildId: this.guildId, channelId });
-    if (!previous) return;
-    await previous.disconnect?.().catch(() => null);
-    this._detachRoomFfiListener(previous);
-    this._resetRoomPreConnectEvents(previous);
-    this._disposeRoomHandles(previous);
-    previous.removeAllListeners?.();
   }
 
   _createRoom(): Room {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { RoomEvent } from '@livekit/rtc-node';
 
 import { VoiceConnection } from '../src/voice/VoiceConnection.ts';
 
@@ -21,19 +22,29 @@ function createGateway() {
   };
 }
 
-function createRoom() {
+function createRoom(options: { onConnect?: () => void; failConnect?: boolean } = {}) {
+  const emitter = new EventEmitter();
   return {
+    emitter,
     connectedWith: null as { url: string; token: string } | null,
     disconnected: false,
     async connect(url: string, token: string) {
+      options.onConnect?.();
+      if (options.failConnect) throw new Error('connect failed');
       this.connectedWith = { url, token };
     },
     async disconnect() {
       this.disconnected = true;
     },
-    on() {},
-    off() {},
-    removeAllListeners() {},
+    on(event: string, listener: (...args: unknown[]) => void) {
+      emitter.on(event, listener);
+    },
+    off(event: string, listener: (...args: unknown[]) => void) {
+      emitter.off(event, listener);
+    },
+    removeAllListeners() {
+      emitter.removeAllListeners();
+    },
   };
 }
 
@@ -86,4 +97,32 @@ test('an audience room grant waits for the main room grant from the gateway', as
 
   assert.equal(mainRoom.connectedWith?.token, 'speaker-token');
   assert.equal(connection.room, mainRoom);
+});
+
+test('the old connection being replaced during the move does not trigger a reconnect', async () => {
+  const gateway = createGateway();
+  const connection = new VoiceConnection(gateway as never, 'guild-1', { logger: null });
+  const audienceRoom = createRoom();
+  const mainRoom = createRoom({ onConnect: () => audienceRoom.emitter.emit(RoomEvent.Disconnected, 2) });
+  connection.room = audienceRoom as never;
+  connection.channelId = 'stage-1';
+  connection._attachRoomListeners(audienceRoom as never);
+  connection._createRoom = () => mainRoom as never;
+  let reconnects = 0;
+  connection._handleUnexpectedRoomDisconnect = () => {
+    reconnects += 1;
+  };
+
+  await connection._adoptSpeakerGrant('stage-1', { ...MAIN_GRANT, shard: 1 }, [MAIN_GRANT]);
+
+  assert.equal(reconnects, 0);
+  assert.equal(connection.room, mainRoom);
+});
+
+test('a failed move still leaves the audience room', async () => {
+  const { connection, audienceRoom } = createConnection();
+  connection._createRoom = () => createRoom({ failConnect: true }) as never;
+
+  await assert.rejects(() => connection._adoptSpeakerGrant('stage-1', { ...MAIN_GRANT, shard: 1 }, [MAIN_GRANT]));
+  assert.equal(audienceRoom.disconnected, true);
 });
