@@ -4,13 +4,24 @@ type StageVoiceState = {
   guild_id?: string | null;
   user_id?: string | null;
   channel_id?: string | null;
+  connection_id?: string | null;
   suppress?: boolean | null;
+  self_mute?: boolean | null;
   request_to_speak_timestamp?: string | null;
 };
 
+type StageServerUpdate = {
+  guild_id?: string | null;
+  channel_id?: string | null;
+  connection_id?: string | null;
+  endpoint?: string | null;
+  room?: string | null;
+  shard?: number | null;
+};
+
 type GatewayLike = {
-  on: (event: string, listener: (payload: StageVoiceState) => void) => unknown;
-  off?: (event: string, listener: (payload: StageVoiceState) => void) => unknown;
+  on: (event: string, listener: (payload: StageVoiceState & StageServerUpdate) => void) => unknown;
+  off?: (event: string, listener: (payload: StageVoiceState & StageServerUpdate) => void) => unknown;
 };
 
 type RestLike = {
@@ -52,6 +63,8 @@ export class StageSpeakerService {
   private waiters: Map<string, Set<SpeakerWaiter>>;
   private gateway: GatewayLike | null;
   private listener: ((payload: StageVoiceState) => void) | null;
+  private grantListener: ((payload: StageServerUpdate) => void) | null;
+  private stageGuilds: Set<string>;
 
   constructor(options: StageSpeakerServiceOptions) {
     this.rest = options.rest;
@@ -63,6 +76,8 @@ export class StageSpeakerService {
     this.waiters = new Map();
     this.gateway = null;
     this.listener = null;
+    this.grantListener = null;
+    this.stageGuilds = new Set();
   }
 
   setBotUserId(botUserId: string | null): void {
@@ -81,10 +96,28 @@ export class StageSpeakerService {
       });
     };
     gateway.on('VOICE_STATE_UPDATE', this.listener);
+    this.grantListener = (payload: StageServerUpdate) => this.logStageGrant(payload);
+    gateway.on('VOICE_SERVER_UPDATE', this.grantListener);
+  }
+
+  logStageGrant(payload: StageServerUpdate): void {
+    const guildId = String(payload?.guild_id ?? '').trim();
+    if (!guildId || !this.stageGuilds.has(guildId)) return;
+    this.logger?.info?.('Stage voice grant', {
+      guildId,
+      channelId: payload.channel_id ?? null,
+      connectionId: payload.connection_id ?? null,
+      endpoint: payload.endpoint ?? null,
+      room: payload.room ?? null,
+      shard: payload.shard ?? null,
+    });
   }
 
   stop(): void {
     if (this.gateway && this.listener) this.gateway.off?.('VOICE_STATE_UPDATE', this.listener);
+    if (this.gateway && this.grantListener) this.gateway.off?.('VOICE_SERVER_UPDATE', this.grantListener);
+    this.grantListener = null;
+    this.stageGuilds.clear();
     this.gateway = null;
     this.listener = null;
     this.handled.clear();
@@ -166,8 +199,16 @@ export class StageSpeakerService {
     const role = stageRoleOf(state);
     const previousRole = this.latest.get(guildId)?.role ?? 'none';
     const onStage = role !== 'none' && (role !== 'speaker' || (previousRole !== 'speaker' && previousRole !== 'none'));
-    if (onStage && previousRole !== role) {
-      this.logger?.info?.('Own stage voice state', { guildId, channelId, role });
+    if (onStage) this.stageGuilds.add(guildId);
+    if (role === 'none') this.stageGuilds.delete(guildId);
+    if (this.stageGuilds.has(guildId)) {
+      this.logger?.info?.('Own stage voice state', {
+        guildId,
+        channelId,
+        role,
+        connectionId: state.connection_id ?? null,
+        selfMute: state.self_mute ?? null,
+      });
     }
     this._recordState(guildId, channelId, role);
     if (role === 'none') {

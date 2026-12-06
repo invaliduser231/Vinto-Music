@@ -201,3 +201,26 @@ test('an accepted invite counts as speaker without a gateway echo', async () => 
 
   assert.equal(await wait, true);
 });
+
+test('stage grants are logged without the token, other grants not at all', async () => {
+  const lines: Array<{ message: string; meta: Record<string, unknown> }> = [];
+  const gateway = new EventEmitter();
+  const service = new StageSpeakerService({
+    rest: { async modifyCurrentVoiceState() {} },
+    botUserId: BOT,
+    logger: { info: (message: string, meta?: Record<string, unknown>) => lines.push({ message, meta: meta ?? {} }) } as never,
+  });
+  service.register(gateway as never);
+
+  gateway.emit('VOICE_SERVER_UPDATE', { guild_id: GUILD, channel_id: STAGE, token: 'secret-token', endpoint: 'a.fluxer.media' });
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+  gateway.emit('VOICE_SERVER_UPDATE', { guild_id: GUILD, channel_id: STAGE, token: 'secret-token', endpoint: 'b.fluxer.media', room: 'r', shard: 1 });
+  gateway.emit('VOICE_SERVER_UPDATE', { guild_id: '555555555', channel_id: '666', token: 'secret-token', endpoint: 'c.fluxer.media' });
+
+  const grants = lines.filter((line) => line.message === 'Stage voice grant');
+  assert.equal(grants.length, 1);
+  assert.equal(grants[0]?.meta.endpoint, 'b.fluxer.media');
+  assert.equal(grants[0]?.meta.shard, 1);
+  assert.equal(JSON.stringify(lines).includes('secret-token'), false);
+  service.stop();
+});
