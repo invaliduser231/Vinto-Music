@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.18.3] - 2026-12-06
+
+- Fixes:
+  - stage channels: after a promotion Vinto moves from the audience room to the main room with the new grant, so its audio is published again
+  - the old audience connection is detached before the move, so LiveKit replacing it does not start a reconnect, and it is closed even when the move fails
+  - the own voice state is only logged on stages
+- Voice connection failure description moved next to the other LiveKit room helpers
+- Tests: switching from the audience room to the main room, replaced and failed moves
+
 ## [0.18.2] - 2026-12-06
 
 - Fixes:
