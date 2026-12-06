@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+
+import { VoiceConnection } from '../src/voice/VoiceConnection.ts';
+
+type Grant = { guild_id: string; channel_id: string; connection_id?: string; endpoint: string; token: string; shard?: number | null };
+
+function createGateway() {
+  const emitter = new EventEmitter();
+  return {
+    emitter,
+    joinVoice() {},
+    leaveVoice() {},
+    on(event: string, listener: (...args: unknown[]) => void) {
+      emitter.on(event, listener);
+    },
+    off(event: string, listener: (...args: unknown[]) => void) {
+      emitter.off(event, listener);
+    },
+  };
+}
+
+function createRoom() {
+  return {
+    connectedWith: null as { url: string; token: string } | null,
+    disconnected: false,
+    async connect(url: string, token: string) {
+      this.connectedWith = { url, token };
+    },
+    async disconnect() {
+      this.disconnected = true;
+    },
+    on() {},
+    off() {},
+    removeAllListeners() {},
+  };
+}
+
+function createConnection(gateway = createGateway()) {
+  const connection = new VoiceConnection(gateway as never, 'guild-1', { logger: null });
+  const audienceRoom = createRoom();
+  const mainRoom = createRoom();
+  connection.room = audienceRoom as never;
+  connection.connectionId = 'audience-connection';
+  connection._createRoom = () => mainRoom as never;
+  return { connection, gateway, audienceRoom, mainRoom };
+}
+
+const MAIN_GRANT: Grant = {
+  guild_id: 'guild-1',
+  channel_id: 'stage-1',
+  connection_id: 'main-connection',
+  endpoint: 'main.fluxer.media',
+  token: 'speaker-token',
+  shard: null,
+};
+
+test('a main room grant after promotion moves the connection out of the audience room', async () => {
+  const { connection, audienceRoom, mainRoom } = createConnection();
+
+  await connection._adoptSpeakerGrant('stage-1', { ...MAIN_GRANT, token: 'audience-token', shard: 1 }, [MAIN_GRANT]);
+
+  assert.deepEqual(mainRoom.connectedWith, { url: 'wss://main.fluxer.media', token: 'speaker-token' });
+  assert.equal(connection.room, mainRoom);
+  assert.equal(connection.connectionId, 'main-connection');
+  assert.equal(audienceRoom.disconnected, true);
+});
+
+test('a connection that already sits in the main room keeps it', async () => {
+  const { connection, audienceRoom, mainRoom } = createConnection();
+
+  await connection._adoptSpeakerGrant('stage-1', MAIN_GRANT, []);
+
+  assert.equal(connection.room, audienceRoom);
+  assert.equal(mainRoom.connectedWith, null);
+  assert.equal(audienceRoom.disconnected, false);
+});
+
+test('an audience room grant waits for the main room grant from the gateway', async () => {
+  const { connection, gateway, mainRoom } = createConnection();
+
+  const adopted = connection._adoptSpeakerGrant('stage-1', { ...MAIN_GRANT, token: 'audience-token', shard: 2 }, []);
+  setTimeout(() => gateway.emitter.emit('VOICE_SERVER_UPDATE', MAIN_GRANT), 5);
+  await adopted;
+
+  assert.equal(mainRoom.connectedWith?.token, 'speaker-token');
+  assert.equal(connection.room, mainRoom);
+});

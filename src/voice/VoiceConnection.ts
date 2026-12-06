@@ -12,6 +12,7 @@ import {
 } from '@livekit/rtc-node';
 import {
   disposeHandle,
+  describeConnectFailure,
   disposeParticipantHandles,
   toVoiceRoomUrl,
   type FfiClientEmitterLike,
@@ -101,6 +102,7 @@ type VoiceServerUpdate = {
   connection_id?: string;
   endpoint?: string;
   token?: string;
+  shard?: number | null;
 };
 
 type GatewayConnectionState = {
@@ -528,6 +530,11 @@ export class VoiceConnection {
     const room = new Room();
     this.room = room;
     this._attachRoomListeners(room);
+    const laterGrants: VoiceServerUpdate[] = [];
+    const onLaterGrant = (data: VoiceServerUpdate) => {
+      if (data?.guild_id === this.guildId && (!data.channel_id || data.channel_id === channelId)) laterGrants.push(data);
+    };
+    this.gateway.on('VOICE_SERVER_UPDATE', onLaterGrant);
 
     try {
       await room.connect(roomUrl, token, {
@@ -538,11 +545,14 @@ export class VoiceConnection {
       if (this.awaitSpeaker && !(await this.awaitSpeaker(channelId))) {
         throw new Error(STAGE_SPEAKER_TIMEOUT_MESSAGE);
       }
+      await this._adoptSpeakerGrant(channelId, update, laterGrants);
       await this._ensureAudioTrack();
     } catch (err) {
-      await this._cleanupFailedConnect(room);
+      await this._cleanupFailedConnect(this.room ?? room);
       this._resetGatewayVoiceState();
       throw this._describeConnectFailure(err, endpoint, roomUrl);
+    } finally {
+      this.gateway.off('VOICE_SERVER_UPDATE', onLaterGrant);
     }
 
     const wasConnectedBefore = this._hasConnectedBefore;
@@ -592,36 +602,38 @@ export class VoiceConnection {
   }
 
   _describeConnectFailure(err: unknown, endpoint: string, roomUrl: string): Error {
-    const message = err instanceof Error ? err.message : String(err);
-    let host = roomUrl;
-    try {
-      host = new URL(roomUrl).host || roomUrl;
-    } catch {
-      host = roomUrl;
-    }
-
-    const unresolved = /failed to lookup address information|name or service not known|getaddrinfo/i
-      .test(message);
-
-    this.logger?.error?.('Voice connection failed', {
-      guildId: this.guildId,
-      endpoint,
-      host,
-      unresolvedHost: unresolved,
-      error: message,
+    return describeConnectFailure(err, endpoint, roomUrl, (meta) => {
+      this.logger?.error?.('Voice connection failed', { guildId: this.guildId, ...meta });
     });
+  }
 
-    if (!unresolved) return err instanceof Error ? err : new Error(message);
+  async _adoptSpeakerGrant(channelId: string, initial: VoiceServerUpdate, laterGrants: VoiceServerUpdate[]) {
+    if (initial.shard == null && !laterGrants.length) return;
+    const grant = laterGrants.at(-1) ?? await this._waitForVoiceServer(channelId);
+    if (!grant.endpoint || !grant.token) throw new Error('Voice server response is missing endpoint or token.');
 
-    const hint = `Voice endpoint "${host}" could not be resolved. `
-      + 'The media host is chosen by the Fluxer instance, not by this bot, so it has to be '
-      + 'resolvable and reachable from inside this container. On a self-hosted instance this is '
-      + 'usually an internal or unroutable hostname; check the voice server configuration there '
-      + 'and verify with: docker compose exec app getent hosts '
-      + host.replace(/:\d+$/, '');
-    const wrapped = new Error(`${hint} (${message})`);
-    (wrapped as Error & { cause?: unknown }).cause = err;
-    return wrapped;
+    const previous = this.room;
+    const room = this._createRoom();
+    await room.connect(toVoiceRoomUrl(grant.endpoint), grant.token, {
+      autoSubscribe: this.earrapeProtectionEnabled,
+      dynacast: false,
+    });
+    this._stopRemoteAudioMonitoring();
+    this._detachRoomListeners();
+    this.room = room;
+    this._attachRoomListeners(room);
+    this.connectionId = grant.connection_id ?? this.connectionId;
+    this.logger?.info?.('Moved to the main stage room', { guildId: this.guildId, channelId });
+    if (!previous) return;
+    await previous.disconnect?.().catch(() => null);
+    this._detachRoomFfiListener(previous);
+    this._resetRoomPreConnectEvents(previous);
+    this._disposeRoomHandles(previous);
+    previous.removeAllListeners?.();
+  }
+
+  _createRoom(): Room {
+    return new Room();
   }
 
   async _cleanupFailedConnect(room: Room) {
