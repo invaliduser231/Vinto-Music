@@ -521,6 +521,7 @@ export const de: Catalog = {
   'language.profilesUnavailable': 'Nutzerprofile sind nicht verfügbar.',
 
   'events.nowPlaying': 'Läuft jetzt{channel}: **{title}** ({duration})',
+  'events.inChannel': ' in {channel}',
   'events.trackError': 'Wiedergabefehler bei **{title}**: {error}',
   'events.queueEmpty': 'Die Warteschlange ist leer. {suffix}',
   'events.queueEmptyStay': 'Der 24/7-Modus ist an.',

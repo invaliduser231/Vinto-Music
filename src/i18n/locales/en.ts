@@ -519,6 +519,7 @@ export const en = {
   'language.profilesUnavailable': 'User profiles are not available.',
 
   'events.nowPlaying': 'Now playing{channel}: **{title}** ({duration})',
+  'events.inChannel': ' in {channel}',
   'events.trackError': 'Playback error on **{title}**: {error}',
   'events.queueEmpty': 'Queue is empty. {suffix}',
   'events.queueEmptyStay': '24/7 mode is on.',

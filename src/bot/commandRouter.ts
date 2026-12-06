@@ -739,12 +739,13 @@ export class CommandRouter {
       }
 
       const eventT = createTranslator(await this._resolveGuildLocale(session?.guildId ?? null));
-      const published = await this._publishNowPlaying(session, track, channelId, voiceChannelTag, eventT);
+      const localizedChannelTag = voiceChannelId ? eventT('events.inChannel', { channel: `<#${voiceChannelId}>` }) : '';
+      const published = await this._publishNowPlaying(session, track, channelId, localizedChannelTag, eventT);
       if (!published) {
         await this._safeReply(
           channelId,
           'info',
-          eventT('events.nowPlaying', { channel: voiceChannelTag, title: String(track.title), duration: String(track.duration) }),
+          eventT('events.nowPlaying', { channel: localizedChannelTag, title: String(track.title), duration: String(track.duration) }),
           null,
           null,
           session?.settings?.minimalMode ? { minimalMode: true } : undefined

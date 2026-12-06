@@ -521,6 +521,7 @@ export const ptBR: Catalog = {
   'language.profilesUnavailable': 'Os perfis de usuário não estão disponíveis.',
 
   'events.nowPlaying': 'Tocando agora{channel}: **{title}** ({duration})',
+  'events.inChannel': ' em {channel}',
   'events.trackError': 'Erro de reprodução em **{title}**: {error}',
   'events.queueEmpty': 'A fila está vazia. {suffix}',
   'events.queueEmptyStay': 'O modo 24/7 está ligado.',
