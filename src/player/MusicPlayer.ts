@@ -250,6 +250,7 @@ export class MusicPlayer extends EventEmitter {
   eqPreset: string;
   tempoRatio: number;
   pitchSemitones: number;
+  normalizeEnabled: boolean;
   volumePercent: number;
   streamAppliedVolumePercent: number;
   loopMode: string;
@@ -386,6 +387,7 @@ export class MusicPlayer extends EventEmitter {
     this.eqPreset = 'flat';
     this.tempoRatio = 1.0;
     this.pitchSemitones = 0;
+    this.normalizeEnabled = false;
     this.volumePercent = options.defaultVolumePercent ?? 100;
     this.streamAppliedVolumePercent = 100;
     this.loopMode = LOOP_OFF;

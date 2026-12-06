@@ -155,6 +155,7 @@ export function defaultSettings(config: SessionManagerConfigLike): SessionSettin
     dedupeEnabled: Boolean(config.defaultDedupeEnabled),
     stayInVoiceEnabled: Boolean(config.defaultStayInVoiceEnabled),
     earrapeProtectionEnabled: false,
+    normalizeEnabled: false,
     minimalMode: false,
     autoplayEnabled: Boolean(config.lastfmAutoplayDefaultEnabled),
     volumePercent: toVolumePercent(config.defaultVolumePercent, 100),
@@ -205,6 +206,7 @@ export function settingsFromGuildConfig(
       ? profile.stayInVoiceEnabled
       : toBool(source.stayInVoiceEnabled, fallbackStayInVoiceEnabled),
     earrapeProtectionEnabled: toBool(source.earrapeProtectionEnabled, fallbackEarrapeProtectionEnabled),
+    normalizeEnabled: toBool(source.normalizeEnabled, defaults.normalizeEnabled ?? false),
     minimalMode: toBool(source.minimalMode, defaults.minimalMode ?? false),
     autoplayEnabled: typeof profile.autoplayEnabled === 'boolean'
       ? profile.autoplayEnabled

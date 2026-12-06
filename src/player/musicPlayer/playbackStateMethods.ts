@@ -24,6 +24,7 @@ export type PlaybackStateMethods = {
   setVolumePercent(value: string | number): number;
   setFilterPreset(name: unknown): string;
   setEqPreset(name: unknown): string;
+  setNormalizeEnabled(enabled: unknown): boolean;
   setTempoRatio(value: unknown): number;
   setPitchSemitones(value: unknown): number;
   getAudioEffectsState(): {
@@ -117,6 +118,14 @@ export const playbackStateMethods: PlaybackStateMethods & ThisType<PlaybackState
     this.eqPreset = normalized as EqPresetName;
     this._applyAudioEffectsLive();
     return this.eqPreset;
+  },
+
+  setNormalizeEnabled(this: PlaybackStateRuntime, enabled) {
+    const next = enabled === true;
+    if (this.normalizeEnabled === next) return next;
+    this.normalizeEnabled = next;
+    this._applyAudioEffectsLive();
+    return next;
   },
 
   setTempoRatio(this: PlaybackStateRuntime, value) {

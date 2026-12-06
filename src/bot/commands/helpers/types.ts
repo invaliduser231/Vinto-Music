@@ -29,6 +29,7 @@ export type GuildConfigLike = {
     dedupeEnabled: boolean;
     stayInVoiceEnabled: boolean;
     earrapeProtectionEnabled?: boolean;
+    normalizeEnabled?: boolean;
     minimalMode?: boolean;
     autoplayEnabled?: boolean;
     volumePercent: number;
@@ -84,6 +85,7 @@ export type SessionLike = {
     dedupeEnabled: boolean;
     stayInVoiceEnabled: boolean;
     earrapeProtectionEnabled?: boolean;
+    normalizeEnabled?: boolean;
     minimalMode?: boolean;
     autoplayEnabled?: boolean;
     voteSkipRatio: number;

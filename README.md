@@ -265,6 +265,7 @@ Available when `LIBREFM_ENABLED=1` or `LISTENBRAINZ_ENABLED=1`. Scrobbling follo
 - `247`
 - `dedupe`
 - `earrape [on|off]`
+- `normalize [on|off]` evens out loudness differences between tracks
 - `autoplay [on|off]`
 
 ### Extended Features
@@ -288,6 +289,7 @@ Notes:
 
 - `247` is voice-channel-scoped, not guild-wide.
 - `earrape` is guild-scoped and switches bot voice join behavior: enabled means `self_deaf=false` so remote audio can be analyzed.
+- `normalize` is guild-scoped and off by default. It measures the level of the playing track and steers it towards about -14 dBFS RMS, lowering within half a second and raising over a few seconds, by at most 12 dB down and 9 dB up.
 - Owner-only commands use `BOT_OWNER_USER_ID`.
 
 ## Architecture

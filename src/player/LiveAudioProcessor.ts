@@ -16,6 +16,14 @@ const SHIFTER_DRAIN_FRAMES = 2048;
 const HEADROOM_PROBE_HZ = [30, 60, 90, 120, 180, 250, 350, 500, 700, 1000, 1500, 2000, 3000, 4000, 6000, 8000, 12000, 16000];
 const HEADROOM_ALLOWANCE = 1.1885;
 const LIMITER_THRESHOLD = 31500;
+const NORMALIZE_BLOCK_SAMPLES = 4_800;
+const NORMALIZE_TARGET_MEAN_SQUARE = (32767 * 10 ** (-14 / 20)) ** 2;
+const NORMALIZE_SILENCE_MEAN_SQUARE = (32767 * 10 ** (-50 / 20)) ** 2;
+const NORMALIZE_LOUDNESS_ALPHA = 0.04;
+const NORMALIZE_MIN_GAIN = 10 ** (-12 / 20);
+const NORMALIZE_MAX_GAIN = 10 ** (9 / 20);
+const NORMALIZE_ATTACK = 1 / (0.4 * SAMPLE_RATE);
+const NORMALIZE_RELEASE = 1 / (3 * SAMPLE_RATE);
 const LIMITER_ATTACK = 0.5;
 const LIMITER_RELEASE = 0.00014;
 
@@ -60,6 +68,7 @@ type ProgramTransition = {
 
 type LiveAudioProcessorOptions = {
   volumePercent?: number;
+  normalize?: boolean;
   filterPreset?: string;
   eqPreset?: string;
   tempoRatio?: number;
@@ -397,6 +406,46 @@ class PeakLimiter {
   }
 }
 
+export class LoudnessNormalizer {
+  enabled = false;
+  gain = 1;
+  targetGain = 1;
+  loudness: number | null = null;
+  private blockSum = 0;
+  private blockCount = 0;
+
+  setEnabled(enabled: boolean) {
+    this.enabled = enabled;
+    if (!enabled) this.targetGain = 1;
+  }
+
+  process(left: number, right: number): [number, number] {
+    if (this.enabled) {
+      this.blockSum += (left * left + right * right) / 2;
+      this.blockCount += 1;
+      if (this.blockCount >= NORMALIZE_BLOCK_SAMPLES) this._closeBlock();
+    }
+    if (!this.enabled && this.gain === 1) return [left, right];
+
+    const rate = this.targetGain < this.gain ? NORMALIZE_ATTACK : NORMALIZE_RELEASE;
+    this.gain += (this.targetGain - this.gain) * rate;
+    if (!this.enabled && Math.abs(this.gain - 1) < 0.001) this.gain = 1;
+    return [left * this.gain, right * this.gain];
+  }
+
+  _closeBlock() {
+    const meanSquare = this.blockSum / this.blockCount;
+    this.blockSum = 0;
+    this.blockCount = 0;
+    if (meanSquare < NORMALIZE_SILENCE_MEAN_SQUARE) return;
+
+    this.loudness = this.loudness == null
+      ? meanSquare
+      : this.loudness + (meanSquare - this.loudness) * NORMALIZE_LOUDNESS_ALPHA;
+    this.targetGain = clamp(Math.sqrt(NORMALIZE_TARGET_MEAN_SQUARE / this.loudness), NORMALIZE_MIN_GAIN, NORMALIZE_MAX_GAIN);
+  }
+}
+
 export class LiveAudioProcessor extends Transform {
   [key: string]: unknown;
   pending: Buffer;
@@ -407,6 +456,7 @@ export class LiveAudioProcessor extends Transform {
   transition: ProgramTransition | null;
   shifter: PitchTempoShifter;
   limiter: PeakLimiter;
+  normalizer: LoudnessNormalizer;
   tempoRatio: number;
   pitchSemitones: number;
   private decodedLeft = new Float32Array(0);
@@ -425,6 +475,8 @@ export class LiveAudioProcessor extends Transform {
     this.transition = null;
     this.shifter = new PitchTempoShifter();
     this.limiter = new PeakLimiter();
+    this.normalizer = new LoudnessNormalizer();
+    this.normalizer.setEnabled(options.normalize === true);
     this._applyShift(options.filterPreset);
   }
 
@@ -437,6 +489,7 @@ export class LiveAudioProcessor extends Transform {
     this.targetGain = toVolumeGain(options.volumePercent, this.targetGain * 100);
     if (options.tempoRatio != null) this.tempoRatio = Number(options.tempoRatio) || 1;
     if (options.pitchSemitones != null) this.pitchSemitones = Number(options.pitchSemitones) || 0;
+    if (options.normalize != null) this.normalizer.setEnabled(options.normalize === true);
     this._applyShift(options.filterPreset);
 
     const nextProgram = buildProgram(options.filterPreset, options.eqPreset);
@@ -543,6 +596,7 @@ export class LiveAudioProcessor extends Transform {
         [outL, outR] = processWithProgram(this.program, inL, inR, this.sampleCursor);
       }
 
+      [outL, outR] = this.normalizer.process(outL, outR);
       this.currentGain += (this.targetGain - this.currentGain) * VOLUME_SMOOTHING;
       outL *= this.currentGain;
       outR *= this.currentGain;

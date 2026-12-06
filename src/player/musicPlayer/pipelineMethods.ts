@@ -65,6 +65,7 @@ export interface LiveAudioProcessorState {
   eqPreset: string;
   tempoRatio: number;
   pitchSemitones: number;
+  normalize: boolean;
 }
 
 export interface YtDlpSearchResult {
@@ -569,6 +570,7 @@ export const pipelineMethods: PipelineMethodMembers & ThisType<MusicPlayer> = {
       eqPreset: this.eqPreset,
       tempoRatio: Number(this.tempoRatio) || 1,
       pitchSemitones: Number(this.pitchSemitones) || 0,
+      normalize: this.normalizeEnabled === true,
     };
   },
 
@@ -636,6 +638,7 @@ export const pipelineMethods: PipelineMethodMembers & ThisType<MusicPlayer> = {
       || state.eqPreset !== 'flat'
       || state.tempoRatio !== 1
       || state.pitchSemitones !== 0
+      || state.normalize
     );
   },
 

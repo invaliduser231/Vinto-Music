@@ -93,6 +93,7 @@ type SessionLookup = {
     musicLogChannelId?: string | null;
     stayInVoiceEnabled?: boolean;
     earrapeProtectionEnabled?: boolean;
+    normalizeEnabled?: boolean;
     minimalMode?: boolean;
     dedupeEnabled?: boolean;
     voteSkipRatio?: number;

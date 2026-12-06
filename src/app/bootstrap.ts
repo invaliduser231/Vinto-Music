@@ -203,6 +203,7 @@ export async function startApp() {
         dedupeEnabled: config.defaultDedupeEnabled,
         stayInVoiceEnabled: config.defaultStayInVoiceEnabled,
         earrapeProtectionEnabled: false,
+        normalizeEnabled: false,
         minimalMode: false,
         volumePercent: config.defaultVolumePercent,
         voteSkipRatio: config.voteSkipRatio,

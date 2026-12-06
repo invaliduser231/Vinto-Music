@@ -58,6 +58,7 @@ export interface SessionSettings {
   dedupeEnabled?: boolean;
   stayInVoiceEnabled?: boolean;
   earrapeProtectionEnabled?: boolean;
+  normalizeEnabled?: boolean;
   minimalMode?: boolean;
   autoplayEnabled?: boolean;
   volumePercent?: number;
@@ -74,6 +75,7 @@ export interface GuildConfig {
     dedupeEnabled?: boolean;
     stayInVoiceEnabled?: boolean;
     earrapeProtectionEnabled?: boolean;
+    normalizeEnabled?: boolean;
     minimalMode?: boolean;
     autoplayEnabled?: boolean;
     volumePercent?: number;
@@ -182,6 +184,7 @@ export interface MusicPlayerQueueLike {
 }
 
 export interface MusicPlayerLike {
+  setNormalizeEnabled?: (enabled: unknown) => boolean;
   playing?: boolean;
   paused?: boolean;
   currentTrack?: unknown;

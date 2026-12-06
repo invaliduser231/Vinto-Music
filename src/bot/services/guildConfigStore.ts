@@ -106,6 +106,7 @@ function cloneConfig(config: GuildConfigDocument) {
       dedupeEnabled: config.settings.dedupeEnabled,
       stayInVoiceEnabled: config.settings.stayInVoiceEnabled,
       earrapeProtectionEnabled: config.settings.earrapeProtectionEnabled,
+      normalizeEnabled: config.settings.normalizeEnabled,
       minimalMode: config.settings.minimalMode,
       autoplayEnabled: config.settings.autoplayEnabled,
       volumePercent: config.settings.volumePercent,
@@ -134,6 +135,7 @@ type GuildConfigPatch = {
     dedupeEnabled?: unknown;
     stayInVoiceEnabled?: unknown;
     earrapeProtectionEnabled?: unknown;
+    normalizeEnabled?: unknown;
     minimalMode?: unknown;
     autoplayEnabled?: unknown;
     volumePercent?: unknown;
@@ -153,6 +155,7 @@ type GuildConfigDocLike = {
     dedupeEnabled?: unknown;
     stayInVoiceEnabled?: unknown;
     earrapeProtectionEnabled?: unknown;
+    normalizeEnabled?: unknown;
     minimalMode?: unknown;
     autoplayEnabled?: unknown;
     volumePercent?: unknown;
@@ -201,6 +204,7 @@ export class GuildConfigStore {
         dedupeEnabled: Boolean(options.defaults?.settings?.dedupeEnabled),
         stayInVoiceEnabled: Boolean(options.defaults?.settings?.stayInVoiceEnabled),
         earrapeProtectionEnabled: Boolean(options.defaults?.settings?.earrapeProtectionEnabled),
+        normalizeEnabled: Boolean(options.defaults?.settings?.normalizeEnabled),
         minimalMode: Boolean(options.defaults?.settings?.minimalMode),
         autoplayEnabled: Boolean(options.defaults?.settings?.autoplayEnabled),
         volumePercent: normalizeVolumePercent(options.defaults?.settings?.volumePercent, 100),
@@ -290,6 +294,7 @@ export class GuildConfigStore {
             dedupeEnabled: next.settings.dedupeEnabled,
             stayInVoiceEnabled: next.settings.stayInVoiceEnabled,
             earrapeProtectionEnabled: next.settings.earrapeProtectionEnabled,
+            normalizeEnabled: next.settings.normalizeEnabled,
             minimalMode: next.settings.minimalMode,
             autoplayEnabled: next.settings.autoplayEnabled,
             volumePercent: next.settings.volumePercent,
@@ -339,6 +344,10 @@ export class GuildConfigStore {
           settingsPatch.earrapeProtectionEnabled,
           next.settings.earrapeProtectionEnabled
         );
+      }
+
+      if (settingsPatch.normalizeEnabled !== undefined) {
+        next.settings.normalizeEnabled = toBool(settingsPatch.normalizeEnabled, next.settings.normalizeEnabled);
       }
 
       if (settingsPatch.minimalMode !== undefined) {
@@ -412,6 +421,7 @@ export class GuildConfigStore {
           settings.earrapeProtectionEnabled,
           this.defaults.settings.earrapeProtectionEnabled
         ),
+        normalizeEnabled: toBool(settings.normalizeEnabled, this.defaults.settings.normalizeEnabled),
         minimalMode: toBool(settings.minimalMode, this.defaults.settings.minimalMode),
         autoplayEnabled: toBool(settings.autoplayEnabled, this.defaults.settings.autoplayEnabled),
         volumePercent: normalizeVolumePercent(settings.volumePercent, this.defaults.settings.volumePercent),
@@ -437,6 +447,7 @@ export class GuildConfigStore {
     if (as.dedupeEnabled !== bs.dedupeEnabled) return false;
     if (as.stayInVoiceEnabled !== bs.stayInVoiceEnabled) return false;
     if (as.earrapeProtectionEnabled !== bs.earrapeProtectionEnabled) return false;
+    if (as.normalizeEnabled !== bs.normalizeEnabled) return false;
     if (as.minimalMode !== bs.minimalMode) return false;
     if (as.autoplayEnabled !== bs.autoplayEnabled) return false;
     if (as.volumePercent !== bs.volumePercent) return false;
@@ -490,6 +501,7 @@ type GuildConfigSettings = {
   dedupeEnabled: boolean;
   stayInVoiceEnabled: boolean;
   earrapeProtectionEnabled: boolean;
+  normalizeEnabled: boolean;
   minimalMode: boolean;
   autoplayEnabled: boolean;
   volumePercent: number;

@@ -697,6 +697,7 @@ export class SessionManager extends EventEmitter {
       ...(this.config.deezerArl != null ? { deezerArl: this.config.deezerArl } : {}),
     };
     const player = new MusicPlayer(connection, playerOptions);
+    player.setNormalizeEnabled(initialSettings.normalizeEnabled === true);
 
     const session: Session = {
       sessionId: createSessionKey(guildId, voiceChannelId),
@@ -877,6 +878,7 @@ export class SessionManager extends EventEmitter {
       if (Boolean(previous.earrapeProtectionEnabled) !== earrapeProtectionEnabled) {
         session.connection.setEarrapeProtectionEnabled?.(earrapeProtectionEnabled);
       }
+      session.player.setNormalizeEnabled?.(session.settings.normalizeEnabled === true);
 
       if (previous.stayInVoiceEnabled !== session.settings.stayInVoiceEnabled) {
         stayInVoiceChanged = true;
@@ -923,6 +925,7 @@ export class SessionManager extends EventEmitter {
     if (Boolean(previous.earrapeProtectionEnabled) !== Boolean(session.settings.earrapeProtectionEnabled)) {
       session.connection.setEarrapeProtectionEnabled?.(Boolean(session.settings.earrapeProtectionEnabled));
     }
+    session.player.setNormalizeEnabled?.(session.settings.normalizeEnabled === true);
 
     if (previous.stayInVoiceEnabled !== session.settings.stayInVoiceEnabled) {
       if (session.settings.stayInVoiceEnabled) {

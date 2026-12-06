@@ -139,6 +139,34 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
   }));
 
   registry.register(createCommand({
+    name: 'normalize',
+    aliases: ['normalise', 'loudness'],
+    description: 'Even out loudness differences between tracks.',
+    usage: 'normalize [on|off]',
+    async execute(ctx: CommandContextLike) {
+      ensureGuild(ctx);
+      const guildConfig = await getGuildConfigOrThrow(ctx);
+      await ensureManageGuildAccess(ctx, 'access.changeNormalize');
+      const current = guildConfig.settings.normalizeEnabled === true;
+
+      if (!ctx.args.length) {
+        await ctx.reply.info(ctx.t('config.normalizeCurrent', { state: ctx.t(current ? 'common.on' : 'common.off') }));
+        return;
+      }
+
+      const value = parseOnOff(ctx.args[0], null);
+      if (value == null) {
+        throw new ValidationError(ctx.t('config.useOnOff'));
+      }
+
+      await updateGuildConfig(ctx, {
+        settings: { normalizeEnabled: value },
+      });
+      await ctx.reply.success(ctx.t('config.normalizeSet', { state: ctx.t(value ? 'common.on' : 'common.off') }));
+    },
+  }));
+
+  registry.register(createCommand({
     name: 'minimalmode',
     aliases: ['minimal'],
     description: 'Toggle compact text replies instead of embeds.',
@@ -492,6 +520,11 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
         {
           name: ctx.t('config.earrape'),
           value: ctx.t(guildConfig.settings.earrapeProtectionEnabled ? 'config.earrapeOn' : 'config.earrapeOff'),
+          inline: true,
+        },
+        {
+          name: ctx.t('config.normalize'),
+          value: ctx.t(guildConfig.settings.normalizeEnabled === true ? 'common.on' : 'common.off'),
           inline: true,
         },
         { name: ctx.t('config.voteRatio'), value: String(guildConfig.settings.voteSkipRatio), inline: true },
