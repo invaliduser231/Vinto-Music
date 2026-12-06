@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.18.0] - 2026-12-06
+
+- Scrobbling to Libre.fm and ListenBrainz, alone or next to Last.fm
+- Commands: `librefm` and `listenbrainz` with connect, disconnect, status, on and off
+- `listenbrainz connect` sends a direct message, the token is pasted there or in the dashboard; a token posted in a channel is deleted and not stored
+- Dashboard: profile sections for both services, linking an account no longer needs an active voice session
+- Bot replies and dashboard no longer use middle dots as separators
+- Vote reminder: after five tracks a user requested that played to the end, Vinto asks that user once to vote on FluxerList; voters and minimal mode are skipped
+- Stage channels: Vinto becomes a speaker with Mute Members, otherwise raises its hand, posts a notice and accepts an invite on its own; the hidden audience counts as listeners and audience members can use commands
+- Config: `LIBREFM_ENABLED`, `LISTENBRAINZ_ENABLED`, `VOTE_REMINDER_AFTER_TRACKS`
+- Metrics: scrobble counters carry a `service` label
+- Tests: ListenBrainz client, Libre.fm endpoints, scrobbling to several services, the new commands, direct message hand over, dashboard account actions, vote reminder, stage speaker handling and audience counts; the donate alias test no longer fails on timestamp drift
+
 ## [0.17.2] - 2026-11-11
 
 - Commands: `donate` (aliases `kofi`, `tip`) links Ko-fi and the bank transfer page
