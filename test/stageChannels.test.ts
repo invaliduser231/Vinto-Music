@@ -16,14 +16,29 @@ function restError(code: string, status: number) {
   return Object.assign(new Error(code), { status, details: { code } });
 }
 
-function createService(options: { failSuppress?: Error } = {}) {
+function createService(options: { failSuppress?: Error; ignoreSuppress?: boolean; connectionId?: string } = {}) {
   const patches: Patch[] = [];
   const notices: string[] = [];
-  const service = new StageSpeakerService({
+  const echo = () => {
+    setTimeout(() => {
+      void service.handleVoiceState({
+        guild_id: GUILD,
+        user_id: BOT,
+        channel_id: STAGE,
+        suppress: false,
+        request_to_speak_timestamp: null,
+        ...(options.connectionId ? { connection_id: options.connectionId } : {}),
+      });
+    }, 5);
+  };
+  const service: StageSpeakerService = new StageSpeakerService({
     rest: {
       async modifyCurrentVoiceState(_guildId, body) {
         patches.push(body);
         if (options.failSuppress && body.suppress === false) throw options.failSuppress;
+        const promotes = body.suppress === false && !options.ignoreSuppress;
+        const accepts = body.request_to_speak_timestamp === null && body.suppress === undefined;
+        if (promotes || accepts) echo();
       },
     },
     botUserId: BOT,
@@ -31,6 +46,7 @@ function createService(options: { failSuppress?: Error } = {}) {
       notices.push(channelId);
     },
   });
+  service.promotionEchoTimeoutMs = 100;
   return { service, patches, notices };
 }
 
@@ -215,19 +231,23 @@ test('an accepted invite releases the waiting connection', async () => {
   assert.deepEqual(patches.at(-1), { channel_id: STAGE, request_to_speak_timestamp: null });
 });
 
-test('a successful promotion releases the waiting connection without a gateway echo', async () => {
-  const { service } = createService();
-  const wait = service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 1_000, timeoutMs: 1_000 });
-
+test('a speaker request the stage silently ignores falls back to raising the hand', async () => {
+  const { service, patches, notices } = createService({ ignoreSuppress: true });
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
 
-  assert.equal(await wait, 'promoted');
+  assert.equal(await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 300 }), false);
+
+  assert.equal(patches.length, 2);
+  assert.deepEqual(patches[0], { channel_id: STAGE, suppress: false });
+  assert.equal(typeof patches[1]?.request_to_speak_timestamp, 'string');
+  assert.deepEqual(notices, [STAGE]);
 });
 
-test('an accepted invite counts as speaker without a gateway echo', async () => {
-  const { service } = createService({ failSuppress: restError('MISSING_PERMISSIONS', 403) });
+test('an accepted invite counts once the gateway confirms it', async () => {
+  const { service } = createService({ ignoreSuppress: true });
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
   const wait = service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 1_000 });
+  await new Promise((resolve) => setTimeout(resolve, 150));
 
   await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: '2026-12-06T12:00:00Z' }));
 
@@ -320,8 +340,14 @@ test('the stage service reports when the bot enters and leaves a stage', async (
 
 test('leaving a regular channel in the same guild keeps the stage marked', async () => {
   const reported: string[] = [];
-  const service = new StageSpeakerService({
-    rest: { async modifyCurrentVoiceState() {} },
+  const service: StageSpeakerService = new StageSpeakerService({
+    rest: {
+      async modifyCurrentVoiceState() {
+        setTimeout(() => {
+          void service.handleVoiceState(botState({ connection_id: 'conn-stage', suppress: false, request_to_speak_timestamp: null }));
+        }, 5);
+      },
+    },
     botUserId: BOT,
     onStageChannel: (_guildId, channelId, active) => reported.push(`${channelId}:${active}`),
   });
@@ -332,7 +358,7 @@ test('leaving a regular channel in the same guild keeps the stage marked', async
 
   assert.deepEqual(reported, [`${STAGE}:true`]);
   assert.equal(service.hasStageInGuild(GUILD), true);
-  assert.equal(await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 50 }), 'promoted');
+  assert.equal(await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 500 }), 'promoted');
 
   await service.handleVoiceState(botState({ channel_id: null, connection_id: 'conn-stage' }));
   assert.deepEqual(reported, [`${STAGE}:true`, `${STAGE}:false`]);

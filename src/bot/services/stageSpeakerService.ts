@@ -45,6 +45,7 @@ export type StageRole = 'speaker' | 'invited' | 'raised' | 'audience' | 'none';
 
 const UNKNOWN_STATE_GRACE_MS = 3_000;
 const STAGE_PROMOTION_TIMEOUT_MS = 60_000;
+const PROMOTION_ECHO_TIMEOUT_MS = 3_000;
 
 type SpeakerWaiter = { settle: (value: boolean | 'promoted') => void };
 
@@ -71,6 +72,7 @@ export class StageSpeakerService {
   private connections: Map<string, string>;
   private stageKeys: Set<string>;
   private waiters: Map<string, Set<SpeakerWaiter>>;
+  promotionEchoTimeoutMs: number;
   private gateway: GatewayLike | null;
   private listeners: Array<[string, (payload: StageVoiceState & StageServerUpdate) => void]>;
 
@@ -85,6 +87,7 @@ export class StageSpeakerService {
     this.connections = new Map();
     this.stageKeys = new Set();
     this.waiters = new Map();
+    this.promotionEchoTimeoutMs = PROMOTION_ECHO_TIMEOUT_MS;
     this.gateway = null;
     this.listeners = [];
   }
@@ -215,6 +218,15 @@ export class StageSpeakerService {
     for (const waiter of [...(this.waiters.get(key) ?? [])]) waiter.settle(promoted ? 'promoted' : true);
   }
 
+  async _waitForSpeakerEcho(key: string): Promise<boolean> {
+    for (let waited = 0; waited < this.promotionEchoTimeoutMs; waited += 50) {
+      if (this.latest.get(key) === 'speaker') return true;
+      if (!this.latest.has(key)) return false;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return this.latest.get(key) === 'speaker';
+  }
+
   _markStage(guildId: string, channelId: string, active: boolean): void {
     const key = keyOf(guildId, channelId);
     if (active === this.stageKeys.has(key)) return;
@@ -277,7 +289,6 @@ export class StageSpeakerService {
 
     if (role === 'invited') {
       await this.rest.modifyCurrentVoiceState(guildId, { channel_id: channelId, request_to_speak_timestamp: null });
-      this._recordState(key, 'speaker');
       this.logger?.info?.('Accepted stage speaker invite', { guildId, channelId });
       return;
     }
@@ -292,9 +303,11 @@ export class StageSpeakerService {
 
     try {
       await this.rest.modifyCurrentVoiceState(guildId, { channel_id: channelId, suppress: false });
-      this._recordState(key, 'speaker');
-      this.logger?.info?.('Became stage speaker', { guildId, channelId });
-      return;
+      if (await this._waitForSpeakerEcho(key)) {
+        this.logger?.info?.('Became stage speaker', { guildId, channelId });
+        return;
+      }
+      this.logger?.info?.('Stage ignored the speaker request, raising hand', { guildId, channelId });
     } catch (err: unknown) {
       if (errorCode(err) === 'CHANNEL_MUST_BE_STAGE') {
         this._markStage(guildId, channelId, false);
