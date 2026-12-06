@@ -164,7 +164,9 @@ export class StageSpeakerService {
 
     const channelId = String(state.channel_id ?? '').trim();
     const role = stageRoleOf(state);
-    if (role !== 'none' && this.latest.get(guildId)?.role !== role) {
+    const previousRole = this.latest.get(guildId)?.role ?? 'none';
+    const onStage = role !== 'none' && (role !== 'speaker' || (previousRole !== 'speaker' && previousRole !== 'none'));
+    if (onStage && previousRole !== role) {
       this.logger?.info?.('Own stage voice state', { guildId, channelId, role });
     }
     this._recordState(guildId, channelId, role);
