@@ -75,6 +75,7 @@ const EARRAPE_PROFILE_SYNC_INTERVAL_MS = 75_000;
 export { toVoiceRoomUrl };
 
 export const GATEWAY_OFFLINE_MESSAGE = 'Gateway socket is not open, voice join was not sent.';
+export const STAGE_SPEAKER_TIMEOUT_MESSAGE = 'Not allowed to speak on this stage yet.';
 
 type VoiceConnectionOptions = {
   logger?: {
@@ -91,6 +92,7 @@ type VoiceConnectionOptions = {
   earrapeProfileStore?: EarrapeProfileStoreLike | null;
   autoReconnectEnabled?: boolean;
   hasSiblingConnections?: (() => boolean) | null;
+  awaitSpeaker?: ((channelId: string) => Promise<boolean>) | null;
 };
 
 type VoiceServerUpdate = {
@@ -219,6 +221,7 @@ export class VoiceConnection {
   channelId: string | null;
   connectionId: string | null;
   hasSiblingConnections: (() => boolean) | null;
+  awaitSpeaker: ((channelId: string) => Promise<boolean>) | null;
   logger: VoiceConnectionOptions['logger'];
   connectTimeoutMs: number;
   voiceMaxBitrate: number;
@@ -273,6 +276,7 @@ export class VoiceConnection {
     this.channelId = null;
     this.connectionId = null;
     this.hasSiblingConnections = options.hasSiblingConnections ?? null;
+    this.awaitSpeaker = options.awaitSpeaker ?? null;
     this.audioSource = null;
     this.audioTrack = null;
     this.audioTrackSid = null;
@@ -531,6 +535,9 @@ export class VoiceConnection {
         dynacast: false,
       });
       this.channelId = channelId;
+      if (this.awaitSpeaker && !(await this.awaitSpeaker(channelId))) {
+        throw new Error(STAGE_SPEAKER_TIMEOUT_MESSAGE);
+      }
       await this._ensureAudioTrack();
     } catch (err) {
       await this._cleanupFailedConnect(room);

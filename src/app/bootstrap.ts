@@ -609,6 +609,7 @@ export async function startApp() {
     },
   });
   stageSpeaker.register(gateway);
+  sessions.awaitStageSpeaker = (guildId, channelId) => stageSpeaker.waitUntilSpeaker(guildId, channelId);
 
   if (voteReminder) {
     await voteReminder.init().catch((err) => {

@@ -123,6 +123,8 @@ Important behavior:
 
 Everyone, the bot included, joins a stage channel as audience. `StageSpeakerService` watches the bot's own voice state: as audience it asks to become a speaker through `PATCH /guilds/{id}/voice-states/@me` with `suppress: false`, which needs `MUTE_MEMBERS`. When that is refused it raises its hand and posts one notice in the session's text channel; an invite to speak is accepted as soon as it arrives. A moderator moving the bot back to the audience is respected until it leaves the stage.
 
+LiveKit ignores a track publication from an audience member, so `VoiceConnection` asks `awaitSpeaker` before it publishes. `StageSpeakerService.waitUntilSpeaker` answers at once when the bot already speaks in that channel, waits up to a minute while it sits in the audience, and treats a channel without any own voice state after three seconds as a regular one. When nobody promotes the bot in time the connect fails with a stage specific message.
+
 Audience voice states only reach the member's own sessions, so the bot cannot see who listens. `VoiceStateStore` adds the `listener_count` from `STAGE_COUNTS_UPDATE` to the channel's listener count, which keeps idle handling and vote skip working. Commands from audience members resolve their channel through `GET /guilds/{id}/voice-states/{user_id}`, which Fluxer limits to ten lookups a minute per guild unless the bot has `MUTE_MEMBERS` or `MOVE_MEMBERS`. Per user features such as scrobbling only see speakers.
 
 ## Now Playing Cards

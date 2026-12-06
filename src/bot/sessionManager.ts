@@ -157,6 +157,7 @@ export class SessionManager extends EventEmitter {
   rest: RestAdapterLike | null;
   voiceStateStore: VoiceStateStoreLike | null;
   botUserId: string | null;
+  awaitStageSpeaker: ((guildId: string, channelId: string) => Promise<boolean>) | null;
   sessions: Map<string, Session>;
   snapshotFlushHandle: NodeJS.Timeout | null;
   playerSessionListeners: Map<string, PlayerSessionListeners>;
@@ -176,6 +177,7 @@ export class SessionManager extends EventEmitter {
     this.rest = options.rest ?? null;
     this.voiceStateStore = options.voiceStateStore ?? null;
     this.botUserId = options.botUserId ? String(options.botUserId) : null;
+    this.awaitStageSpeaker = options.awaitStageSpeaker ?? null;
 
     this.sessions = new Map();
     this.persistentSyncTimers = new Map();
@@ -645,6 +647,7 @@ export class SessionManager extends EventEmitter {
       earrapeProfileStore: this.earrapeProfiles,
       onEarrapeDetected: (event: EarrapeDetectionEvent) => this._handleEarrapeDetected(event),
       hasSiblingConnections: () => this.listByGuild(guildId).some((entry) => entry.connection !== connection),
+      awaitSpeaker: (channelId: string) => this.awaitStageSpeaker?.(guildId, channelId) ?? Promise.resolve(true),
     };
     const connection = new VoiceConnection(this.gateway, guildId, connectionOptions);
 

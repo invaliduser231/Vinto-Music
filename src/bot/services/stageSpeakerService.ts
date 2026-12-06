@@ -29,6 +29,11 @@ interface StageSpeakerServiceOptions {
 
 export type StageRole = 'speaker' | 'invited' | 'raised' | 'audience' | 'none';
 
+const UNKNOWN_STATE_GRACE_MS = 3_000;
+const STAGE_PROMOTION_TIMEOUT_MS = 60_000;
+
+type SpeakerWaiter = { channelId: string; settle: (value: boolean) => void };
+
 export function stageRoleOf(state: StageVoiceState | null | undefined): StageRole {
   if (!state?.channel_id) return 'none';
   const raised = Boolean(state.request_to_speak_timestamp);
@@ -43,6 +48,8 @@ export class StageSpeakerService {
   logger: LoggerLike | undefined;
 
   private handled: Map<string, string>;
+  private latest: Map<string, { channelId: string; role: StageRole }>;
+  private waiters: Map<string, Set<SpeakerWaiter>>;
   private gateway: GatewayLike | null;
   private listener: ((payload: StageVoiceState) => void) | null;
 
@@ -52,6 +59,8 @@ export class StageSpeakerService {
     this.onNeedsSpeaker = options.onNeedsSpeaker;
     this.logger = options.logger ?? undefined;
     this.handled = new Map();
+    this.latest = new Map();
+    this.waiters = new Map();
     this.gateway = null;
     this.listener = null;
   }
@@ -79,6 +88,73 @@ export class StageSpeakerService {
     this.gateway = null;
     this.listener = null;
     this.handled.clear();
+    this.latest.clear();
+    for (const waiters of this.waiters.values()) {
+      for (const waiter of waiters) waiter.settle(false);
+    }
+    this.waiters.clear();
+  }
+
+  async waitUntilSpeaker(
+    guildId: string,
+    channelId: string,
+    options: { graceMs?: number; timeoutMs?: number } = {},
+  ): Promise<boolean> {
+    const graceMs = options.graceMs ?? UNKNOWN_STATE_GRACE_MS;
+    const timeoutMs = options.timeoutMs ?? STAGE_PROMOTION_TIMEOUT_MS;
+    const known = this.latest.get(guildId);
+    if (known?.channelId === channelId && known.role === 'speaker') return true;
+
+    return new Promise<boolean>((resolve) => {
+      const started = Date.now();
+      let timer: NodeJS.Timeout | null = null;
+      const waiters = this.waiters.get(guildId) ?? new Set<SpeakerWaiter>();
+      this.waiters.set(guildId, waiters);
+
+      const waiter: SpeakerWaiter = {
+        channelId,
+        settle: (value: boolean) => {
+          if (timer) clearTimeout(timer);
+          waiters.delete(waiter);
+          if (!waiters.size) this.waiters.delete(guildId);
+          resolve(value);
+        },
+      };
+      waiters.add(waiter);
+
+      const check = () => {
+        const state = this.latest.get(guildId);
+        const onStage = state?.channelId === channelId && state.role !== 'speaker';
+        if (onStage) {
+          const remaining = timeoutMs - (Date.now() - started);
+          if (remaining <= 0) {
+            waiter.settle(false);
+            return;
+          }
+          timer = setTimeout(() => waiter.settle(false), remaining);
+          return;
+        }
+        waiter.settle(true);
+      };
+
+      if (known?.channelId === channelId) {
+        check();
+        return;
+      }
+      timer = setTimeout(check, graceMs);
+    });
+  }
+
+  _recordState(guildId: string, channelId: string, role: StageRole): void {
+    if (role === 'none') this.latest.delete(guildId);
+    else this.latest.set(guildId, { channelId, role });
+
+    const waiters = this.waiters.get(guildId);
+    if (!waiters) return;
+    for (const waiter of [...waiters]) {
+      if (waiter.channelId !== channelId) continue;
+      if (role === 'speaker') waiter.settle(true);
+    }
   }
 
   async handleVoiceState(state: StageVoiceState): Promise<void> {
@@ -88,6 +164,7 @@ export class StageSpeakerService {
 
     const channelId = String(state.channel_id ?? '').trim();
     const role = stageRoleOf(state);
+    this._recordState(guildId, channelId, role);
     if (role === 'none') {
       this.handled.delete(guildId);
       return;

@@ -132,3 +132,53 @@ test('an audience member is found through the voice state route without being st
   assert.equal(await store.resolveMemberVoiceChannelWithFallback(message, rest, 10), STAGE);
   assert.deepEqual(store.getUsersInChannel(GUILD, STAGE), []);
 });
+
+test('publishing waits until the bot is a speaker on the stage', async () => {
+  const { service } = createService();
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+
+  let settled: boolean | null = null;
+  const wait = service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 10, timeoutMs: 1_000 }).then((value) => {
+    settled = value;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(settled, null);
+
+  await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: null }));
+  await wait;
+  assert.equal(settled, true);
+});
+
+test('a speaker in a regular channel publishes right away', async () => {
+  const { service } = createService();
+  await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: null }));
+
+  assert.equal(await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5_000, timeoutMs: 5_000 }), true);
+});
+
+test('without any voice state the channel is treated as a regular one after the grace period', async () => {
+  const { service } = createService();
+  const started = Date.now();
+
+  assert.equal(await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 20, timeoutMs: 5_000 }), true);
+  assert.ok(Date.now() - started >= 15);
+});
+
+test('staying in the audience past the timeout gives up', async () => {
+  const { service } = createService({ failSuppress: restError('MISSING_PERMISSIONS', 403) });
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+
+  assert.equal(await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 30 }), false);
+});
+
+test('an accepted invite releases the waiting connection', async () => {
+  const { service, patches } = createService({ failSuppress: restError('MISSING_PERMISSIONS', 403) });
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+
+  const wait = service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 1_000 });
+  await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: '2026-12-06T12:00:00Z' }));
+  await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: null }));
+
+  assert.equal(await wait, true);
+  assert.deepEqual(patches.at(-1), { channel_id: STAGE, request_to_speak_timestamp: null });
+});

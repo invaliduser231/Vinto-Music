@@ -697,6 +697,7 @@ export const ptBR: Catalog = {
   'vote.link': 'Votar aqui',
   'vote.reminder': '💜 {user}, curtindo o Vinto? Um voto no FluxerList ajuda outras comunidades a encontrá-lo e libera vantagens de votante: {url}',
   'stage.needsSpeaker': 'Entrei em {channel} como ouvinte. Um moderador do palco pode me convidar para falar ou me dar a permissão Silenciar membros para eu começar sozinho.',
+  'stage.notSpeaker': 'Ninguém me tornou orador neste palco a tempo, então saí. Me dê a permissão Silenciar membros ou me convide para falar logo depois que eu entrar.',
   'vote.unavailable': 'O status de voto não está disponível agora, então nenhuma vantagem se aplica.',
   'vote.perk.playlistTracks': 'Limite de importação de playlist',
   'vote.perk.searchResults': 'Resultados de busca',

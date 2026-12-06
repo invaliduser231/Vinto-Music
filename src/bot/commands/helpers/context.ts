@@ -313,6 +313,9 @@ export async function connectPreparedSession(
     if (isGatewayOfflineVoiceFailure(err)) {
       throw new ValidationError(ctx.t('errors.voiceGatewayOffline'));
     }
+    if (message.includes('not allowed to speak on this stage')) {
+      throw new ValidationError(ctx.t('stage.notSpeaker'));
+    }
     if (isRetryableVoiceConnectFailure(err)) {
       throw new ValidationError(ctx.t('errors.voiceConnectTimeout'));
     }
