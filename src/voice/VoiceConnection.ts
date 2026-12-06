@@ -527,7 +527,7 @@ export class VoiceConnection {
 
     const roomUrl = toVoiceRoomUrl(endpoint);
 
-    const room = new Room();
+    const room = this._createRoom();
     this.room = room;
     this._attachRoomListeners(room);
     const laterGrants: VoiceServerUpdate[] = [];
@@ -547,6 +547,7 @@ export class VoiceConnection {
       }
       await this._adoptSpeakerGrant(channelId, update, laterGrants);
       await this._ensureAudioTrack();
+      this._syncVoiceDeafState();
     } catch (err) {
       await this._cleanupFailedConnect(this.room ?? room);
       this._resetGatewayVoiceState();

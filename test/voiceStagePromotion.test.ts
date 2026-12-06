@@ -126,3 +126,27 @@ test('a failed move still leaves the audience room', async () => {
   await assert.rejects(() => connection._adoptSpeakerGrant('stage-1', { ...MAIN_GRANT, shard: 1 }, [MAIN_GRANT]));
   assert.equal(audienceRoom.disconnected, true);
 });
+
+test('after connecting the bot unmutes itself, which a stage promotion leaves muted', async () => {
+  const joins: Array<{ channelId: string; options: Record<string, unknown> }> = [];
+  const gateway = {
+    ...createGateway(),
+    joinVoice(_guildId: string, channelId: string, options: Record<string, unknown> = {}) {
+      joins.push({ channelId, options });
+      return true;
+    },
+  };
+  const connection = new VoiceConnection(gateway as never, 'guild-1', { logger: null });
+  const room = { ...createRoom(), isConnected: false };
+  room.connect = async function connect() {
+    room.isConnected = true;
+  };
+  connection._createRoom = () => room as never;
+  connection._waitForVoiceServer = async () => ({ ...MAIN_GRANT, connection_id: 'conn-1' }) as never;
+  connection._ensureAudioTrack = async () => undefined;
+
+  await connection._connect('stage-1');
+
+  assert.equal(joins.length, 2);
+  assert.deepEqual(joins[1], { channelId: 'stage-1', options: { selfDeaf: true, connectionId: 'conn-1' } });
+});
