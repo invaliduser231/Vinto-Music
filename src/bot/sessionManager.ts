@@ -157,7 +157,7 @@ export class SessionManager extends EventEmitter {
   rest: RestAdapterLike | null;
   voiceStateStore: VoiceStateStoreLike | null;
   botUserId: string | null;
-  awaitStageSpeaker: ((guildId: string, channelId: string) => Promise<boolean>) | null;
+  awaitStageSpeaker: ((guildId: string, channelId: string) => Promise<boolean | 'promoted'>) | null;
   sessions: Map<string, Session>;
   snapshotFlushHandle: NodeJS.Timeout | null;
   playerSessionListeners: Map<string, PlayerSessionListeners>;

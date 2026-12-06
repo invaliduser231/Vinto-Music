@@ -46,7 +46,7 @@ export type StageRole = 'speaker' | 'invited' | 'raised' | 'audience' | 'none';
 const UNKNOWN_STATE_GRACE_MS = 3_000;
 const STAGE_PROMOTION_TIMEOUT_MS = 60_000;
 
-type SpeakerWaiter = { settle: (value: boolean) => void };
+type SpeakerWaiter = { settle: (value: boolean | 'promoted') => void };
 
 export function stageRoleOf(state: StageVoiceState | null | undefined): StageRole {
   if (!state?.channel_id) return 'none';
@@ -160,21 +160,21 @@ export class StageSpeakerService {
     guildId: string,
     channelId: string,
     options: { graceMs?: number; timeoutMs?: number } = {},
-  ): Promise<boolean> {
+  ): Promise<boolean | 'promoted'> {
     const graceMs = options.graceMs ?? UNKNOWN_STATE_GRACE_MS;
     const timeoutMs = options.timeoutMs ?? STAGE_PROMOTION_TIMEOUT_MS;
     const key = keyOf(guildId, channelId);
     const known = this.latest.get(key);
     if (known === 'speaker') return true;
 
-    return new Promise<boolean>((resolve) => {
+    return new Promise<boolean | 'promoted'>((resolve) => {
       const started = Date.now();
       let timer: NodeJS.Timeout | null = null;
       const waiters = this.waiters.get(key) ?? new Set<SpeakerWaiter>();
       this.waiters.set(key, waiters);
 
       const waiter: SpeakerWaiter = {
-        settle: (value: boolean) => {
+        settle: (value: boolean | 'promoted') => {
           if (timer) clearTimeout(timer);
           waiters.delete(waiter);
           if (!waiters.size) this.waiters.delete(key);
@@ -207,10 +207,12 @@ export class StageSpeakerService {
   }
 
   _recordState(key: string, role: StageRole): void {
+    const previous = this.latest.get(key);
     if (role === 'none') this.latest.delete(key);
     else this.latest.set(key, role);
     if (role !== 'speaker') return;
-    for (const waiter of [...(this.waiters.get(key) ?? [])]) waiter.settle(true);
+    const promoted = previous !== undefined && previous !== 'speaker';
+    for (const waiter of [...(this.waiters.get(key) ?? [])]) waiter.settle(promoted ? 'promoted' : true);
   }
 
   _markStage(guildId: string, channelId: string, active: boolean): void {

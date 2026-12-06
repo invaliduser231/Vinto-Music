@@ -150,3 +150,24 @@ test('after connecting the bot unmutes itself, which a stage promotion leaves mu
   assert.equal(joins.length, 2);
   assert.deepEqual(joins[1], { channelId: 'stage-1', options: { selfDeaf: true, connectionId: 'conn-1' } });
 });
+
+test('after a promotion a grant that arrives a moment later is still used', async () => {
+  const { connection, mainRoom } = createConnection();
+  const laterGrants: Grant[] = [];
+  setTimeout(() => laterGrants.push(MAIN_GRANT), 120);
+
+  await connection._adoptSpeakerGrant('stage-1', { ...MAIN_GRANT, token: 'audience-token' }, laterGrants, true);
+
+  assert.equal(connection.room, mainRoom);
+  assert.equal(mainRoom.connectedWith?.token, 'speaker-token');
+});
+
+test('without a promotion a regular channel does not wait for another grant', async () => {
+  const { connection, audienceRoom } = createConnection();
+  const started = Date.now();
+
+  await connection._adoptSpeakerGrant('voice-1', { ...MAIN_GRANT, token: 'regular-token' }, [], false);
+
+  assert.equal(connection.room, audienceRoom);
+  assert.ok(Date.now() - started < 50);
+});

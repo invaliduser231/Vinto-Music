@@ -61,7 +61,7 @@ test('the waiting connection makes the bot a speaker when it may', async () => {
   const { service, patches, notices } = createService();
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
 
-  assert.equal(await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 1_000 }), true);
+  assert.equal(await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 1_000 }), 'promoted');
 
   assert.deepEqual(patches, [{ channel_id: STAGE, suppress: false }]);
   assert.deepEqual(notices, []);
@@ -73,7 +73,7 @@ test('an audience state arriving while the connection waits asks to speak right 
 
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
 
-  assert.equal(await wait, true);
+  assert.equal(await wait, 'promoted');
   assert.deepEqual(patches, [{ channel_id: STAGE, suppress: false }]);
 });
 
@@ -167,7 +167,7 @@ test('publishing waits until the bot is a speaker on the stage', async () => {
   const { service } = createService({ failSuppress: restError('MISSING_PERMISSIONS', 403) });
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
 
-  let settled: boolean | null = null;
+  let settled: boolean | 'promoted' | null = null;
   const wait = service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 10, timeoutMs: 1_000 }).then((value) => {
     settled = value;
   });
@@ -176,7 +176,7 @@ test('publishing waits until the bot is a speaker on the stage', async () => {
 
   await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: null }));
   await wait;
-  assert.equal(settled, true);
+  assert.equal(settled, 'promoted');
 });
 
 test('a speaker in a regular channel publishes right away', async () => {
@@ -210,7 +210,7 @@ test('an accepted invite releases the waiting connection', async () => {
   await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: '2026-12-06T12:00:00Z' }));
   await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: null }));
 
-  assert.equal(await wait, true);
+  assert.equal(await wait, 'promoted');
   assert.deepEqual(patches.at(-1), { channel_id: STAGE, request_to_speak_timestamp: null });
 });
 
@@ -220,7 +220,7 @@ test('a successful promotion releases the waiting connection without a gateway e
 
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
 
-  assert.equal(await wait, true);
+  assert.equal(await wait, 'promoted');
 });
 
 test('an accepted invite counts as speaker without a gateway echo', async () => {
@@ -230,7 +230,7 @@ test('an accepted invite counts as speaker without a gateway echo', async () => 
 
   await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: '2026-12-06T12:00:00Z' }));
 
-  assert.equal(await wait, true);
+  assert.equal(await wait, 'promoted');
 });
 
 test('stage grants are logged without the token, other grants not at all', async () => {
@@ -331,7 +331,7 @@ test('leaving a regular channel in the same guild keeps the stage marked', async
 
   assert.deepEqual(reported, [`${STAGE}:true`]);
   assert.equal(service.hasStageInGuild(GUILD), true);
-  assert.equal(await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 50 }), true);
+  assert.equal(await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 50 }), 'promoted');
 
   await service.handleVoiceState(botState({ channel_id: null, connection_id: 'conn-stage' }));
   assert.deepEqual(reported, [`${STAGE}:true`, `${STAGE}:false`]);

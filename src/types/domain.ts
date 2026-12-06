@@ -275,7 +275,7 @@ export interface SessionManagerOptions {
   rest?: RestAdapterLike | null;
   voiceStateStore?: VoiceStateStoreLike | null;
   botUserId?: string | null;
-  awaitStageSpeaker?: ((guildId: string, channelId: string) => Promise<boolean>) | null;
+  awaitStageSpeaker?: ((guildId: string, channelId: string) => Promise<boolean | 'promoted'>) | null;
 }
 
 export interface GuildConfigStoreLike {

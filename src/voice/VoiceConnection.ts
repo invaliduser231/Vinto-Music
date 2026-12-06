@@ -93,7 +93,7 @@ type VoiceConnectionOptions = {
   earrapeProfileStore?: EarrapeProfileStoreLike | null;
   autoReconnectEnabled?: boolean;
   hasSiblingConnections?: (() => boolean) | null;
-  awaitSpeaker?: ((channelId: string) => Promise<boolean>) | null;
+  awaitSpeaker?: ((channelId: string) => Promise<boolean | 'promoted'>) | null;
 };
 
 type VoiceServerUpdate = {
@@ -223,7 +223,7 @@ export class VoiceConnection {
   channelId: string | null;
   connectionId: string | null;
   hasSiblingConnections: (() => boolean) | null;
-  awaitSpeaker: ((channelId: string) => Promise<boolean>) | null;
+  awaitSpeaker: ((channelId: string) => Promise<boolean | 'promoted'>) | null;
   logger: VoiceConnectionOptions['logger'];
   connectTimeoutMs: number;
   voiceMaxBitrate: number;
@@ -542,10 +542,9 @@ export class VoiceConnection {
         dynacast: false,
       });
       this.channelId = channelId;
-      if (this.awaitSpeaker && !(await this.awaitSpeaker(channelId))) {
-        throw new Error(STAGE_SPEAKER_TIMEOUT_MESSAGE);
-      }
-      await this._adoptSpeakerGrant(channelId, update, laterGrants);
+      const speaker = this.awaitSpeaker ? await this.awaitSpeaker(channelId) : true;
+      if (!speaker) throw new Error(STAGE_SPEAKER_TIMEOUT_MESSAGE);
+      await this._adoptSpeakerGrant(channelId, update, laterGrants, speaker === 'promoted');
       await this._ensureAudioTrack();
       this._syncVoiceDeafState();
     } catch (err) {
@@ -608,7 +607,8 @@ export class VoiceConnection {
     });
   }
 
-  async _adoptSpeakerGrant(channelId: string, initial: VoiceServerUpdate, laterGrants: VoiceServerUpdate[]) {
+  async _adoptSpeakerGrant(channelId: string, initial: VoiceServerUpdate, laterGrants: VoiceServerUpdate[], promoted = false) {
+    for (let waited = 0; promoted && !laterGrants.length && waited < 3_000; waited += 50) await new Promise((resolve) => setTimeout(resolve, 50));
     if (initial.shard == null && !laterGrants.length) return;
     const grant = laterGrants.at(-1) ?? await this._waitForVoiceServer(channelId);
     if (!grant.endpoint || !grant.token) throw new Error('Voice server response is missing endpoint or token.');
