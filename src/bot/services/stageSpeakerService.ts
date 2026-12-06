@@ -182,6 +182,7 @@ export class StageSpeakerService {
         },
       };
       waiters.add(waiter);
+      if (known === 'audience') void this._promote(guildId, channelId);
 
       const check = () => {
         const role = this.latest.get(key);
@@ -279,7 +280,11 @@ export class StageSpeakerService {
       return;
     }
 
-    if (role !== 'audience') return;
+    if (role === 'audience' && this.waiters.has(key)) await this._promote(guildId, channelId);
+  }
+
+  async _promote(guildId: string, channelId: string): Promise<void> {
+    const key = keyOf(guildId, channelId);
     if (this.handled.has(key)) return;
     this.handled.add(key);
 

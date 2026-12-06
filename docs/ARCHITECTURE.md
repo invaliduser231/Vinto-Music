@@ -121,7 +121,7 @@ Important behavior:
 
 ### Stage channels
 
-Everyone, the bot included, joins a stage channel as audience. `StageSpeakerService` watches the bot's own voice state: as audience it asks to become a speaker through `PATCH /guilds/{id}/voice-states/@me` with `suppress: false`, which needs `MUTE_MEMBERS`. When that is refused it raises its hand and posts one notice in the session's text channel; an invite to speak is accepted as soon as it arrives. A moderator moving the bot back to the audience is respected until it leaves the stage.
+Everyone, the bot included, joins a stage channel as audience. `StageSpeakerService` watches the bot's own voice state. It asks to become a speaker through `PATCH /guilds/{id}/voice-states/@me` with `suppress: false`, which needs `MUTE_MEMBERS`, only once the voice connection is up and waits for it. Fluxer either grants publishing in place to a connected participant or issues a new grant; promoting before the LiveKit participant exists can leave the connection with an audience grant and no new one. When that is refused it raises its hand and posts one notice in the session's text channel; an invite to speak is accepted as soon as it arrives. A moderator moving the bot back to the audience is respected until it leaves the stage.
 
 LiveKit ignores a track publication from an audience member, so `VoiceConnection` asks `awaitSpeaker` before it publishes. `StageSpeakerService.waitUntilSpeaker` answers at once when the bot already speaks in that channel, waits up to a minute while it sits in the audience, and treats a channel without any own voice state after three seconds as a regular one. When nobody promotes the bot in time the connect fails with a stage specific message.
 

@@ -37,6 +37,10 @@ function botState(extra: Record<string, unknown>) {
   return { guild_id: GUILD, user_id: BOT, channel_id: STAGE, ...extra };
 }
 
+async function settle() {
+  await new Promise((resolve) => setTimeout(resolve, 5));
+}
+
 test('stage roles follow suppress and the raised hand timestamp', () => {
   assert.equal(stageRoleOf({ channel_id: STAGE, suppress: true, request_to_speak_timestamp: null }), 'audience');
   assert.equal(stageRoleOf({ channel_id: STAGE, suppress: true, request_to_speak_timestamp: '2026-12-06T12:00:00Z' }), 'raised');
@@ -45,21 +49,42 @@ test('stage roles follow suppress and the raised hand timestamp', () => {
   assert.equal(stageRoleOf({ channel_id: null }), 'none');
 });
 
-test('joining a stage as audience makes the bot a speaker when it may', async () => {
-  const { service, patches, notices } = createService();
+test('joining a stage as audience does not ask to speak before the connection is up', async () => {
+  const { service, patches } = createService();
 
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+
+  assert.deepEqual(patches, []);
+});
+
+test('the waiting connection makes the bot a speaker when it may', async () => {
+  const { service, patches, notices } = createService();
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+
+  assert.equal(await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 1_000 }), true);
 
   assert.deepEqual(patches, [{ channel_id: STAGE, suppress: false }]);
   assert.deepEqual(notices, []);
 });
 
+test('an audience state arriving while the connection waits asks to speak right away', async () => {
+  const { service, patches } = createService();
+  const wait = service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 1_000, timeoutMs: 1_000 });
+
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+
+  assert.equal(await wait, true);
+  assert.deepEqual(patches, [{ channel_id: STAGE, suppress: false }]);
+});
+
 test('without permission the bot raises its hand and posts one notice', async () => {
   const { service, patches, notices } = createService({ failSuppress: restError('MISSING_PERMISSIONS', 403) });
-
-  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
 
+  const wait = service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 50 });
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+
+  assert.equal(await wait, false);
   assert.equal(patches.length, 2);
   assert.equal(patches[1]?.channel_id, STAGE);
   assert.equal(typeof patches[1]?.request_to_speak_timestamp, 'string');
@@ -76,8 +101,10 @@ test('an invite to speak is accepted right away', async () => {
 
 test('a regular voice channel is left alone', async () => {
   const { service, patches, notices } = createService({ failSuppress: restError('CHANNEL_MUST_BE_STAGE', 400) });
-
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+
+  void service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 20 });
+  await settle();
   await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: null }));
 
   assert.deepEqual(patches, [{ channel_id: STAGE, suppress: false }]);
@@ -89,6 +116,7 @@ test('other members and a moderator moving the bot back are not fought', async (
 
   await service.handleVoiceState({ guild_id: GUILD, user_id: '123456789', channel_id: STAGE, suppress: true });
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+  await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 1_000 });
   await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: null }));
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
 
@@ -99,8 +127,10 @@ test('leaving and rejoining the stage tries again', async () => {
   const { service, patches } = createService();
 
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+  await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 1_000 });
   await service.handleVoiceState(botState({ channel_id: null }));
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+  await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 1_000 });
 
   assert.equal(patches.length, 2);
 });
@@ -176,6 +206,7 @@ test('an accepted invite releases the waiting connection', async () => {
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
 
   const wait = service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 1_000 });
+  await settle();
   await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: '2026-12-06T12:00:00Z' }));
   await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: null }));
 
