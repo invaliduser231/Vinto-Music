@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.18.6] - 2026-12-06
+
+- Fixes:
+  - stage channels: after a promotion Vinto waits up to three seconds for a new grant, which Fluxer can send just after the speaker update
+  - dashboard: stage audience members see the stage session, their channel is looked up through the voice state route
+- Tests: late grant after a promotion, dashboard binding for the stage audience
+
 ## [0.18.5] - 2026-12-06
 
 - Fixes:
