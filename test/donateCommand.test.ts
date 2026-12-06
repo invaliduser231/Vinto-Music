@@ -48,8 +48,9 @@ test('donate links ko-fi and the bank transfer page', async () => {
 });
 
 test('kofi and tip are aliases for donate', async () => {
-  assert.deepEqual(await runDonate('kofi'), await runDonate('donate'));
-  assert.deepEqual(await runDonate('tip'), await runDonate('donate'));
+  const withoutTimestamp = async (name: string) => ({ ...(await runDonate(name)), timestamp: null });
+  assert.deepEqual(await withoutTimestamp('kofi'), await withoutTimestamp('donate'));
+  assert.deepEqual(await withoutTimestamp('tip'), await withoutTimestamp('donate'));
 });
 
 test('donate is translated', async () => {
