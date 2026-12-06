@@ -25,11 +25,12 @@ import { DashboardServer } from '../monitoring/dashboardServer.ts';
 import { initializeSentry } from '../monitoring/sentry.ts';
 import { createErrorChannelReporter } from '../monitoring/errorChannel.ts';
 import { NodeLinkClient } from '../player/musicPlayer/NodeLinkClient.ts';
-import { LastFmClient } from '../integrations/lastfm/LastFmClient.ts';
+import { LastFmClient, LIBREFM_API_BASE, LIBREFM_AUTH_BASE } from '../integrations/lastfm/LastFmClient.ts';
+import { ListenBrainzClient } from '../integrations/listenbrainz/ListenBrainzClient.ts';
 import { parseEncryptionKey } from '../integrations/lastfm/secretBox.ts';
 import { LastFmAccountStore } from '../bot/services/lastFmAccountStore.ts';
 import { LastFmCrownStore } from '../bot/services/lastFmCrownStore.ts';
-import { ScrobbleService } from '../bot/services/scrobbleService.ts';
+import { createLastFmTarget, createListenBrainzTarget, ScrobbleService } from '../bot/services/scrobbleService.ts';
 import { ShardRegistry } from '../bot/services/shardRegistry.ts';
 import { collectListeningStats } from '../bot/services/listeningStats.ts';
 import { fetchGlobalGuildCount } from '../bot/commands/helpers/guildStats.ts';
@@ -259,6 +260,44 @@ export async function startApp() {
     : null;
   if (lastfmCrowns) await lastfmCrowns.init();
 
+  const librefmBundle = config.librefmEnabled && config.lastfmEncryptionKey
+    ? {
+      client: new LastFmClient({
+        apiKey: config.librefmApiKey,
+        apiSecret: config.librefmApiSecret,
+        apiBase: LIBREFM_API_BASE,
+        authBase: LIBREFM_AUTH_BASE,
+        serviceName: 'Libre.fm',
+        requestTimeoutMs: config.lastfmRequestTimeoutMs,
+        logger: logger.child('librefm'),
+      }),
+      accounts: new LastFmAccountStore({
+        collection: mongo.collection('user_librefm_accounts'),
+        retryCollection: mongo.collection('librefm_scrobble_retries'),
+        encryptionKey: parseEncryptionKey(config.lastfmEncryptionKey),
+        logger: logger.child('librefm-accounts'),
+      }),
+    }
+    : null;
+  if (librefmBundle) await librefmBundle.accounts.init();
+
+  const listenbrainzBundle = config.listenbrainzEnabled && config.lastfmEncryptionKey
+    ? {
+      client: new ListenBrainzClient({
+        requestTimeoutMs: config.lastfmRequestTimeoutMs,
+        logger: logger.child('listenbrainz'),
+      }),
+      accounts: new LastFmAccountStore({
+        collection: mongo.collection('user_listenbrainz_accounts'),
+        retryCollection: mongo.collection('listenbrainz_scrobble_retries'),
+        encryptionKey: parseEncryptionKey(config.lastfmEncryptionKey),
+        logger: logger.child('listenbrainz-accounts'),
+      }),
+    }
+    : null;
+  if (listenbrainzBundle) await listenbrainzBundle.accounts.init();
+  const scrobbleAccounts = { librefm: librefmBundle, listenbrainz: listenbrainzBundle };
+
   const connectivityRest = rest as ConnectivityRest;
   const gatewayUrl = await resolveGatewayUrl({ config, rest: connectivityRest, logger });
   const initialGuildCount = await fetchGlobalGuildCount(rest).catch(() => null);
@@ -361,10 +400,20 @@ export async function startApp() {
       gatewayConnected = connected;
     },
   });
-  const scrobbler = lastfmClient && lastfmAccounts
+  const scrobbleTargets = [
+    ...(lastfmClient && lastfmAccounts ? [createLastFmTarget(lastfmClient, lastfmAccounts)] : []),
+    ...(librefmBundle
+      ? [createLastFmTarget(librefmBundle.client, librefmBundle.accounts, {
+        service: 'librefm',
+        label: 'Libre.fm',
+        announceMilestones: false,
+      })]
+      : []),
+    ...(listenbrainzBundle ? [createListenBrainzTarget(listenbrainzBundle.client, listenbrainzBundle.accounts)] : []),
+  ];
+  const scrobbler = scrobbleTargets.length
     ? new ScrobbleService({
-      client: lastfmClient,
-      accounts: lastfmAccounts,
+      targets: scrobbleTargets,
       voiceStateStore,
       rest,
       guildConfigs,
@@ -383,7 +432,7 @@ export async function startApp() {
   if (scrobbler) {
     scrobbler.bind(sessions);
     scrobbler.start();
-    logger.info('Last.fm scrobbling enabled');
+    logger.info('Scrobbling enabled', { services: scrobbleTargets.map((target) => target.service) });
   }
 
   const unbindSessionMetrics = bindSessionMetrics(sessions, metricSet, {
@@ -530,6 +579,7 @@ export async function startApp() {
     ...(lastfmClient && lastfmAccounts
       ? { lastfm: { client: lastfmClient, accounts: lastfmAccounts, scrobbler, crowns: lastfmCrowns } }
       : {}),
+    scrobbleAccounts,
     logger: logger.child('commands'),
     rest: rest as CommandRouterCtorOptions['rest'],
     gateway,
@@ -724,6 +774,7 @@ export async function startApp() {
     lastfm: lastfmClient && lastfmAccounts
       ? { client: lastfmClient, accounts: lastfmAccounts }
       : null,
+    scrobbleServices: scrobbleAccounts,
     guildStateCache,
     resolveChannelName: async (channelId) => {
       try {

@@ -28,6 +28,7 @@ import {
 import { registerCorePlaybackCommands } from './corePlaybackCommands.ts';
 import { registerQueueEffectsAndMiscCommands } from './queueEffectsMiscCommands.ts';
 import { registerLastFmCommands } from './lastfmCommands.ts';
+import { registerScrobbleAccountCommands } from './scrobbleAccountCommands.ts';
 import { registerStatsCommand } from './statsCommand.ts';
 import { registerDonateCommand } from './donateCommand.ts';
 import type { CommandRegistry } from '../commandRegistry.ts';
@@ -35,6 +36,7 @@ import type { CommandRegistry } from '../commandRegistry.ts';
 export function registerCommands(registry: CommandRegistry) {
   registerCorePlaybackCommands(registry);
   registerLastFmCommands(registry);
+  registerScrobbleAccountCommands(registry);
   registerStatsCommand(registry);
   registerDonateCommand(registry);
 

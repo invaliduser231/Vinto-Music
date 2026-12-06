@@ -3,6 +3,7 @@ import type { PermissionFlag } from '../../permissions/flags.ts';
 import type { PermissionCheck } from '../../permissions/resolver.ts';
 import type { BivariantCallback, CommandDefinition, MessagePayload } from '../../../types/core.ts';
 import type { LastFmClient } from '../../../integrations/lastfm/LastFmClient.ts';
+import type { ListenBrainzClient } from '../../../integrations/listenbrainz/ListenBrainzClient.ts';
 import type { LastFmAccountStore } from '../../services/lastFmAccountStore.ts';
 import type { ScrobbleService } from '../../services/scrobbleService.ts';
 import type { LastFmCrownStore } from '../../services/lastFmCrownStore.ts';
@@ -14,6 +15,11 @@ export type LastFmBundle = {
   accounts: LastFmAccountStore;
   scrobbler: ScrobbleService | null;
   crowns?: LastFmCrownStore | null;
+};
+
+export type ScrobbleAccountsBundle = {
+  librefm?: { client: LastFmClient; accounts: LastFmAccountStore } | null;
+  listenbrainz?: { client: ListenBrainzClient; accounts: LastFmAccountStore } | null;
 };
 
 export type GuildConfigLike = {
@@ -243,6 +249,7 @@ export type CommandContextLike = {
   } | null;
   library?: LibraryLike | null;
   lastfm?: LastFmBundle | null;
+  scrobbleAccounts?: ScrobbleAccountsBundle | null;
   sessions: {
     get: (guildId: string, selector?: Record<string, unknown>) => SessionLike | null;
     has: (guildId: string, selector?: Record<string, unknown>) => boolean;
@@ -286,6 +293,7 @@ export type CommandContextLike = {
       payload?: MessagePayload | string
     ) => Promise<unknown>;
     editMessage?: (channelId: string, messageId: string, payload: MessagePayload) => Promise<unknown>;
+    deleteMessage?: (channelId: string, messageId: string) => Promise<unknown>;
     getGuildMember?: (guildId: string, userId: string) => Promise<unknown>;
     setGuildMemberDeaf?: (guildId: string, userId: string, deaf: boolean) => Promise<unknown>;
     getGuild?: (guildId: string) => Promise<unknown>;

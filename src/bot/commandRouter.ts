@@ -32,7 +32,7 @@ import {
   sendPaginated,
 } from './commandRouterOperations.ts';
 import type { BivariantCallback, CommandDefinition, MessagePayload, ReplyOptions, LoggerLike } from '../types/core.ts';
-import type { LastFmBundle } from './commands/helpers/types.ts';
+import type { LastFmBundle, ScrobbleAccountsBundle } from './commands/helpers/types.ts';
 import { toLastFmTrack, trackIdentity } from '../integrations/lastfm/trackMetadata.ts';
 import { evaluateMirrorCandidate, normalizeMirrorText } from '../player/musicPlayer/mirrorMatch.ts';
 import type { ShardTotals } from './services/shardRegistry.ts';
@@ -239,6 +239,7 @@ type CommandRouterOptions = {
   commandRateLimiter?: CommandRateLimiter | null;
   voteService?: { hasVoted: (userId: string) => boolean } | null;
   lastfm?: LastFmBundle | null;
+  scrobbleAccounts?: ScrobbleAccountsBundle | null;
 };
 
 export class CommandRouter {
@@ -271,6 +272,7 @@ export class CommandRouter {
   commandRateLimiter: CommandRateLimiter;
   voteService: { hasVoted: (userId: string) => boolean } | null;
   lastfm: LastFmBundle | null;
+  scrobbleAccounts: ScrobbleAccountsBundle | null;
   responder: ReturnType<typeof makeResponder>;
   registry: CommandRegistry;
   constructor(options: CommandRouterOptions) {
@@ -312,6 +314,7 @@ export class CommandRouter {
     this.commandRateLimiter = options.commandRateLimiter ?? new CommandRateLimiter(rateLimiterOptions);
     this.voteService = options.voteService ?? null;
     this.lastfm = options.lastfm ?? null;
+    this.scrobbleAccounts = options.scrobbleAccounts ?? null;
 
     this.responder = makeResponder(this.rest, this.config.enableEmbeds !== undefined
       ? { enableEmbeds: this.config.enableEmbeds }
@@ -524,6 +527,7 @@ export class CommandRouter {
       lyrics: this.lyrics,
       library: this.library,
       lastfm: this.lastfm,
+      scrobbleAccounts: this.scrobbleAccounts,
       permissionService: this.permissionService,
       guildStateCache: this.guildStateCache,
       shardTotals: this.shardTotals,

@@ -235,6 +235,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     lastfmRequestTimeoutMs: parsePositiveInt(env.LASTFM_REQUEST_TIMEOUT_MS, 10_000),
     lastfmScrobbleMinSeconds: parsePositiveInt(env.LASTFM_SCROBBLE_MIN_SECONDS, 30),
     lastfmAutoplayDefaultEnabled: parseBool(env.LASTFM_AUTOPLAY_DEFAULT_ENABLED, false),
+    librefmEnabled: parseBool(env.LIBREFM_ENABLED, false),
+    librefmApiKey: env.LIBREFM_API_KEY?.trim() || 'vinto-music-bot-librefm-client00',
+    librefmApiSecret: env.LIBREFM_API_SECRET?.trim() || 'vinto-music-bot',
+    listenbrainzEnabled: parseBool(env.LISTENBRAINZ_ENABLED, false),
 
     ffmpegBin: env.FFMPEG_BIN?.trim() || null,
     ytdlpBin: env.YTDLP_BIN?.trim() || null,
@@ -355,6 +359,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     if (!config.lastfmEncryptionKey) {
       throw new ConfigurationError('LASTFM_ENCRYPTION_KEY is required when LASTFM_ENABLED=1');
     }
+  }
+
+  if ((config.librefmEnabled || config.listenbrainzEnabled) && !config.lastfmEncryptionKey) {
+    throw new ConfigurationError('LASTFM_ENCRYPTION_KEY is required when LIBREFM_ENABLED=1 or LISTENBRAINZ_ENABLED=1');
   }
 
   if (config.dashboardApiEnabled && !config.dashboardApiSecret) {
