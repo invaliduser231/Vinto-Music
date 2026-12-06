@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.18.1] - 2026-12-06
+
+- Fixes:
+  - stage channels: Vinto publishes its audio only after it became a speaker, joining a stage no longer fails with a track publication timeout
+  - without a promotion within a minute Vinto leaves the stage and says why
+- Tests: waiting for the speaker role on stages and in regular channels
+
 ## [0.18.0] - 2026-12-06
 
 - Scrobbling to Libre.fm and ListenBrainz, alone or next to Last.fm
