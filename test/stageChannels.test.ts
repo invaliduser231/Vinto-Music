@@ -134,7 +134,7 @@ test('an audience member is found through the voice state route without being st
 });
 
 test('publishing waits until the bot is a speaker on the stage', async () => {
-  const { service } = createService();
+  const { service } = createService({ failSuppress: restError('MISSING_PERMISSIONS', 403) });
   await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
 
   let settled: boolean | null = null;
@@ -181,4 +181,23 @@ test('an accepted invite releases the waiting connection', async () => {
 
   assert.equal(await wait, true);
   assert.deepEqual(patches.at(-1), { channel_id: STAGE, request_to_speak_timestamp: null });
+});
+
+test('a successful promotion releases the waiting connection without a gateway echo', async () => {
+  const { service } = createService();
+  const wait = service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 1_000, timeoutMs: 1_000 });
+
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+
+  assert.equal(await wait, true);
+});
+
+test('an accepted invite counts as speaker without a gateway echo', async () => {
+  const { service } = createService({ failSuppress: restError('MISSING_PERMISSIONS', 403) });
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+  const wait = service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 1_000 });
+
+  await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: '2026-12-06T12:00:00Z' }));
+
+  assert.equal(await wait, true);
 });

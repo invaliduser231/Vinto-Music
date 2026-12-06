@@ -164,6 +164,9 @@ export class StageSpeakerService {
 
     const channelId = String(state.channel_id ?? '').trim();
     const role = stageRoleOf(state);
+    if (role !== 'none' && this.latest.get(guildId)?.role !== role) {
+      this.logger?.info?.('Own stage voice state', { guildId, channelId, role });
+    }
     this._recordState(guildId, channelId, role);
     if (role === 'none') {
       this.handled.delete(guildId);
@@ -172,6 +175,7 @@ export class StageSpeakerService {
 
     if (role === 'invited') {
       await this.rest.modifyCurrentVoiceState(guildId, { channel_id: channelId, request_to_speak_timestamp: null });
+      this._recordState(guildId, channelId, 'speaker');
       this.logger?.info?.('Accepted stage speaker invite', { guildId, channelId });
       return;
     }
@@ -182,6 +186,7 @@ export class StageSpeakerService {
 
     try {
       await this.rest.modifyCurrentVoiceState(guildId, { channel_id: channelId, suppress: false });
+      this._recordState(guildId, channelId, 'speaker');
       this.logger?.info?.('Became stage speaker', { guildId, channelId });
       return;
     } catch (err: unknown) {
