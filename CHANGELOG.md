@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.18.2] - 2026-12-06
+
+- Fixes:
+  - stage channels: an accepted promotion releases the waiting voice connection at once instead of waiting for a voice state the gateway may not send
+- Own stage voice state changes are logged
+- Tests: promotion and accepted invite without a gateway echo
+
 ## [0.18.1] - 2026-12-06
 
 - Fixes:
