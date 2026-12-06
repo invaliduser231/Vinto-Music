@@ -137,6 +137,7 @@ MongoDB collections used by the current code:
 - `guild_recaps`: recap send-state metadata
 - `user_lastfm_accounts`: linked Last.fm accounts, session keys encrypted with AES-256-GCM, scrobble counters and day streaks
 - `lastfm_scrobble_retries`: scrobbles that failed against the Last.fm API, expired by a TTL index after 14 days
+- `user_librefm_accounts`, `user_listenbrainz_accounts` and their `*_scrobble_retries` collections: the same layout for Libre.fm and ListenBrainz, the ListenBrainz token takes the place of the session key
 - `bot_shards`: one heartbeat record per running process with its shard id, dashboard API address and guild and member counts, expired by a TTL index
 - `fluxerlist_voters`: one record per FluxerList voter, shared by all shards
 
@@ -174,6 +175,8 @@ Only active when `LASTFM_ENABLED=1`. `ScrobbleService` subscribes to the same `S
 
 Failures never propagate back into the playback path. An invalid session key (Last.fm error 9) unlinks the account and posts a single notice; anything else lands in `lastfm_scrobble_retries` and is retried by a five minute flush loop, which is safe because Last.fm accepts backdated scrobbles for two weeks.
 
+The service fans out to a list of `ScrobbleTarget`s: Last.fm, Libre.fm through a second `LastFmClient` pointed at `libre.fm/2.0/`, and ListenBrainz through `ListenBrainzClient`. Each target has its own account store and retry collection, and rejected credentials (Last.fm error 9 or HTTP 401 from ListenBrainz) unlink only that service. Milestone announcements stay with Last.fm. Commands without a guild arrive as direct messages, which only shard 0 receives, and are used to hand over the ListenBrainz token. In the dashboard, account actions run before the voice channel check because they do not touch a session.
+
 Autoplay lives in the command router. Each voice profile can override `autoplayEnabled`; channels without an override use the configured default. When a queue runs empty and autoplay is enabled for that session, the last played track is fed into `track.getSimilar` and the first resolvable suggestion is queued instead of announcing an empty queue.
 
 ## Monitoring and Reliability
@@ -186,7 +189,7 @@ Autoplay lives in the command router. Each voice profile can override `autoplayE
   - `/healthz`
   - `/readyz`
   - `/metrics`
-- Last.fm exposes `lastfm_scrobbles_total`, `lastfm_scrobble_failures_total`, `lastfm_now_playing_total` and `lastfm_accounts_linked`.
+- Last.fm exposes `lastfm_scrobbles_total`, `lastfm_scrobble_failures_total`, `lastfm_now_playing_total` and `lastfm_accounts_linked`. The first three carry a `service` label (`lastfm`, `librefm`, `listenbrainz`).
 - With `ERROR_CHANNEL_ID` set, `src/monitoring/errorChannel.ts` wraps the Sentry reporter and also posts each captured error to that Fluxer channel. Configured secrets and credential patterns are redacted, identical errors are posted once per 5 minutes, and at most 10 posts go out per 5 minutes.
 - Shutdown handles active sessions, monitoring server, MongoDB, and Sentry flushing.
 

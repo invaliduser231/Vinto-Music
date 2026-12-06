@@ -55,6 +55,7 @@ Resilient, self-hosted music bot for Fluxer with persistent music data, queue sa
 - Persistent guild playlists, favorites, history, queue templates, recap data, and lightweight user taste/reputation signals in MongoDB.
 - Autoplay that keeps the queue going with related tracks (YouTube mix or same artist), and with Last.fm recommendations first when Last.fm is set up.
 - Optional Last.fm support: everyone listening in a voice channel can scrobble to their own profile, plus profile stats, taste comparison, channel blends, and queueing loved, top, or recent tracks.
+- Optional scrobbling to Libre.fm and ListenBrainz, alone or next to Last.fm.
 - Guild controls such as limiting music commands to chosen channels, and a warning when the bot lacks text permissions after joining.
 - Links that resolve to private or local network addresses are refused, so `play` cannot be used to reach services inside your network.
 - Built-in `/healthz`, `/readyz`, and Prometheus `/metrics` endpoints.
@@ -138,6 +139,7 @@ links to a playable match.
 | Spotify app | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | own rate limit instead of the shared token service |
 | YouTube login | `NODELINK_SOURCES_YOUTUBE_CLIENTS_SETTINGS_TV_REFRESHTOKEN` | fewer "Sign in to confirm you're not a bot" blocks |
 | Last.fm | `LASTFM_ENABLED`, `LASTFM_API_KEY`, `LASTFM_API_SECRET`, `LASTFM_ENCRYPTION_KEY` | scrobbling, profile stats, Last.fm autoplay |
+| Libre.fm, ListenBrainz | `LIBREFM_ENABLED`, `LISTENBRAINZ_ENABLED`, `LASTFM_ENCRYPTION_KEY` | scrobbling to those services |
 
 Each entry is explained in [deploy/.env.example](deploy/.env.example).
 
@@ -238,6 +240,15 @@ Available when `LASTFM_ENABLED=1`. Each listener links their own account, nothin
 `autoplay [on|off]` works without Last.fm too. It picks from the YouTube mix of the last track or from the same artist, and asks Last.fm first when Last.fm is enabled.
 
 A track is scrobbled once it is longer than 30 seconds and the listener heard at least half of it or four minutes, whichever comes first. Listeners who join mid-track are counted from the moment they join. Live streams and radio are never scrobbled.
+
+### Libre.fm and ListenBrainz
+
+Available when `LIBREFM_ENABLED=1` or `LISTENBRAINZ_ENABLED=1`. Scrobbling follows the same rules as Last.fm, and a listener can link any combination of the three services.
+
+- `librefm connect` / `librefm disconnect` / `librefm status` / `librefm on` / `librefm off`
+- `listenbrainz connect <token>` / `listenbrainz disconnect` / `listenbrainz status` / `listenbrainz on` / `listenbrainz off`
+
+The ListenBrainz token is only accepted in a direct message to the bot or in the dashboard profile. A token posted in a channel is deleted when the bot may delete messages and is never stored.
 
 ### Guild Config
 

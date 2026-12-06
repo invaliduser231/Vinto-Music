@@ -191,6 +191,19 @@ Scrobbling is off until `LASTFM_ENABLED=1` and all three credentials are present
 
 Two collections are created on demand: `user_lastfm_accounts` holds the linked accounts and their encrypted session keys, `lastfm_scrobble_retries` buffers failed submissions and expires them after 14 days.
 
+## Libre.fm and ListenBrainz
+
+Both are optional scrobble targets next to Last.fm and work without it. They need `LASTFM_ENCRYPTION_KEY`, which encrypts their stored session keys and tokens as well. Libre.fm speaks the Last.fm protocol and does not check API keys, so the defaults work as they are. ListenBrainz needs no app registration, every user brings their own token.
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `LIBREFM_ENABLED` | `0` | Enables the `librefm` command, the dashboard section and scrobbling to Libre.fm. |
+| `LIBREFM_API_KEY` | built in | Any 32 character string. |
+| `LIBREFM_API_SECRET` | built in | Used to sign requests, Libre.fm accepts any value. |
+| `LISTENBRAINZ_ENABLED` | `0` | Enables the `listenbrainz` command, the dashboard section and listen submissions. |
+
+`LASTFM_REQUEST_TIMEOUT_MS` and `LASTFM_SCROBBLE_MIN_SECONDS` apply to all three services. Accounts live in `user_librefm_accounts` and `user_listenbrainz_accounts`, failed submissions in `librefm_scrobble_retries` and `listenbrainz_scrobble_retries`.
+
 ## Spotify Token Helper
 
 These are used only by `pnpm spotify:token`.
