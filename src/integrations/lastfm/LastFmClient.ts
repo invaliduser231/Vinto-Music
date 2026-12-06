@@ -3,8 +3,10 @@ import { AppError } from '../../core/errors.ts';
 import { withRetry, sleep } from '../../utils/retry.ts';
 import type { LoggerLike } from '../../types/core.ts';
 
-const API_BASE = 'https://ws.audioscrobbler.com/2.0/';
-const AUTH_BASE = 'https://www.last.fm/api/auth/';
+export const LASTFM_API_BASE = 'https://ws.audioscrobbler.com/2.0/';
+export const LASTFM_AUTH_BASE = 'https://www.last.fm/api/auth/';
+export const LIBREFM_API_BASE = 'https://libre.fm/2.0/';
+export const LIBREFM_AUTH_BASE = 'https://libre.fm/api/auth/';
 const UNSIGNED_PARAMS = new Set(['format', 'callback']);
 const RETRYABLE_CODES = new Set([8, 11, 16, 29]);
 
@@ -79,6 +81,9 @@ interface LastFmClientOptions {
   apiSecret: string;
   requestTimeoutMs?: number;
   requestsPerSecond?: number;
+  apiBase?: string;
+  authBase?: string;
+  serviceName?: string;
   logger?: LoggerLike | undefined;
 }
 
@@ -126,12 +131,18 @@ export class LastFmClient {
   apiSecret: string;
   requestTimeoutMs: number;
   minRequestGapMs: number;
+  apiBase: string;
+  authBase: string;
+  serviceName: string;
   logger: LoggerLike | undefined;
   private nextSlotAt: number;
 
   constructor(options: LastFmClientOptions) {
     this.apiKey = options.apiKey;
     this.apiSecret = options.apiSecret;
+    this.apiBase = options.apiBase ?? LASTFM_API_BASE;
+    this.authBase = options.authBase ?? LASTFM_AUTH_BASE;
+    this.serviceName = options.serviceName ?? 'Last.fm';
     this.requestTimeoutMs = options.requestTimeoutMs ?? 10_000;
     this.minRequestGapMs = Math.max(1, Math.floor(1_000 / (options.requestsPerSecond ?? 5)));
     this.logger = options.logger ?? undefined;
@@ -139,7 +150,7 @@ export class LastFmClient {
   }
 
   buildAuthUrl(token: string): string {
-    const url = new URL(AUTH_BASE);
+    const url = new URL(this.authBase);
     url.searchParams.set('api_key', this.apiKey);
     url.searchParams.set('token', token);
     return url.toString();
@@ -185,7 +196,7 @@ export class LastFmClient {
     return withRetry(async () => {
       await this._throttle();
 
-      const response = await fetch(write ? API_BASE : `${API_BASE}?${body.toString()}`, {
+      const response = await fetch(write ? this.apiBase : `${this.apiBase}?${body.toString()}`, {
         method: write ? 'POST' : 'GET',
         headers: write ? { 'content-type': 'application/x-www-form-urlencoded' } : {},
         ...(write ? { body: body.toString() } : {}),
@@ -205,14 +216,14 @@ export class LastFmClient {
       const errorCode = Number.parseInt(String(payload.error ?? ''), 10);
       if (Number.isFinite(errorCode) && errorCode > 0) {
         throw new LastFmApiError(
-          String(payload.message ?? `Last.fm error ${errorCode}`),
+          String(payload.message ?? `${this.serviceName} error ${errorCode}`),
           errorCode,
           response.status,
         );
       }
 
       if (!response.ok) {
-        throw new LastFmApiError(`Last.fm request failed with HTTP ${response.status}`, 0, response.status);
+        throw new LastFmApiError(`${this.serviceName} request failed with HTTP ${response.status}`, 0, response.status);
       }
 
       return payload;

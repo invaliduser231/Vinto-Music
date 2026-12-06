@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
-import { LastFmApiError, LastFmClient } from '../src/integrations/lastfm/LastFmClient.ts';
+import {
+  LastFmApiError,
+  LastFmClient,
+  LIBREFM_API_BASE,
+  LIBREFM_AUTH_BASE,
+} from '../src/integrations/lastfm/LastFmClient.ts';
 
 type FetchCall = { url: string; method: string; body: string | null };
 
@@ -204,6 +209,43 @@ test('loved tracks read the nested artist name', async () => {
 
     assert.deepEqual(loved, [{ artist: 'Ok Kid', track: 'Alleine', match: 1 }]);
     assert.match(stub.calls[0]!.url, /method=user\.getLovedTracks/);
+  } finally {
+    stub.restore();
+  }
+});
+
+test('a libre.fm client talks to libre.fm with the same protocol', async () => {
+  const stub = stubFetch([{ body: { token: 'libre-token' } }]);
+  try {
+    const client = new LastFmClient({
+      apiKey: 'test-key',
+      apiSecret: 'test-secret',
+      apiBase: LIBREFM_API_BASE,
+      authBase: LIBREFM_AUTH_BASE,
+      serviceName: 'Libre.fm',
+      requestsPerSecond: 1_000,
+    });
+
+    assert.equal(await client.getToken(), 'libre-token');
+    assert.match(stub.calls[0]!.url, /^https:\/\/libre\.fm\/2\.0\/\?.*method=auth\.getToken/);
+    assert.equal(client.buildAuthUrl('abc'), 'https://libre.fm/api/auth/?api_key=test-key&token=abc');
+  } finally {
+    stub.restore();
+  }
+});
+
+test('error messages name the service the client talks to', async () => {
+  const stub = stubFetch([{ status: 503, body: {} }]);
+  try {
+    const client = new LastFmClient({
+      apiKey: 'test-key',
+      apiSecret: 'test-secret',
+      apiBase: LIBREFM_API_BASE,
+      serviceName: 'Libre.fm',
+      requestsPerSecond: 1_000,
+    });
+
+    await assert.rejects(() => client.userGetInfo('listener'), /Libre\.fm request failed with HTTP 503/);
   } finally {
     stub.restore();
   }
