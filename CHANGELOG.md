@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.18.5] - 2026-12-06
+
+- Fixes:
+  - stage channels: Vinto asks to speak only after its voice connection is up, so the promotion reaches the running connection instead of leaving it without publishing rights
+- Tests: promotion order on stages
+
 ## [0.18.4] - 2026-12-06
 
 - Fixes:
