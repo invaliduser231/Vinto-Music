@@ -656,19 +656,16 @@ export function VintoApp() {
 
             <div className="vinto-track-info">
               <MarqueeTitle text={track?.title ?? 'Nothing playing'} />
-              <div className="vinto-track-artist">{track?.artist ?? '—'}</div>
+              <div className="vinto-track-artist">{track?.artist ?? ''}</div>
               {track ? (
                 <div className="vinto-track-meta">
                   <TrackSourceBadge source={track.source} />
                   {track.requestedBy ? (
-                    <>
-                      <span>·</span>
-                      <RequesterBadge
-                        userId={track.requestedBy}
-                        name={track.requestedByName}
-                        avatarUrl={track.requestedByAvatarUrl}
-                      />
-                    </>
+                    <RequesterBadge
+                      userId={track.requestedBy}
+                      name={track.requestedByName}
+                      avatarUrl={track.requestedByAvatarUrl}
+                    />
                   ) : null}
                   <button
                     type="button"
@@ -1126,15 +1123,12 @@ const QueueRow = memo(function QueueRow({
           <TrackSourceBadge source={item.source} />
           <span>{formatTime(item.durationSec)}</span>
           {item.requestedBy ? (
-            <>
-              <span>·</span>
-              <RequesterBadge
-                userId={item.requestedBy}
-                name={item.requestedByName}
-                avatarUrl={item.requestedByAvatarUrl}
-                compact
-              />
-            </>
+            <RequesterBadge
+              userId={item.requestedBy}
+              name={item.requestedByName}
+              avatarUrl={item.requestedByAvatarUrl}
+              compact
+            />
           ) : null}
         </div>
       </div>

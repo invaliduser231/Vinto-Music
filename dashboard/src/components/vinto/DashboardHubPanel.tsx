@@ -209,7 +209,7 @@ export function DashboardHubPanel({
         <div className="vinto-library-row" key={station.key}>
           <div>
             <strong>{station.name}</strong>
-            <small>{station.description || station.tags?.join(' · ') || 'Radio stream'}</small>
+            <small>{station.description || station.tags?.join(', ') || 'Radio stream'}</small>
           </div>
           <div className="vinto-inline-actions">
             <button

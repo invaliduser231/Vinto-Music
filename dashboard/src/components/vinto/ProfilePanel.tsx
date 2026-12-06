@@ -260,7 +260,7 @@ function LastFmSection({
   return (
     <section className="vinto-community-card" aria-labelledby="lastfm-heading">
       <div className="vinto-section-heading">
-        <h3 id="lastfm-heading">Last.fm · {account.username}</h3>
+        <h3 id="lastfm-heading">Last.fm: {account.username}</h3>
         <button type="button" className="vinto-btn vinto-btn-ghost" onClick={() => onAction('disconnect')}>
           Disconnect
         </button>
@@ -303,7 +303,7 @@ function LastFmSection({
         <div className="vinto-library-row" key={`${track.artist}-${track.track}-${index}`}>
           <div>
             <strong>{track.track}</strong>
-            <small>{track.artist}{track.nowPlaying ? ' · now playing' : ''}</small>
+            <small>{track.artist}{track.nowPlaying ? ', now playing' : ''}</small>
           </div>
           <button
             type="button"
@@ -321,7 +321,7 @@ function LastFmSection({
           <span className="vinto-rank">{index + 1}</span>
           <div>
             <strong>{track.name}</strong>
-            <small>{track.artist ?? 'Unknown artist'} · {track.playcount} {track.playcount === 1 ? 'play' : 'plays'}</small>
+            <small>{track.artist ?? 'Unknown artist'}, {track.playcount} {track.playcount === 1 ? 'play' : 'plays'}</small>
           </div>
           <button
             type="button"

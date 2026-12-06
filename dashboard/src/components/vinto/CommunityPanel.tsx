@@ -47,9 +47,9 @@ export function CommunityPanel({
         {party ? (
           <>
             <div className="vinto-party-score" aria-label={`Team A ${party.scores.a}, Team B ${party.scores.b}`}>
-              <div><strong>{party.scores.a}</strong><small>Team A · {party.teams.a} members</small></div>
+              <div><strong>{party.scores.a}</strong><small>Team A, {party.teams.a} members</small></div>
               <span>vs</span>
-              <div><strong>{party.scores.b}</strong><small>Team B · {party.teams.b} members</small></div>
+              <div><strong>{party.scores.b}</strong><small>Team B, {party.teams.b} members</small></div>
             </div>
             <div className="vinto-card-grid">
               <button type="button" className="vinto-library-card" onClick={() => onParty('join', 'a')}><strong>Join A</strong><small>Choose this team</small></button>

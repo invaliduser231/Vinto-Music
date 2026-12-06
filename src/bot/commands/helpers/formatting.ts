@@ -141,7 +141,7 @@ export function formatEta(remainingSeconds: number | null | undefined): string {
 export function buildTrackAuthor(track: TrackLike): EmbedAuthor | null {
   const label = sourceLabel(track?.source);
   const artist = String(track?.artist ?? '').trim();
-  const name = artist ? `${label} · ${artist}` : label;
+  const name = artist ? `${label}: ${artist}` : label;
   if (!name) return null;
 
   const author: EmbedAuthor = { name };

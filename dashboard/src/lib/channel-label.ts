@@ -7,6 +7,6 @@ export type ChannelOption = {
 
 export function channelLabel(channel: ChannelOption): string {
   const listeners = String(channel.listenerCount);
-  if (channel.active) return `${channel.name} · ${listeners} · on`;
-  return `${channel.name} · ${listeners}`;
+  if (channel.active) return `${channel.name} (${listeners}, on)`;
+  return `${channel.name} (${listeners})`;
 }

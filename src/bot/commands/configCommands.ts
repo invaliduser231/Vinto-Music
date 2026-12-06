@@ -667,7 +667,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
       const fields = [
         {
-          name: `${ctx.t('permissions.textChannel')} · <#${ctx.channelId}>`,
+          name: `${ctx.t('permissions.textChannel')}: <#${ctx.channelId}>`,
           value: permissionCheckFields(ctx.t, textCheck)
             .map((field) => `${field.name}\n${field.value}`)
             .join('\n\n') || '-',
@@ -676,7 +676,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
       if (voiceCheck && voiceChannelId) {
         fields.push({
-          name: `${ctx.t('permissions.voiceChannel')} · <#${voiceChannelId}>`,
+          name: `${ctx.t('permissions.voiceChannel')}: <#${voiceChannelId}>`,
           value: permissionCheckFields(ctx.t, voiceCheck)
             .map((field) => `${field.name}\n${field.value}`)
             .join('\n\n') || '-',

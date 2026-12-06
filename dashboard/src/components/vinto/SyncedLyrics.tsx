@@ -53,7 +53,7 @@ export const SyncedLyrics = memo(function SyncedLyrics({
           const state = index === activeIndex
             ? ' active'
             : index < activeIndex ? ' past' : '';
-          const content = line.text || '·';
+          const content = line.text || '\u00a0';
           if (!canSeek) {
             return (
               <p
