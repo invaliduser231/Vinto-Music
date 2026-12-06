@@ -843,6 +843,7 @@ export async function startApp() {
       }
     },
     getGuildMember: (guildId, userId) => rest.getGuildMember(guildId, userId),
+    getVoiceState: (guildId, userId) => rest.getVoiceState(guildId, userId),
     listGuildRoles: (guildId) => rest.listGuildRoles(guildId),
     listGuildChannels: (guildId) => rest.listGuildChannels(guildId),
     listGuildMembers: (guildId, options) => rest.listGuildMembers(guildId, options),

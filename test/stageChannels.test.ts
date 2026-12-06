@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events';
 
 import { StageSpeakerService, stageRoleOf } from '../src/bot/services/stageSpeakerService.ts';
 import { VoiceStateStore } from '../src/bot/voiceStateStore.ts';
+import { findUserVoiceBinding, getUserVoiceChannelId } from '../src/dashboard/viewerAccess.ts';
 
 const GUILD = '111111111';
 const STAGE = '222222222';
@@ -335,4 +336,38 @@ test('leaving a regular channel in the same guild keeps the stage marked', async
 
   await service.handleVoiceState(botState({ channel_id: null, connection_id: 'conn-stage' }));
   assert.deepEqual(reported, [`${STAGE}:true`, `${STAGE}:false`]);
+});
+
+test('the dashboard finds a stage audience member and refreshes at most every half minute', async () => {
+  const store = new VoiceStateStore();
+  let lookups = 0;
+  const rest = {
+    async getVoiceState() {
+      lookups += 1;
+      return { channel_id: STAGE, suppress: true, request_to_speak_timestamp: null };
+    },
+  };
+
+  assert.equal(await store.lookupStageAudience(GUILD, '123456789', rest), null);
+  assert.equal(lookups, 0);
+
+  store.setStageChannel(GUILD, STAGE, true);
+  assert.equal(await store.lookupStageAudience(GUILD, '123456789', rest), STAGE);
+  assert.equal(await store.lookupStageAudience(GUILD, '123456789', rest), STAGE);
+  assert.equal(lookups, 1);
+  assert.equal(store.stageAudienceChannel(GUILD, '123456789'), STAGE);
+});
+
+test('the dashboard binds a stage audience member to the stage', async () => {
+  const store = new VoiceStateStore();
+  store.setStageChannel(GUILD, STAGE, true);
+  await store.lookupStageAudience(GUILD, '123456789', {
+    async getVoiceState() {
+      return { channel_id: STAGE, suppress: true, request_to_speak_timestamp: null };
+    },
+  });
+
+  assert.deepEqual(findUserVoiceBinding(store, '123456789', [GUILD]), { guildId: GUILD, voiceChannelId: STAGE });
+  assert.equal(getUserVoiceChannelId(store, GUILD, '123456789'), STAGE);
+  assert.equal(findUserVoiceBinding(store, '987654321', [GUILD]), null);
 });

@@ -68,6 +68,7 @@ type DashboardServerOptions = {
   resolveChannelName?: (channelId: string) => Promise<string | null>;
   resolveGuildName?: (guildId: string) => Promise<string | null>;
   getGuildMember?: (guildId: string, userId: string) => Promise<unknown>;
+  getVoiceState?: (guildId: string, userId: string) => Promise<unknown>;
   listGuildRoles?: (guildId: string) => Promise<unknown>;
   listGuildChannels?: (guildId: string) => Promise<unknown>;
   listGuildMembers?: (guildId: string, options: { limit: number; after?: string }) => Promise<unknown>;
@@ -181,6 +182,7 @@ export class DashboardServer {
   channelNameCache: TtlCache<string>;
   guildNameCache: TtlCache<string>;
   getGuildMember: ((guildId: string, userId: string) => Promise<unknown>) | null;
+  getVoiceState: ((guildId: string, userId: string) => Promise<unknown>) | null;
   listGuildRoles: ((guildId: string) => Promise<unknown>) | null;
   listGuildChannels: ((guildId: string) => Promise<unknown>) | null;
   listGuildMembers: ((guildId: string, options: { limit: number; after?: string }) => Promise<unknown>) | null;
@@ -222,6 +224,7 @@ export class DashboardServer {
     this.channelNameCache = new Map();
     this.guildNameCache = new Map();
     this.getGuildMember = options.getGuildMember ?? null;
+    this.getVoiceState = options.getVoiceState ?? null;
     this.listGuildRoles = options.listGuildRoles ?? null;
     this.listGuildChannels = options.listGuildChannels ?? null;
     this.listGuildMembers = options.listGuildMembers ?? null;
@@ -846,6 +849,7 @@ export class DashboardServer {
       ? rawGuildIds.split(',').map((entry) => entry.trim()).filter(Boolean)
       : [];
 
+    await Promise.all(allowedGuildIds.map((guildId) => this._lookupStageAudience(guildId, userId)));
     const binding = findUserVoiceBinding(this.voiceStateStore, userId, allowedGuildIds);
 
     res.writeHead(200, {
@@ -961,6 +965,7 @@ export class DashboardServer {
     }
 
     const requestId = String(payload.requestId ?? '').trim() || null;
+    await this._lookupStageAudience(guildId, userId);
     if (isScrobbleAccountAction(action)) {
       const result = await this.scrobbleAccounts.run(userId, action);
       if (!result.ok) {
@@ -1661,6 +1666,7 @@ export class DashboardServer {
     userId: string,
     roleIds: string[],
   ): Promise<DashboardSessionPayload | null> {
+    await this._lookupStageAudience(guildId, userId);
     const payload = await this._buildPayloadBase(guildId, voiceChannelId, userId, roleIds);
     if (!payload) return null;
     await this._enrichPayloadRequesters(guildId, payload);
@@ -1680,6 +1686,7 @@ export class DashboardServer {
       return;
     }
 
+    await this._lookupStageAudience(guildId, userId);
     const userVoiceChannelId = getUserVoiceChannelId(this.voiceStateStore, guildId, userId);
     if (!userVoiceChannelId) {
       this._sendSocket(client, { op: 'error', message: 'not_in_voice' });
@@ -1695,6 +1702,12 @@ export class DashboardServer {
     client.subscription = { guildId, voiceChannelId, userId, roleIds };
     this._syncSpectrumTaps();
     await this._pushSession(client);
+  }
+
+  async _lookupStageAudience(guildId: string, userId: string): Promise<void> {
+    if (!this.getVoiceState || !guildBelongsToShard(guildId, this.shardAssignment)) return;
+    const getVoiceState = this.getVoiceState;
+    await this.voiceStateStore.lookupStageAudience?.(guildId, userId, { getVoiceState }).catch(() => null);
   }
 
   _spectrumKey(guildId: string, voiceChannelId: string): string {

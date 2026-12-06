@@ -159,6 +159,20 @@ export class VoiceStateStore extends EventEmitter {
     return this._voiceChannelFromVoiceStateRoute(guildId, userId, rest);
   }
 
+  stageAudienceChannel(guildId: string, userId: string): string | null {
+    const audience = this.audienceMembers.get(`${guildId}:${userId}`);
+    if (!audience || audience.expiresAt < Date.now()) return null;
+    return audience.channelId;
+  }
+
+  async lookupStageAudience(guildId: string, userId: string, rest: RestLike | null | undefined) {
+    if (!this.hasStageChannel(guildId)) return null;
+    if (this.guildVoiceStates.get(guildId)?.get(userId)) return null;
+    const cached = this.audienceMembers.get(`${guildId}:${userId}`);
+    if (cached && cached.expiresAt - Date.now() > 30_000) return cached.channelId;
+    return this._voiceChannelFromVoiceStateRoute(guildId, userId, rest);
+  }
+
   async resolveMemberVoiceChannelWithFallback(message: MessageLike, rest: RestLike | null | undefined, timeoutMs: number = 2_000) {
     const direct = this.resolveMemberVoiceChannel(message);
     if (direct) return direct;

@@ -12,7 +12,8 @@ export function getUserVoiceChannelId(
   const safeGuildId = String(guildId ?? '').trim();
   const safeUserId = String(userId ?? '').trim();
   if (!safeGuildId || !safeUserId) return null;
-  return voiceStateStore.guildVoiceStates.get(safeGuildId)?.get(safeUserId) ?? null;
+  return voiceStateStore.guildVoiceStates.get(safeGuildId)?.get(safeUserId)
+    ?? voiceStateStore.stageAudienceChannel(safeGuildId, safeUserId);
 }
 
 export type UserVoiceBinding = {
@@ -38,7 +39,8 @@ export function findUserVoiceBinding(
 
   for (const guildId of orderedGuildIds) {
     if (allowed && !allowed.has(guildId)) continue;
-    const voiceChannelId = voiceStateStore.guildVoiceStates.get(guildId)?.get(safeUserId);
+    const voiceChannelId = voiceStateStore.guildVoiceStates.get(guildId)?.get(safeUserId)
+      ?? voiceStateStore.stageAudienceChannel(guildId, safeUserId);
     if (voiceChannelId) {
       return { guildId, voiceChannelId };
     }
