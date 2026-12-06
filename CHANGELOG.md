@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.19.0] - 2026-12-06
+
+- Commands: `normalize [on|off]` evens out loudness differences between tracks, off by default
+- Languages: Spanish and Turkish
+- Fixes:
+  - the voice channel in now playing messages is translated instead of always saying "in"
+- Tests: loudness normalization, new locales in the catalog checks
+
 ## [0.18.7] - 2026-12-06
 
 - Fixes:
