@@ -49,6 +49,9 @@ function friendlyError(message: string): string {
     not_in_voice: 'Join the same voice channel as Vinto first.',
     nothing_playing: 'There is no active track.',
     'session not found': 'The player session is no longer active.',
+    'librefm not authorized': 'Allow access on Libre.fm first, then finish the connection.',
+    'librefm connection expired': 'The Libre.fm link expired. Start the connection again.',
+    'listenbrainz token invalid': 'ListenBrainz did not accept this token.',
   };
   return messages[message] ?? message;
 }
@@ -66,6 +69,7 @@ export function useLiveSession(settings: DevConnectSettings) {
   const [searchResults, setSearchResults] = useState<QueueTrack[]>([]);
   const [searching, setSearching] = useState(false);
   const [lastFmAuthUrl, setLastFmAuthUrl] = useState<string | null>(null);
+  const [libreFmAuthUrl, setLibreFmAuthUrl] = useState<string | null>(null);
   const [hubRevision, setHubRevision] = useState(0);
   const [favoriteOverride, setFavoriteOverride] = useState<{ trackId: string; favorite: boolean } | null>(null);
   const clearMessage = useCallback(() => setMessage(null), []);
@@ -179,6 +183,25 @@ export function useLiveSession(settings: DevConnectSettings) {
             unlove: 'Love removed on Last.fm',
           };
           setMessage({ tone: 'success', text: labels[operation] ?? 'Last.fm updated' });
+          return;
+        }
+        if (action === 'libreFm' || action === 'listenBrainz') {
+          const operation = String(data.operation ?? '');
+          const service = action === 'libreFm' ? 'Libre.fm' : 'ListenBrainz';
+          if (action === 'libreFm' && operation === 'connect') {
+            setLibreFmAuthUrl(String(data.authUrl ?? '').trim() || null);
+            setMessage({ tone: 'success', text: 'Authorize Vinto on Libre.fm, then finish the connection here.' });
+            return;
+          }
+          if (action === 'libreFm' && (operation === 'complete' || operation === 'disconnect')) setLibreFmAuthUrl(null);
+          setHubRevision((revision) => revision + 1);
+          const labels: Record<string, string> = {
+            connect: `${service} connected`,
+            complete: `${service} connected`,
+            disconnect: `${service} disconnected`,
+            toggle: 'Scrobbling preference updated',
+          };
+          setMessage({ tone: 'success', text: labels[operation] ?? `${service} updated` });
           return;
         }
         if (
@@ -310,6 +333,14 @@ export function useLiveSession(settings: DevConnectSettings) {
       operation: 'connect' | 'complete' | 'disconnect' | 'toggle' | 'love' | 'unlove',
       enabled?: boolean,
     ) => clientRef.current?.sendAction('lastFm', { operation, ...(enabled == null ? {} : { enabled }) }),
+    libreFm: (
+      operation: 'connect' | 'complete' | 'disconnect' | 'toggle',
+      enabled?: boolean,
+    ) => clientRef.current?.sendAction('libreFm', { operation, ...(enabled == null ? {} : { enabled }) }),
+    listenBrainz: (
+      operation: 'connect' | 'disconnect' | 'toggle',
+      value?: { enabled?: boolean; token?: string },
+    ) => clientRef.current?.sendAction('listenBrainz', { operation, ...(value ?? {}) }),
     party: (operation: 'start' | 'join' | 'vote' | 'end', team?: 'a' | 'b') => (
       clientRef.current?.sendAction('party', { operation, ...(team ? { team } : {}) })
     ),
@@ -445,6 +476,7 @@ export function useLiveSession(settings: DevConnectSettings) {
     searchResults,
     searching,
     lastFmAuthUrl,
+    libreFmAuthUrl,
     hubRevision,
     favoriteOverride,
     clearSearchResults,

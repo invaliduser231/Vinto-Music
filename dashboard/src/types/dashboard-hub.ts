@@ -6,6 +6,12 @@ export type HubTrack = {
   alias?: string | null;
 };
 
+export type ScrobbleAccountSummary = {
+  username: string;
+  scrobblingEnabled: boolean;
+  scrobbleCount: number;
+};
+
 export type DashboardHubData = {
   playlists: {
     items: Array<{ name: string; trackCount?: number; updatedAt?: string | null }>;
@@ -56,6 +62,8 @@ export type DashboardHubData = {
       playcount: number;
     }>;
   };
+  librefm: null | { account: ScrobbleAccountSummary | null };
+  listenbrainz: null | { account: ScrobbleAccountSummary | null };
   party: null | {
     startedAt: number;
     teams: { a: number; b: number };

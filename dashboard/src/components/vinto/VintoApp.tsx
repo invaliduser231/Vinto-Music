@@ -78,6 +78,7 @@ export function VintoApp() {
     clearSearchResults,
     searching,
     lastFmAuthUrl,
+    libreFmAuthUrl,
     hubRevision,
     favoriteOverride,
   } = useLiveSession(devSettings);
@@ -984,6 +985,9 @@ export function VintoApp() {
                 onFavoriteRemove={actions.favoriteRemove}
                 lastFmAuthUrl={lastFmAuthUrl}
                 onLastFm={actions.lastFm}
+                libreFmAuthUrl={libreFmAuthUrl}
+                onLibreFm={actions.libreFm}
+                onListenBrainz={actions.listenBrainz}
                 onSignOut={user ? () => void logout() : null}
               />
             ) : activeView === 'library' || activeView === 'insights' ? (

@@ -12,7 +12,7 @@ import {
   Trash,
   X,
 } from '@phosphor-icons/react';
-import type { DashboardHubData, HubTrack } from '@/types/dashboard-hub';
+import type { DashboardHubData, HubTrack, ScrobbleAccountSummary } from '@/types/dashboard-hub';
 import type { AuthUser } from '@/hooks/useAuthSession';
 import { UserProfileAvatar } from '@/components/vinto/UserProfileAvatar';
 import { EmptyState, SkeletonStack } from '@/components/vinto/Placeholders';
@@ -33,6 +33,9 @@ export function ProfilePanel({
   onFavoriteRemove,
   lastFmAuthUrl,
   onLastFm,
+  libreFmAuthUrl,
+  onLibreFm,
+  onListenBrainz,
   onSignOut,
 }: {
   user: AuthUser | null;
@@ -48,6 +51,12 @@ export function ProfilePanel({
   onLastFm: (
     operation: 'connect' | 'complete' | 'disconnect' | 'toggle' | 'love' | 'unlove',
     enabled?: boolean,
+  ) => void;
+  libreFmAuthUrl: string | null;
+  onLibreFm: (operation: 'connect' | 'complete' | 'disconnect' | 'toggle', enabled?: boolean) => void;
+  onListenBrainz: (
+    operation: 'connect' | 'disconnect' | 'toggle',
+    value?: { enabled?: boolean; token?: string },
   ) => void;
   onSignOut: (() => void) | null;
 }) {
@@ -105,6 +114,9 @@ export function ProfilePanel({
         onPlay={onPlay}
         onAction={onLastFm}
       />
+
+      <LibreFmSection librefm={data?.librefm ?? null} authUrl={libreFmAuthUrl} onAction={onLibreFm} />
+      <ListenBrainzSection listenbrainz={data?.listenbrainz ?? null} onAction={onListenBrainz} />
 
       <h3>Favorites</h3>
       {favorites.length === 0 ? (
@@ -321,6 +333,146 @@ function LastFmSection({
           </button>
         </div>
       ))}
+    </section>
+  );
+}
+
+function LinkedScrobbleAccount({
+  service,
+  headingId,
+  account,
+  onToggle,
+  onDisconnect,
+}: {
+  service: string;
+  headingId: string;
+  account: ScrobbleAccountSummary;
+  onToggle: (enabled: boolean) => void;
+  onDisconnect: () => void;
+}) {
+  return (
+    <section className="vinto-community-card" aria-labelledby={headingId}>
+      <div className="vinto-section-heading">
+        <h3 id={headingId}>{service}: {account.username}</h3>
+        <button type="button" className="vinto-btn vinto-btn-ghost" onClick={onDisconnect}>
+          Disconnect
+        </button>
+      </div>
+      <div className="vinto-stat-grid">
+        <div className="vinto-stat-card"><strong>{account.scrobbleCount}</strong><span>scrobbles</span></div>
+      </div>
+      <label className="vinto-setting-row">
+        <span><strong>Scrobbling</strong></span>
+        <input
+          className="vinto-toggle"
+          type="checkbox"
+          checked={account.scrobblingEnabled}
+          onChange={(event) => onToggle(event.target.checked)}
+        />
+      </label>
+    </section>
+  );
+}
+
+function LibreFmSection({
+  librefm,
+  authUrl,
+  onAction,
+}: {
+  librefm: DashboardHubData['librefm'];
+  authUrl: string | null;
+  onAction: (operation: 'connect' | 'complete' | 'disconnect' | 'toggle', enabled?: boolean) => void;
+}) {
+  if (!librefm) return null;
+
+  if (librefm.account) {
+    return (
+      <LinkedScrobbleAccount
+        service="Libre.fm"
+        headingId="librefm-heading"
+        account={librefm.account}
+        onToggle={(enabled) => onAction('toggle', enabled)}
+        onDisconnect={() => onAction('disconnect')}
+      />
+    );
+  }
+
+  return (
+    <section className="vinto-community-card" aria-labelledby="librefm-heading">
+      <h3 id="librefm-heading">Libre.fm</h3>
+      {authUrl ? (
+        <div className="vinto-inline-actions vinto-lastfm-actions">
+          <a className="vinto-btn vinto-btn-ghost" href={authUrl} target="_blank" rel="noreferrer">
+            <LinkSimple />
+            Authorize
+          </a>
+          <button type="button" className="vinto-btn vinto-btn-primary" onClick={() => onAction('complete')}>
+            Finish connection
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="vinto-btn vinto-btn-primary" onClick={() => onAction('connect')}>
+          Connect Libre.fm
+        </button>
+      )}
+    </section>
+  );
+}
+
+function ListenBrainzSection({
+  listenbrainz,
+  onAction,
+}: {
+  listenbrainz: DashboardHubData['listenbrainz'];
+  onAction: (operation: 'connect' | 'disconnect' | 'toggle', value?: { enabled?: boolean; token?: string }) => void;
+}) {
+  const [token, setToken] = useState('');
+
+  if (!listenbrainz) return null;
+
+  if (listenbrainz.account) {
+    return (
+      <LinkedScrobbleAccount
+        service="ListenBrainz"
+        headingId="listenbrainz-heading"
+        account={listenbrainz.account}
+        onToggle={(enabled) => onAction('toggle', { enabled })}
+        onDisconnect={() => onAction('disconnect')}
+      />
+    );
+  }
+
+  return (
+    <section className="vinto-community-card" aria-labelledby="listenbrainz-heading">
+      <div className="vinto-section-heading">
+        <h3 id="listenbrainz-heading">ListenBrainz</h3>
+        <a className="vinto-btn vinto-btn-ghost" href="https://listenbrainz.org/settings/" target="_blank" rel="noreferrer">
+          <LinkSimple />
+          Get token
+        </a>
+      </div>
+      <form
+        className="vinto-inline-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const value = token.trim();
+          if (!value) return;
+          onAction('connect', { token: value });
+          setToken('');
+        }}
+      >
+        <input
+          type="password"
+          value={token}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="User token"
+          aria-label="ListenBrainz user token"
+          maxLength={64}
+          onChange={(event) => setToken(event.target.value)}
+        />
+        <button type="submit" disabled={!token.trim()}>Connect</button>
+      </form>
     </section>
   );
 }

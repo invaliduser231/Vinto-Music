@@ -42,6 +42,8 @@ export type DashboardAction =
   | { type: 'libraryPlay'; kind: 'playlist' | 'template' | 'favorite' | 'station'; key: string }
   | { type: 'handoff'; userId: string | null; minutes: number }
   | { type: 'lastFm'; operation: 'connect' | 'complete' | 'disconnect' | 'toggle' | 'love' | 'unlove'; enabled?: boolean }
+  | { type: 'libreFm'; operation: 'connect' | 'complete' | 'disconnect' | 'toggle'; enabled?: boolean }
+  | { type: 'listenBrainz'; operation: 'connect' | 'disconnect' | 'toggle'; enabled?: boolean; token?: string }
   | { type: 'party'; operation: 'start' | 'join' | 'vote' | 'end'; team?: 'a' | 'b' }
   | { type: 'favoriteRename'; index: number; alias: string }
   | { type: 'favoriteRemove'; index: number }
@@ -172,6 +174,8 @@ export function executeDashboardAction(session: Session, action: DashboardAction
     case 'libraryPlay':
     case 'handoff':
     case 'lastFm':
+    case 'libreFm':
+    case 'listenBrainz':
     case 'party':
     case 'playHistory':
     case 'favoriteRename':

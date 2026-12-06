@@ -53,6 +53,8 @@ export type DashboardActionName =
   | 'libraryPlay'
   | 'handoff'
   | 'lastFm'
+  | 'libreFm'
+  | 'listenBrainz'
   | 'party'
   | 'pause'
   | 'resume'
