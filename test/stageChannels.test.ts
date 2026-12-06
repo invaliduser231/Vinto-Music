@@ -224,3 +224,84 @@ test('stage grants are logged without the token, other grants not at all', async
   assert.equal(JSON.stringify(lines).includes('secret-token'), false);
   service.stop();
 });
+
+test('a stage the bot speaks on never counts as empty', () => {
+  const store = new VoiceStateStore();
+  store.setStageChannel(GUILD, STAGE, true);
+  assert.equal(store.countUsersInChannel(GUILD, STAGE, [BOT]), 1);
+
+  store.setStageAudience(GUILD, STAGE, 4);
+  assert.equal(store.countUsersInChannel(GUILD, STAGE, [BOT]), 4);
+
+  store.setStageChannel(GUILD, STAGE, false);
+  store.setStageAudience(GUILD, STAGE, 0);
+  assert.equal(store.countUsersInChannel(GUILD, STAGE, [BOT]), 0);
+});
+
+test('stage counts from guild create seed the audience', () => {
+  const store = new VoiceStateStore();
+  const gateway = new EventEmitter();
+  store.register(gateway as never);
+
+  gateway.emit('GUILD_CREATE', { id: GUILD, voice_states: [], stage_counts: [{ channel_id: STAGE, listener_count: 3 }] });
+
+  assert.equal(store.getStageAudience(GUILD, STAGE), 3);
+});
+
+test('commands from the stage audience find the bot through the voice state route', async () => {
+  const store = new VoiceStateStore();
+  const message = { guild_id: GUILD, author: { id: '123456789' } };
+  let lookups = 0;
+  const rest = {
+    async getVoiceState() {
+      lookups += 1;
+      return { channel_id: STAGE, suppress: true, request_to_speak_timestamp: null };
+    },
+  };
+
+  assert.equal(await store.resolveStageAudienceMember(message, rest), null);
+  assert.equal(lookups, 0);
+
+  store.setStageChannel(GUILD, STAGE, true);
+  assert.equal(await store.resolveStageAudienceMember(message, rest), STAGE);
+  assert.equal(store.resolveMemberVoiceChannel(message), STAGE);
+  assert.deepEqual(store.getUsersInChannel(GUILD, STAGE), []);
+
+  assert.equal(await store.resolveStageAudienceMember(message, rest), null);
+  assert.equal(lookups, 1);
+});
+
+test('the stage service reports when the bot enters and leaves a stage', async () => {
+  const reported: string[] = [];
+  const service = new StageSpeakerService({
+    rest: { async modifyCurrentVoiceState() {} },
+    botUserId: BOT,
+    onStageChannel: (_guildId, channelId, active) => reported.push(`${channelId}:${active}`),
+  });
+
+  await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: null }));
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+  await service.handleVoiceState(botState({ channel_id: null }));
+
+  assert.deepEqual(reported, [`${STAGE}:true`, `${STAGE}:false`]);
+});
+
+test('leaving a regular channel in the same guild keeps the stage marked', async () => {
+  const reported: string[] = [];
+  const service = new StageSpeakerService({
+    rest: { async modifyCurrentVoiceState() {} },
+    botUserId: BOT,
+    onStageChannel: (_guildId, channelId, active) => reported.push(`${channelId}:${active}`),
+  });
+
+  await service.handleVoiceState(botState({ channel_id: 'voice-1', connection_id: 'conn-voice', suppress: false }));
+  await service.handleVoiceState(botState({ connection_id: 'conn-stage', suppress: true, request_to_speak_timestamp: null }));
+  await service.handleVoiceState(botState({ channel_id: null, connection_id: 'conn-voice' }));
+
+  assert.deepEqual(reported, [`${STAGE}:true`]);
+  assert.equal(service.hasStageInGuild(GUILD), true);
+  assert.equal(await service.waitUntilSpeaker(GUILD, STAGE, { graceMs: 5, timeoutMs: 50 }), true);
+
+  await service.handleVoiceState(botState({ channel_id: null, connection_id: 'conn-stage' }));
+  assert.deepEqual(reported, [`${STAGE}:true`, `${STAGE}:false`]);
+});

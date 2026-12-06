@@ -17,6 +17,7 @@ type VoiceStatePayload = {
 type GatewayPayload = {
   id?: string | null;
   guild_id?: string | null;
+  stage_counts?: Array<{ channel_id?: string | null; listener_count?: number | null }> | null;
   guilds?: Array<{ id?: string | null; voice_states?: VoiceStatePayload[] | null }> | null;
   voice_states?: VoiceStatePayload[] | null;
 };
@@ -45,6 +46,8 @@ export class VoiceStateStore extends EventEmitter {
   deafenedUsers: Set<string>;
   pendingWaiters: Map<string, VoiceStateWaiter[]>;
   stageAudience: Map<string, Map<string, number>>;
+  stageChannels: Map<string, Set<string>>;
+  audienceMembers: Map<string, { channelId: string; expiresAt: number }>;
 
   constructor(logger?: LoggerLike) {
     super();
@@ -53,6 +56,8 @@ export class VoiceStateStore extends EventEmitter {
     this.deafenedUsers = new Set();
     this.pendingWaiters = new Map();
     this.stageAudience = new Map();
+    this.stageChannels = new Map();
+    this.audienceMembers = new Map();
   }
 
   register(gateway: { on: (event: string, listener: BivariantCallback<[GatewayPayload], void>) => void }) {
@@ -77,6 +82,9 @@ export class VoiceStateStore extends EventEmitter {
     gateway.on('GUILD_CREATE', (payload: GatewayPayload) => {
       const guildId = payload?.id;
       const count = this._seedGuildStates(guildId, payload?.voice_states ?? undefined);
+      for (const counts of payload?.stage_counts ?? []) {
+        this.setStageAudience(guildId ?? null, counts?.channel_id ?? null, counts?.listener_count ?? 0);
+      }
       this.logger?.debug?.('Voice state guild sync', { guildId, states: count });
     });
 
@@ -124,7 +132,31 @@ export class VoiceStateStore extends EventEmitter {
     const userId = this._userIdFromMessage(message);
     if (!guildId || !userId) return null;
 
-    return this.guildVoiceStates.get(guildId)?.get(userId) ?? null;
+    const known = this.guildVoiceStates.get(guildId)?.get(userId) ?? null;
+    if (known) return known;
+    const audience = this.audienceMembers.get(`${guildId}:${userId}`);
+    if (!audience || audience.expiresAt < Date.now()) return null;
+    return audience.channelId;
+  }
+
+  setStageChannel(guildId: string, channelId: string, active: boolean) {
+    const channels = this.stageChannels.get(guildId) ?? new Set<string>();
+    if (active) channels.add(channelId);
+    else channels.delete(channelId);
+    if (channels.size) this.stageChannels.set(guildId, channels);
+    else this.stageChannels.delete(guildId);
+  }
+
+  hasStageChannel(guildId: string | null | undefined): boolean {
+    return Boolean(guildId && this.stageChannels.has(guildId));
+  }
+
+  async resolveStageAudienceMember(message: MessageLike, rest: RestLike | null | undefined) {
+    const guildId = this._guildIdFromMessage(message);
+    const userId = this._userIdFromMessage(message);
+    if (!guildId || !userId || !this.hasStageChannel(guildId)) return null;
+    if (this.resolveMemberVoiceChannel(message)) return null;
+    return this._voiceChannelFromVoiceStateRoute(guildId, userId, rest);
   }
 
   async resolveMemberVoiceChannelWithFallback(message: MessageLike, rest: RestLike | null | undefined, timeoutMs: number = 2_000) {
@@ -181,7 +213,10 @@ export class VoiceStateStore extends EventEmitter {
   countUsersInChannel(guildId: string, channelId: string, excludedUserIds: string[] = []) {
     const excluded = new Set((excludedUserIds ?? []).map((id) => String(id)));
     const users = this.getUsersInChannel(guildId, channelId);
-    return users.filter((id) => !excluded.has(String(id))).length + this.getStageAudience(guildId, channelId);
+    const visible = users.filter((id) => !excluded.has(String(id))).length;
+    const audience = this.getStageAudience(guildId, channelId);
+    if (this.stageChannels.get(guildId)?.has(channelId)) return visible + Math.max(1, audience);
+    return visible + audience;
   }
 
   setStageAudience(guildId: string | null, channelId: string | null, listenerCount: unknown) {
@@ -205,6 +240,7 @@ export class VoiceStateStore extends EventEmitter {
       const channelId = String(state?.channel_id ?? '').trim();
       if (!channelId) return null;
       if (state?.suppress !== true) this._upsert(guildId, userId, channelId);
+      else this.audienceMembers.set(`${guildId}:${userId}`, { channelId, expiresAt: Date.now() + 60_000 });
       return channelId;
     } catch {
       return null;

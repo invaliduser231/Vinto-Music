@@ -591,6 +591,7 @@ export async function startApp() {
   const stageSpeaker = new StageSpeakerService({
     rest,
     logger: logger.child('stage'),
+    onStageChannel: (guildId, channelId, active) => voiceStateStore.setStageChannel(guildId, channelId, active),
     onNeedsSpeaker: async (guildId, channelId) => {
       const session = sessions.listByGuild(guildId).find((entry) => (
         entry.connection?.channelId === channelId || entry.targetVoiceChannelId === channelId

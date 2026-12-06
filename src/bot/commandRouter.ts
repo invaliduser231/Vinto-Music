@@ -70,6 +70,7 @@ type GuildConfigResolver = {
 
 type RouterRest = {
   sendTyping: (channelId: string) => Promise<unknown>;
+  getVoiceState?: (guildId: string, userId: string) => Promise<unknown>;
   editMessage: (channelId: string, messageId: string, payload: MessagePayload) => Promise<unknown>;
   addReactionToMessage?: (channelId: string, messageId: string, emoji: string) => Promise<unknown>;
   removeUserReactionFromMessage?: (channelId: string, messageId: string, emoji: string, userId: string) => Promise<unknown>;
@@ -161,6 +162,7 @@ type SessionEventPayload = {
 type VoiceStateStoreLike = {
   resolveMemberVoiceChannel?: (message: Record<string, unknown>) => string | null;
   countUsersInChannel: (guildId: string, channelId: string, excludedUserIds?: string[]) => number;
+  resolveStageAudienceMember?: (message: Record<string, unknown>, rest: { getVoiceState?: (guildId: string, userId: string) => Promise<unknown> } | null | undefined) => Promise<string | null>;
 };
 
 type LibraryLike = {
@@ -377,6 +379,7 @@ export class CommandRouter {
     );
 
     const authorId = message.author?.id ?? message.user_id ?? message.member?.user?.id ?? null;
+    await this.voiceStateStore.resolveStageAudienceMember?.(message, this.rest).catch(() => null);
     const context = this._buildContext(message, parsed, command, {
       prefix: configuredPrefix,
       guildConfig,
