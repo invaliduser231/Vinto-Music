@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.18.4] - 2026-12-06
+
+- Fixes:
+  - stage channels: Vinto no longer shows as muted after it became a speaker
+  - stage channels: a stage Vinto is on never counts as empty, so playback is no longer auto paused while the audience listens
+  - stage channels: audience members can use every command, not just play
+  - stage state is tracked per channel, other voice sessions in the same community no longer clear it
+- Stage diagnostics: voice grants (room, audience room number, connection id, never the token), stage counts and the own voice state are logged for guilds where Vinto is on a stage
+- Tests: voice state update after connecting, stage grant logging, stage audience counting and commands, several sessions in one community
+
 ## [0.18.3] - 2026-12-06
 
 - Fixes:
