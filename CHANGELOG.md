@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.18.7] - 2026-12-06
+
+- Fixes:
+  - stage channels: without Mute Members Fluxer ignores the speaker request but still answers with success; Vinto now waits for the confirmed speaker state, and otherwise raises its hand and posts the notice instead of failing with a publication timeout
+- Tests: ignored speaker request, invite confirmed by the gateway
+
 ## [0.18.6] - 2026-12-06
 
 - Fixes:
