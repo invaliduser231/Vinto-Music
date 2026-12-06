@@ -551,7 +551,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
     name: 'language',
     aliases: ['lang', 'sprache', 'idioma'],
     description: 'Show or change the language used for bot replies.',
-    usage: 'language [en|de|pt-BR|community <code>|reset]',
+    usage: 'language [en|de|pt-BR|es|tr|community <code>|reset]',
     async execute(ctx: CommandContextLike) {
       const localeList = SUPPORTED_LOCALES.join(', ');
       const library = requireLibrary(ctx);

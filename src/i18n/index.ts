@@ -1,6 +1,8 @@
 import { en } from './locales/en.ts';
 import { de } from './locales/de.ts';
 import { ptBR } from './locales/pt-BR.ts';
+import { es } from './locales/es.ts';
+import { tr } from './locales/tr.ts';
 import {
   DEFAULT_LOCALE,
   LOCALE_FLAGS,
@@ -20,6 +22,8 @@ const CATALOGS: Record<Locale, Catalog> = {
   en,
   de,
   'pt-BR': ptBR,
+  es,
+  tr,
 };
 
 const LOCALE_ALIASES: Record<string, Locale> = {
@@ -46,6 +50,20 @@ const LOCALE_ALIASES: Record<string, Locale> = {
   portugues: 'pt-BR',
   português: 'pt-BR',
   portuguese: 'pt-BR',
+  es: 'es',
+  spa: 'es',
+  spanish: 'es',
+  espanol: 'es',
+  español: 'es',
+  'es-es': 'es',
+  'es-mx': 'es',
+  'es-419': 'es',
+  tr: 'tr',
+  tur: 'tr',
+  turkish: 'tr',
+  turkce: 'tr',
+  türkçe: 'tr',
+  'tr-tr': 'tr',
 };
 
 const pluralRules = new Map<Locale, Intl.PluralRules>();

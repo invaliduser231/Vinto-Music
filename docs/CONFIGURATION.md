@@ -26,7 +26,7 @@ Most runtime environment variables are parsed in `src/config.ts`. [`deploy/.env.
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `PREFIX` | `!` | Default command prefix for new guilds. |
-| `DEFAULT_LANGUAGE` | `en` | Reply language for guilds and users that never picked one: `en`, `de` or `pt-BR`. |
+| `DEFAULT_LANGUAGE` | `en` | Reply language for guilds and users that never picked one: `en`, `de`, `pt-BR`, `es` or `tr`. |
 | `LOG_LEVEL` | `info` | Logger verbosity. |
 | `API_BASE` | `https://api.fluxer.app/v1` | REST API base URL. |
 | `GATEWAY_URL` | `wss://gateway.fluxer.app` | Gateway websocket URL. |

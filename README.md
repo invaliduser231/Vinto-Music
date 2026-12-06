@@ -27,7 +27,7 @@ Resilient, self-hosted music bot for Fluxer with persistent music data, queue sa
 | --- | --- |
 | Playback | NodeLink-backed YouTube, SoundCloud, Deezer, Audius, radio streams, and mirrored imports from Spotify, Apple Music, Amazon Music, Tidal, Bandcamp, Audiomack, Mixcloud, and JioSaavn |
 | Reliability | reconnect, playback resume, 24/7 voice watchdog, heartbeat watchdogs, REST retries, graceful shutdown |
-| Look and feel | now playing cards with cover art, replies in English, German, and Brazilian Portuguese |
+| Look and feel | now playing cards with cover art, replies in English, German, Brazilian Portuguese, Spanish and Turkish |
 | Persistence | playlists, favorites, history, templates, recap state, reputation/taste signals |
 | Operations | `/healthz`, `/readyz`, `/metrics`, structured logging, optional Sentry |
 

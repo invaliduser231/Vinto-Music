@@ -16,11 +16,15 @@ import {
 import { en } from '../src/i18n/locales/en.ts';
 import { de } from '../src/i18n/locales/de.ts';
 import { ptBR } from '../src/i18n/locales/pt-BR.ts';
+import { es } from '../src/i18n/locales/es.ts';
+import { tr } from '../src/i18n/locales/tr.ts';
 
 const CATALOGS: Record<Locale, Record<string, unknown>> = {
   en,
   de,
   'pt-BR': ptBR,
+  es,
+  tr,
 };
 
 function placeholdersOf(value: unknown): Set<string> {
@@ -70,6 +74,7 @@ test('no translation is left as an untranslated copy of english', () => {
     'stats.footerPing',
     'stats.communities',
     'scrobble.statusTitle',
+    'events.inChannel',
   ]);
   let identical = 0;
 

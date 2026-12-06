@@ -15,6 +15,8 @@ const LANGUAGES = [
   { value: 'en', label: 'English' },
   { value: 'de', label: 'Deutsch' },
   { value: 'pt-BR', label: 'Português (BR)' },
+  { value: 'es', label: 'Español' },
+  { value: 'tr', label: 'Türkçe' },
 ] as const;
 
 type SettingsModalProps = {
