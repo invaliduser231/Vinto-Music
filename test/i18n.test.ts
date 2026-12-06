@@ -69,6 +69,7 @@ test('no translation is left as an untranslated copy of english', () => {
     'autoplay.set',
     'stats.footerPing',
     'stats.communities',
+    'scrobble.statusTitle',
   ]);
   let identical = 0;
 

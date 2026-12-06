@@ -395,3 +395,118 @@ test('countLinkedListeners reports only listeners with a linked account', async 
   assert.equal(await service.countLinkedListeners('111111111', '333333333'), 1);
   assert.equal(await service.countLinkedListeners('', ''), 0);
 });
+
+function createTarget(service: string, linked: string[], options: { failWith?: Error; milestones?: boolean } = {}) {
+  const accounts = createAccounts(linked);
+  const scrobbled: string[] = [];
+  const nowPlaying: string[] = [];
+  return {
+    accounts,
+    scrobbled,
+    nowPlaying,
+    target: {
+      service,
+      label: service,
+      accounts: accounts as never,
+      announceMilestones: options.milestones === true,
+      async updateNowPlaying(secret: string) {
+        nowPlaying.push(secret);
+      },
+      async scrobble(secret: string) {
+        if (options.failWith) throw options.failWith;
+        scrobbled.push(secret);
+      },
+      isInvalidCredential: (err: unknown) => err instanceof Error && err.message === 'invalid',
+    },
+  };
+}
+
+function createMultiService(listeners: string[], targets: Array<ReturnType<typeof createTarget>>) {
+  const sessions = new EventEmitter();
+  const messages: string[] = [];
+  const service = new ScrobbleService({
+    targets: targets.map((entry) => entry.target),
+    voiceStateStore: createVoiceStateStore(listeners) as never,
+    rest: {
+      async sendMessage(_channelId: string, payload: { content?: string | null | undefined }) {
+        messages.push(String(payload.content ?? ''));
+      },
+    },
+    botUserId: 'bot-1',
+    minDurationSec: 30,
+  });
+  service.bind(sessions as never);
+  return { service, sessions, messages };
+}
+
+function listenFully(service: ScrobbleService, userIds: string[]) {
+  const playback = (service as never as { active: Map<string, { listenedMs: Map<string, number> }> }).active.get('session-1')!;
+  for (const userId of userIds) playback.listenedMs.set(userId, 130_000);
+}
+
+test('every linked service of a listener receives now playing and the scrobble', async () => {
+  const librefm = createTarget('librefm', ['1000000001']);
+  const listenbrainz = createTarget('listenbrainz', ['1000000001', '1000000002']);
+  const { service, sessions } = createMultiService(['1000000001', '1000000002'], [librefm, listenbrainz]);
+
+  startTrack(sessions);
+  await settle();
+  assert.deepEqual(librefm.nowPlaying, ['session-1000000001']);
+  assert.deepEqual(listenbrainz.nowPlaying.sort(), ['session-1000000001', 'session-1000000002']);
+
+  listenFully(service, ['1000000001', '1000000002']);
+  endTrack(sessions);
+  await settle();
+
+  assert.deepEqual(librefm.scrobbled, ['session-1000000001']);
+  assert.deepEqual(listenbrainz.scrobbled.sort(), ['session-1000000001', 'session-1000000002']);
+  assert.equal(await service.countLinkedListeners('111111111', '333333333'), 2);
+});
+
+test('rejected credentials unlink only the affected service', async () => {
+  const librefm = createTarget('librefm', ['1000000001']);
+  const listenbrainz = createTarget('listenbrainz', ['1000000001'], { failWith: new Error('invalid') });
+  const { service, sessions, messages } = createMultiService(['1000000001'], [librefm, listenbrainz]);
+
+  startTrack(sessions);
+  await settle();
+  listenFully(service, ['1000000001']);
+  endTrack(sessions);
+  await settle();
+
+  assert.deepEqual(listenbrainz.accounts.unlinked, ['1000000001']);
+  assert.deepEqual(librefm.accounts.unlinked, []);
+  assert.deepEqual(librefm.scrobbled, ['session-1000000001']);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0] ?? '', /listenbrainz/);
+});
+
+test('services without milestones stay quiet when a count is reached', async () => {
+  const librefm = createTarget('librefm', ['1000000001']);
+  const { service, sessions, messages } = createMultiService(['1000000001'], [librefm]);
+  librefm.accounts.recordScrobble = async () => ({ scrobbleCount: 100, streakDays: 7, streakExtended: true });
+
+  startTrack(sessions);
+  await settle();
+  listenFully(service, ['1000000001']);
+  endTrack(sessions);
+  await settle();
+
+  assert.deepEqual(librefm.scrobbled, ['session-1000000001']);
+  assert.deepEqual(messages, []);
+});
+
+test('a transient failure on one service queues a retry for that service only', async () => {
+  const librefm = createTarget('librefm', ['1000000001'], { failWith: new Error('network down') });
+  const listenbrainz = createTarget('listenbrainz', ['1000000001']);
+  const { service, sessions } = createMultiService(['1000000001'], [librefm, listenbrainz]);
+
+  startTrack(sessions);
+  await settle();
+  listenFully(service, ['1000000001']);
+  endTrack(sessions);
+  await settle();
+
+  assert.deepEqual(librefm.accounts.queued, [{ userId: '1000000001' }]);
+  assert.deepEqual(listenbrainz.accounts.queued, []);
+});

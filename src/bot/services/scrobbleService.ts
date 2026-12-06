@@ -1,7 +1,9 @@
 import { LASTFM_INVALID_SESSION_CODE, LastFmApiError } from '../../integrations/lastfm/LastFmClient.ts';
+import { ListenBrainzApiError } from '../../integrations/listenbrainz/ListenBrainzClient.ts';
 import { toLastFmTrack, type LastFmTrackMetadata } from '../../integrations/lastfm/trackMetadata.ts';
 import { createTranslator, resolveLocale, type Locale } from '../../i18n/index.ts';
 import type { LastFmClient, LastFmScrobbleEntry } from '../../integrations/lastfm/LastFmClient.ts';
+import type { ListenBrainzClient } from '../../integrations/listenbrainz/ListenBrainzClient.ts';
 import type { LastFmAccountStore } from './lastFmAccountStore.ts';
 import type { LoggerLike, MessagePayload } from '../../types/core.ts';
 
@@ -46,7 +48,7 @@ type GuildConfigsLike = {
   get: (guildId: string) => Promise<{ settings?: { language?: string | null | undefined } } | null>;
 };
 
-type CounterLike = { inc: (value?: number) => void };
+type CounterLike = { inc: (value?: number, labels?: Record<string, string>) => void };
 type GaugeLike = { set: (value: number) => void };
 
 interface ScrobbleMetrics {
@@ -56,9 +58,52 @@ interface ScrobbleMetrics {
   accountsLinked?: GaugeLike;
 }
 
-interface ScrobbleServiceOptions {
-  client: LastFmClient;
+export interface ScrobbleTarget {
+  service: string;
+  label: string;
   accounts: LastFmAccountStore;
+  announceMilestones: boolean;
+  updateNowPlaying: (secret: string, entry: Omit<LastFmScrobbleEntry, 'timestamp'>) => Promise<void>;
+  scrobble: (secret: string, entry: LastFmScrobbleEntry) => Promise<void>;
+  isInvalidCredential: (err: unknown) => boolean;
+}
+
+export function createLastFmTarget(
+  client: LastFmClient,
+  accounts: LastFmAccountStore,
+  options: { service?: string; label?: string; announceMilestones?: boolean } = {},
+): ScrobbleTarget {
+  return {
+    service: options.service ?? 'lastfm',
+    label: options.label ?? 'Last.fm',
+    accounts,
+    announceMilestones: options.announceMilestones !== false,
+    updateNowPlaying: (secret, entry) => client.updateNowPlaying(secret, entry),
+    scrobble: async (secret, entry) => {
+      await client.scrobble(secret, [entry]);
+    },
+    isInvalidCredential: (err) => err instanceof LastFmApiError && err.lastfmCode === LASTFM_INVALID_SESSION_CODE,
+  };
+}
+
+export function createListenBrainzTarget(client: ListenBrainzClient, accounts: LastFmAccountStore): ScrobbleTarget {
+  return {
+    service: 'listenbrainz',
+    label: 'ListenBrainz',
+    accounts,
+    announceMilestones: false,
+    updateNowPlaying: (token, entry) => client.updateNowPlaying(token, entry),
+    scrobble: (token, entry) => client.submitListen(token, entry),
+    isInvalidCredential: (err) => err instanceof ListenBrainzApiError && err.invalidToken,
+  };
+}
+
+type ResolvedAccount = { target: ScrobbleTarget; userId: string; secret: string };
+
+interface ScrobbleServiceOptions {
+  client?: LastFmClient | null;
+  accounts?: LastFmAccountStore | null;
+  targets?: ScrobbleTarget[];
   voiceStateStore: VoiceStateStoreLike;
   rest?: RestLike | null;
   guildConfigs?: GuildConfigsLike | null;
@@ -84,8 +129,7 @@ interface ActivePlayback {
 }
 
 export class ScrobbleService {
-  client: LastFmClient;
-  accounts: LastFmAccountStore;
+  targets: ScrobbleTarget[];
   voiceStateStore: VoiceStateStoreLike;
   rest: RestLike | null;
   guildConfigs: GuildConfigsLike | null;
@@ -103,8 +147,10 @@ export class ScrobbleService {
   private retryHandle: NodeJS.Timeout | null;
 
   constructor(options: ScrobbleServiceOptions) {
-    this.client = options.client;
-    this.accounts = options.accounts;
+    this.targets = [
+      ...(options.client && options.accounts ? [createLastFmTarget(options.client, options.accounts)] : []),
+      ...(options.targets ?? []),
+    ];
     this.voiceStateStore = options.voiceStateStore;
     this.rest = options.rest ?? null;
     this.guildConfigs = options.guildConfigs ?? null;
@@ -194,7 +240,7 @@ export class ScrobbleService {
     if (!listeners.length) return 0;
 
     const accounts = await this._resolveAccounts(listeners);
-    return accounts.length;
+    return new Set(accounts.map((account) => account.userId)).size;
   }
 
   async _onTrackStart(payload?: SessionEventPayload): Promise<void> {
@@ -263,8 +309,8 @@ export class ScrobbleService {
       duration: playback.meta.durationSec,
     };
 
-    await this._runBatched(accounts, async ({ userId, sessionKey }) => {
-      await this._scrobbleFor(userId, sessionKey, entry, playback);
+    await this._runBatched(accounts, async (account) => {
+      await this._scrobbleFor(account, entry, playback);
     });
   }
 
@@ -306,17 +352,19 @@ export class ScrobbleService {
       .filter((userId) => !this.voiceStateStore.isDeafened?.(userId));
   }
 
-  async _resolveAccounts(userIds: string[]): Promise<Array<{ userId: string; sessionKey: string }>> {
-    const resolved: Array<{ userId: string; sessionKey: string }> = [];
+  async _resolveAccounts(userIds: string[]): Promise<ResolvedAccount[]> {
+    const resolved: ResolvedAccount[] = [];
 
-    for (const userId of userIds) {
-      const account = await this.accounts.get(userId).catch(() => null);
-      if (!account || !account.scrobblingEnabled) continue;
+    for (const target of this.targets) {
+      for (const userId of userIds) {
+        const account = await target.accounts.get(userId).catch(() => null);
+        if (!account || !account.scrobblingEnabled) continue;
 
-      const sessionKey = await this.accounts.getSessionKey(userId).catch(() => null);
-      if (!sessionKey) continue;
+        const secret = await target.accounts.getSessionKey(userId).catch(() => null);
+        if (!secret) continue;
 
-      resolved.push({ userId, sessionKey });
+        resolved.push({ target, userId, secret });
+      }
     }
 
     return resolved;
@@ -330,55 +378,60 @@ export class ScrobbleService {
     const accounts = await this._resolveAccounts(userIds);
     if (!accounts.length) return;
 
-    await this._runBatched(accounts, async ({ userId, sessionKey }) => {
+    await this._runBatched(accounts, async ({ target, userId, secret }) => {
       try {
-        await this.client.updateNowPlaying(sessionKey, {
+        await target.updateNowPlaying(secret, {
           artist: playback.meta.artist,
           track: playback.meta.track,
           album: playback.meta.album,
           duration: playback.meta.durationSec,
         });
-        this.metrics?.nowPlayingTotal?.inc(1);
+        this.metrics?.nowPlayingTotal?.inc(1, { service: target.service });
       } catch (err: unknown) {
-        await this._handleWriteError(userId, err, playback);
+        await this._handleWriteError(target, userId, err, playback);
       }
     });
   }
 
-  async _scrobbleFor(
-    userId: string,
-    sessionKey: string,
-    entry: LastFmScrobbleEntry,
-    playback: ActivePlayback,
-  ): Promise<void> {
+  async _scrobbleFor(account: ResolvedAccount, entry: LastFmScrobbleEntry, playback: ActivePlayback): Promise<void> {
+    const { target, userId, secret } = account;
     try {
-      await this.client.scrobble(sessionKey, [entry]);
-      this.metrics?.scrobblesTotal?.inc(1);
+      await target.scrobble(secret, entry);
+      this.metrics?.scrobblesTotal?.inc(1, { service: target.service });
 
-      const result = await this.accounts.recordScrobble(userId, new Date(playback.startedAtMs));
-      if (result) await this._announceMilestone(playback, userId, result.scrobbleCount, result.streakDays, result.streakExtended);
+      const result = await target.accounts.recordScrobble(userId, new Date(playback.startedAtMs));
+      if (result && target.announceMilestones) {
+        await this._announceMilestone(playback, userId, result.scrobbleCount, result.streakDays, result.streakExtended);
+      }
     } catch (err: unknown) {
-      this.metrics?.scrobbleFailuresTotal?.inc(1);
-      const handled = await this._handleWriteError(userId, err, playback);
-      if (!handled) await this.accounts.queueRetry(userId, entry);
+      this.metrics?.scrobbleFailuresTotal?.inc(1, { service: target.service });
+      const handled = await this._handleWriteError(target, userId, err, playback);
+      if (!handled) await target.accounts.queueRetry(userId, entry);
     }
   }
 
-  async _handleWriteError(userId: string, err: unknown, playback: ActivePlayback | null): Promise<boolean> {
-    if (err instanceof LastFmApiError && err.lastfmCode === LASTFM_INVALID_SESSION_CODE) {
-      await this.accounts.unlink(userId).catch(() => null);
-      this.logger?.info?.('Unlinked Last.fm account after invalid session key', { userId });
+  async _handleWriteError(
+    target: ScrobbleTarget,
+    userId: string,
+    err: unknown,
+    playback: ActivePlayback | null,
+  ): Promise<boolean> {
+    if (target.isInvalidCredential(err)) {
+      await target.accounts.unlink(userId).catch(() => null);
+      this.logger?.info?.('Unlinked scrobble account after rejected credentials', { userId, service: target.service });
 
-      if (playback && !playback.notified.has(userId)) {
-        playback.notified.add(userId);
+      const notifyKey = `${target.service}:${userId}`;
+      if (playback && !playback.notified.has(notifyKey)) {
+        playback.notified.add(notifyKey);
         const t = await this._translator(playback.guildId);
-        await this._say(playback, t('lastfm.sessionExpired', { user: `<@${userId}>` }));
+        await this._say(playback, t('scrobble.sessionExpired', { user: `<@${userId}>`, service: target.label }));
       }
       return true;
     }
 
-    this.logger?.debug?.('Last.fm write failed', {
+    this.logger?.debug?.('Scrobble write failed', {
       userId,
+      service: target.service,
       error: err instanceof Error ? err.message : String(err),
     });
     return false;
@@ -426,31 +479,39 @@ export class ScrobbleService {
   }
 
   async _flushRetries(): Promise<void> {
-    const due = await this.accounts.listDueRetries(50);
+    for (const target of this.targets) {
+      await this._flushTargetRetries(target);
+    }
+  }
+
+  async _flushTargetRetries(target: ScrobbleTarget): Promise<void> {
+    const due = await target.accounts.listDueRetries(50);
     if (!due.length) return;
 
     for (const retry of due) {
-      const sessionKey = await this.accounts.getSessionKey(retry.userId).catch(() => null);
-      if (!sessionKey) {
-        await this.accounts.resolveRetry(retry, true);
+      const secret = await target.accounts.getSessionKey(retry.userId).catch(() => null);
+      if (!secret) {
+        await target.accounts.resolveRetry(retry, true);
         continue;
       }
 
       try {
-        await this.client.scrobble(sessionKey, [retry.entry]);
-        this.metrics?.scrobblesTotal?.inc(1);
-        await this.accounts.recordScrobble(retry.userId, new Date(retry.entry.timestamp * 1_000));
-        await this.accounts.resolveRetry(retry, true);
+        await target.scrobble(secret, retry.entry);
+        this.metrics?.scrobblesTotal?.inc(1, { service: target.service });
+        await target.accounts.recordScrobble(retry.userId, new Date(retry.entry.timestamp * 1_000));
+        await target.accounts.resolveRetry(retry, true);
       } catch (err: unknown) {
-        const handled = await this._handleWriteError(retry.userId, err, null);
-        await this.accounts.resolveRetry(retry, handled);
+        const handled = await this._handleWriteError(target, retry.userId, err, null);
+        await target.accounts.resolveRetry(retry, handled);
       }
     }
   }
 
   async _refreshAccountGauge(): Promise<void> {
     if (!this.metrics?.accountsLinked) return;
-    const count = await this.accounts.countLinked().catch(() => 0);
+    const lastfm = this.targets.find((target) => target.service === 'lastfm');
+    if (!lastfm) return;
+    const count = await lastfm.accounts.countLinked().catch(() => 0);
     this.metrics.accountsLinked.set(count);
   }
 
