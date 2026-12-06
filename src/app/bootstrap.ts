@@ -17,6 +17,8 @@ import { MusicLibraryStore } from '../bot/services/musicLibraryStore.ts';
 import { PermissionService } from '../bot/services/permissionService.ts';
 import { VoteService } from '../bot/services/voteService.ts';
 import { VoteReminderService } from '../bot/services/voteReminderService.ts';
+import { StageSpeakerService } from '../bot/services/stageSpeakerService.ts';
+import { createTranslator, resolveLocale } from '../i18n/index.ts';
 import { MongoVoterStore } from '../bot/services/voterStore.ts';
 import { pushFluxerListStats } from '../bot/services/fluxerListStats.ts';
 import { GuildStateCache } from '../bot/services/guildStateCache.ts';
@@ -586,6 +588,28 @@ export async function startApp() {
       logger: logger.child('vote-reminder'),
     })
     : null;
+  const stageSpeaker = new StageSpeakerService({
+    rest,
+    logger: logger.child('stage'),
+    onNeedsSpeaker: async (guildId, channelId) => {
+      const session = sessions.listByGuild(guildId).find((entry) => (
+        entry.connection?.channelId === channelId || entry.targetVoiceChannelId === channelId
+      ));
+      const textChannelId = session?.settings?.musicLogChannelId ?? session?.textChannelId ?? null;
+      if (!textChannelId) return;
+      const guildConfig = await guildConfigs.get(guildId).catch(() => null);
+      const t = createTranslator(resolveLocale({
+        guildLocale: guildConfig?.settings?.language ?? null,
+        fallbackLocale: config.defaultLanguage,
+      }));
+      await rest.sendMessage(textChannelId, {
+        content: t('stage.needsSpeaker', { channel: `<#${channelId}>` }),
+        allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
+      }).catch(() => null);
+    },
+  });
+  stageSpeaker.register(gateway);
+
   if (voteReminder) {
     await voteReminder.init().catch((err) => {
       logger.warn('Vote reminder index setup failed', {
@@ -635,6 +659,7 @@ export async function startApp() {
     sessions.setBotUserId(normalized);
     scrobbler?.setBotUserId(normalized);
     voteReminder?.setBotUserId(normalized);
+    stageSpeaker.setBotUserId(normalized);
     permissions.setBotUserId(normalized);
     router.setBotUserId(normalized);
     voteService.setBotId(config.fluxerlistBotId ?? normalized);
@@ -978,6 +1003,7 @@ export async function startApp() {
 
     scrobbler?.stop();
     voteReminder?.stop();
+    stageSpeaker.stop();
     unbindSessionMetrics();
     unbindGatewayMetrics();
     if (presenceUpdateHandle) {

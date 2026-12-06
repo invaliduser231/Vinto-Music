@@ -694,6 +694,7 @@ export const en = {
   'vote.notVoted': 'Vote once to unlock these perks permanently.',
   'vote.link': 'Vote here',
   'vote.reminder': '💜 {user}, enjoying Vinto? A vote on FluxerList helps other communities find it and unlocks voter perks: {url}',
+  'stage.needsSpeaker': 'I joined {channel} as a listener. A stage moderator can invite me to speak, or give me the Mute Members permission so I can start playing on my own.',
   'vote.unavailable': 'Vote status is currently unavailable, so no perks are applied.',
   'vote.perk.playlistTracks': 'Playlist import limit',
   'vote.perk.searchResults': 'Search results',

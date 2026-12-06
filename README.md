@@ -56,6 +56,7 @@ Resilient, self-hosted music bot for Fluxer with persistent music data, queue sa
 - Autoplay that keeps the queue going with related tracks (YouTube mix or same artist), and with Last.fm recommendations first when Last.fm is set up.
 - Optional Last.fm support: everyone listening in a voice channel can scrobble to their own profile, plus profile stats, taste comparison, channel blends, and queueing loved, top, or recent tracks.
 - Optional scrobbling to Libre.fm and ListenBrainz, alone or next to Last.fm.
+- Stage channels: Vinto becomes a speaker on its own with the Mute Members permission, otherwise it raises its hand and waits for an invite.
 - Guild controls such as limiting music commands to chosen channels, and a warning when the bot lacks text permissions after joining.
 - Links that resolve to private or local network addresses are refused, so `play` cannot be used to reach services inside your network.
 - Built-in `/healthz`, `/readyz`, and Prometheus `/metrics` endpoints.

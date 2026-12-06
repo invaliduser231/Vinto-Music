@@ -119,6 +119,12 @@ Important behavior:
 - when the gateway reports the bot's own voice state as gone for the `connection_id` a session still holds, an admin removed it. A regular session ends with a notice. A 24/7 session rejoins, and after three removals within 15 minutes it ends as well
 - each `VoiceConnection` keeps the Fluxer `connection_id` from its `VOICE_SERVER_UPDATE` grant and matches grants by channel as well as guild. Voice state updates and leaves carry that id, so a session only ever changes or drops its own connection. A guild-wide leave without an id is only sent when no sibling session exists in the guild
 
+### Stage channels
+
+Everyone, the bot included, joins a stage channel as audience. `StageSpeakerService` watches the bot's own voice state: as audience it asks to become a speaker through `PATCH /guilds/{id}/voice-states/@me` with `suppress: false`, which needs `MUTE_MEMBERS`. When that is refused it raises its hand and posts one notice in the session's text channel; an invite to speak is accepted as soon as it arrives. A moderator moving the bot back to the audience is respected until it leaves the stage.
+
+Audience voice states only reach the member's own sessions, so the bot cannot see who listens. `VoiceStateStore` adds the `listener_count` from `STAGE_COUNTS_UPDATE` to the channel's listener count, which keeps idle handling and vote skip working. Commands from audience members resolve their channel through `GET /guilds/{id}/voice-states/{user_id}`, which Fluxer limits to ten lookups a minute per guild unless the bot has `MUTE_MEMBERS` or `MOVE_MEMBERS`. Per user features such as scrobbling only see speakers.
+
 ## Now Playing Cards
 
 `src/bot/cards/nowPlayingCard.ts` draws the card with `@napi-rs/canvas` and the Inter fonts in `assets/fonts`. `src/bot/cards/cardService.ts` loads the cover through `safeFetch`, caches it for ten minutes, crops letterboxed YouTube thumbnails to the video area, and cleans titles for display. The router posts the card as an attachment on track start and deletes the previous card of that session, so a channel holds one card per session. A guild turns cards on or off with `npcard`, `NOW_PLAYING_CARD_ENABLED` sets the default. When the upload fails, cards are off, minimal mode is on, or a title needs glyphs Inter does not have, the router falls back to the embed.

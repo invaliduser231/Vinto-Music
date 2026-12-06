@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+
+import { StageSpeakerService, stageRoleOf } from '../src/bot/services/stageSpeakerService.ts';
+import { VoiceStateStore } from '../src/bot/voiceStateStore.ts';
+
+const GUILD = '111111111';
+const STAGE = '222222222';
+const BOT = '999999999';
+
+type Patch = { channel_id: string; suppress?: boolean; request_to_speak_timestamp?: string | null };
+
+function restError(code: string, status: number) {
+  return Object.assign(new Error(code), { status, details: { code } });
+}
+
+function createService(options: { failSuppress?: Error } = {}) {
+  const patches: Patch[] = [];
+  const notices: string[] = [];
+  const service = new StageSpeakerService({
+    rest: {
+      async modifyCurrentVoiceState(_guildId, body) {
+        patches.push(body);
+        if (options.failSuppress && body.suppress === false) throw options.failSuppress;
+      },
+    },
+    botUserId: BOT,
+    onNeedsSpeaker: (_guildId, channelId) => {
+      notices.push(channelId);
+    },
+  });
+  return { service, patches, notices };
+}
+
+function botState(extra: Record<string, unknown>) {
+  return { guild_id: GUILD, user_id: BOT, channel_id: STAGE, ...extra };
+}
+
+test('stage roles follow suppress and the raised hand timestamp', () => {
+  assert.equal(stageRoleOf({ channel_id: STAGE, suppress: true, request_to_speak_timestamp: null }), 'audience');
+  assert.equal(stageRoleOf({ channel_id: STAGE, suppress: true, request_to_speak_timestamp: '2026-12-06T12:00:00Z' }), 'raised');
+  assert.equal(stageRoleOf({ channel_id: STAGE, suppress: false, request_to_speak_timestamp: '2026-12-06T12:00:00Z' }), 'invited');
+  assert.equal(stageRoleOf({ channel_id: STAGE, suppress: false, request_to_speak_timestamp: null }), 'speaker');
+  assert.equal(stageRoleOf({ channel_id: null }), 'none');
+});
+
+test('joining a stage as audience makes the bot a speaker when it may', async () => {
+  const { service, patches, notices } = createService();
+
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+
+  assert.deepEqual(patches, [{ channel_id: STAGE, suppress: false }]);
+  assert.deepEqual(notices, []);
+});
+
+test('without permission the bot raises its hand and posts one notice', async () => {
+  const { service, patches, notices } = createService({ failSuppress: restError('MISSING_PERMISSIONS', 403) });
+
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+
+  assert.equal(patches.length, 2);
+  assert.equal(patches[1]?.channel_id, STAGE);
+  assert.equal(typeof patches[1]?.request_to_speak_timestamp, 'string');
+  assert.deepEqual(notices, [STAGE]);
+});
+
+test('an invite to speak is accepted right away', async () => {
+  const { service, patches } = createService();
+
+  await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: '2026-12-06T12:00:00Z' }));
+
+  assert.deepEqual(patches, [{ channel_id: STAGE, request_to_speak_timestamp: null }]);
+});
+
+test('a regular voice channel is left alone', async () => {
+  const { service, patches, notices } = createService({ failSuppress: restError('CHANNEL_MUST_BE_STAGE', 400) });
+
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+  await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: null }));
+
+  assert.deepEqual(patches, [{ channel_id: STAGE, suppress: false }]);
+  assert.deepEqual(notices, []);
+});
+
+test('other members and a moderator moving the bot back are not fought', async () => {
+  const { service, patches } = createService();
+
+  await service.handleVoiceState({ guild_id: GUILD, user_id: '123456789', channel_id: STAGE, suppress: true });
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+  await service.handleVoiceState(botState({ suppress: false, request_to_speak_timestamp: null }));
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+
+  assert.equal(patches.length, 1);
+});
+
+test('leaving and rejoining the stage tries again', async () => {
+  const { service, patches } = createService();
+
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+  await service.handleVoiceState(botState({ channel_id: null }));
+  await service.handleVoiceState(botState({ suppress: true, request_to_speak_timestamp: null }));
+
+  assert.equal(patches.length, 2);
+});
+
+test('the hidden stage audience counts as listeners', () => {
+  const store = new VoiceStateStore();
+  const gateway = new EventEmitter();
+  store.register(gateway as never);
+
+  gateway.emit('VOICE_STATE_UPDATE', { guild_id: GUILD, user_id: BOT, channel_id: STAGE });
+  assert.equal(store.countUsersInChannel(GUILD, STAGE, [BOT]), 0);
+
+  gateway.emit('STAGE_COUNTS_UPDATE', { guild_id: GUILD, channel_id: STAGE, listener_count: 7, speaker_count: 1 });
+  assert.equal(store.countUsersInChannel(GUILD, STAGE, [BOT]), 7);
+
+  gateway.emit('STAGE_COUNTS_UPDATE', { guild_id: GUILD, channel_id: STAGE, listener_count: 0, speaker_count: 1 });
+  assert.equal(store.countUsersInChannel(GUILD, STAGE, [BOT]), 0);
+});
+
+test('an audience member is found through the voice state route without being stored', async () => {
+  const store = new VoiceStateStore();
+  const message = { guild_id: GUILD, author: { id: '123456789' } };
+  const rest = {
+    async getVoiceState() {
+      return { channel_id: STAGE, suppress: true, request_to_speak_timestamp: null };
+    },
+  };
+
+  assert.equal(await store.resolveMemberVoiceChannelWithFallback(message, rest, 10), STAGE);
+  assert.deepEqual(store.getUsersInChannel(GUILD, STAGE), []);
+});

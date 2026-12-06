@@ -450,6 +450,17 @@ export class RestClient {
     });
   }
 
+  async getVoiceState(guildId: string, userId: string) {
+    return this.request('GET', `/guilds/${guildId}/voice-states/${userId}`);
+  }
+
+  async modifyCurrentVoiceState(
+    guildId: string,
+    body: { channel_id: string; suppress?: boolean; request_to_speak_timestamp?: string | null },
+  ) {
+    return this.request('PATCH', `/guilds/${guildId}/voice-states/@me`, { body });
+  }
+
   async setGuildMemberDeaf(guildId: string, userId: string, deaf: boolean) {
     return this.request('PATCH', `/guilds/${guildId}/members/${userId}`, {
       body: { deaf },

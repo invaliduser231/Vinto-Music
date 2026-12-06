@@ -30,6 +30,13 @@ type MessageLike = {
 
 type RestLike = {
   getGuildMember?: (guildId: string, userId: string) => Promise<unknown>;
+  getVoiceState?: (guildId: string, userId: string) => Promise<unknown>;
+};
+
+type StageCountsPayload = {
+  guild_id?: string | null;
+  channel_id?: string | null;
+  listener_count?: number | null;
 };
 
 export class VoiceStateStore extends EventEmitter {
@@ -37,6 +44,7 @@ export class VoiceStateStore extends EventEmitter {
   guildVoiceStates: Map<string, Map<string, string>>;
   deafenedUsers: Set<string>;
   pendingWaiters: Map<string, VoiceStateWaiter[]>;
+  stageAudience: Map<string, Map<string, number>>;
 
   constructor(logger?: LoggerLike) {
     super();
@@ -44,6 +52,7 @@ export class VoiceStateStore extends EventEmitter {
     this.guildVoiceStates = new Map();
     this.deafenedUsers = new Set();
     this.pendingWaiters = new Map();
+    this.stageAudience = new Map();
   }
 
   register(gateway: { on: (event: string, listener: BivariantCallback<[GatewayPayload], void>) => void }) {
@@ -94,10 +103,15 @@ export class VoiceStateStore extends EventEmitter {
       });
     });
 
+    gateway.on('STAGE_COUNTS_UPDATE', (payload: GatewayPayload & StageCountsPayload) => {
+      this.setStageAudience(payload?.guild_id ?? null, payload?.channel_id ?? null, payload?.listener_count ?? 0);
+    });
+
     gateway.on('GUILD_DELETE', (payload: GatewayPayload) => {
       const guildId = payload?.id ?? payload?.guild_id;
       if (!guildId) return;
       this.guildVoiceStates.delete(guildId);
+      this.stageAudience.delete(guildId);
     });
   }
 
@@ -120,6 +134,9 @@ export class VoiceStateStore extends EventEmitter {
     const guildId = this._guildIdFromMessage(message);
     const userId = this._userIdFromMessage(message);
     if (!guildId || !userId) return null;
+
+    const fromVoiceState = await this._voiceChannelFromVoiceStateRoute(guildId, userId, rest);
+    if (fromVoiceState) return fromVoiceState;
 
     if (rest?.getGuildMember) {
       try {
@@ -164,7 +181,34 @@ export class VoiceStateStore extends EventEmitter {
   countUsersInChannel(guildId: string, channelId: string, excludedUserIds: string[] = []) {
     const excluded = new Set((excludedUserIds ?? []).map((id) => String(id)));
     const users = this.getUsersInChannel(guildId, channelId);
-    return users.filter((id) => !excluded.has(String(id))).length;
+    return users.filter((id) => !excluded.has(String(id))).length + this.getStageAudience(guildId, channelId);
+  }
+
+  setStageAudience(guildId: string | null, channelId: string | null, listenerCount: unknown) {
+    if (!guildId || !channelId) return;
+    const count = Math.max(0, Number.parseInt(String(listenerCount ?? 0), 10) || 0);
+    const channels = this.stageAudience.get(guildId) ?? new Map<string, number>();
+    if (count > 0) channels.set(channelId, count);
+    else channels.delete(channelId);
+    if (channels.size) this.stageAudience.set(guildId, channels);
+    else this.stageAudience.delete(guildId);
+  }
+
+  getStageAudience(guildId: string, channelId: string): number {
+    return this.stageAudience.get(guildId)?.get(channelId) ?? 0;
+  }
+
+  async _voiceChannelFromVoiceStateRoute(guildId: string, userId: string, rest: RestLike | null | undefined) {
+    if (!rest?.getVoiceState) return null;
+    try {
+      const state = await rest.getVoiceState(guildId, userId) as (VoiceStatePayload & { suppress?: boolean | null }) | null;
+      const channelId = String(state?.channel_id ?? '').trim();
+      if (!channelId) return null;
+      if (state?.suppress !== true) this._upsert(guildId, userId, channelId);
+      return channelId;
+    } catch {
+      return null;
+    }
   }
 
   _seedGuildStates(guildId: string | null | undefined, states: VoiceStatePayload[] = []) {
