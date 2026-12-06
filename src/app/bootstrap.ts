@@ -16,6 +16,7 @@ import { initializePlayDlAuth } from '../integrations/playDlAuth.ts';
 import { MusicLibraryStore } from '../bot/services/musicLibraryStore.ts';
 import { PermissionService } from '../bot/services/permissionService.ts';
 import { VoteService } from '../bot/services/voteService.ts';
+import { VoteReminderService } from '../bot/services/voteReminderService.ts';
 import { MongoVoterStore } from '../bot/services/voterStore.ts';
 import { pushFluxerListStats } from '../bot/services/fluxerListStats.ts';
 import { GuildStateCache } from '../bot/services/guildStateCache.ts';
@@ -573,6 +574,27 @@ export async function startApp() {
     store: voterStore,
   });
 
+  const voteReminder = config.voteUrl && config.voteReminderAfterTracks > 0
+    ? new VoteReminderService({
+      collection: mongo.collection('user_vote_reminders'),
+      voteUrl: config.voteUrl,
+      afterTracks: config.voteReminderAfterTracks,
+      hasVoted: (userId) => voteService.hasVoted(userId),
+      rest,
+      guildConfigs,
+      fallbackLocale: config.defaultLanguage,
+      logger: logger.child('vote-reminder'),
+    })
+    : null;
+  if (voteReminder) {
+    await voteReminder.init().catch((err) => {
+      logger.warn('Vote reminder index setup failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+    voteReminder.bind(sessions);
+  }
+
   const routerOptions = {
     config,
     voteService,
@@ -612,6 +634,7 @@ export async function startApp() {
     resolvedBotUserId = normalized;
     sessions.setBotUserId(normalized);
     scrobbler?.setBotUserId(normalized);
+    voteReminder?.setBotUserId(normalized);
     permissions.setBotUserId(normalized);
     router.setBotUserId(normalized);
     voteService.setBotId(config.fluxerlistBotId ?? normalized);
@@ -954,6 +977,7 @@ export async function startApp() {
     });
 
     scrobbler?.stop();
+    voteReminder?.stop();
     unbindSessionMetrics();
     unbindGatewayMetrics();
     if (presenceUpdateHandle) {

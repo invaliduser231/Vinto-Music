@@ -695,6 +695,7 @@ export const de: Catalog = {
   'vote.alreadyVoted': 'Danke fürs Voten! Deine Vorteile sind aktiv.',
   'vote.notVoted': 'Vote einmal, um diese Vorteile dauerhaft freizuschalten.',
   'vote.link': 'Hier voten',
+  'vote.reminder': '💜 {user}, gefällt dir Vinto? Eine Stimme auf FluxerList hilft anderen Communities, Vinto zu finden, und schaltet Voter-Perks frei: {url}',
   'vote.unavailable': 'Der Vote-Status ist gerade nicht abrufbar, daher gelten keine Vorteile.',
   'vote.perk.playlistTracks': 'Playlist-Importlimit',
   'vote.perk.searchResults': 'Suchergebnisse',

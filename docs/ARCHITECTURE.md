@@ -140,6 +140,7 @@ MongoDB collections used by the current code:
 - `user_librefm_accounts`, `user_listenbrainz_accounts` and their `*_scrobble_retries` collections: the same layout for Libre.fm and ListenBrainz, the ListenBrainz token takes the place of the session key
 - `bot_shards`: one heartbeat record per running process with its shard id, dashboard API address and guild and member counts, expired by a TTL index
 - `fluxerlist_voters`: one record per FluxerList voter, shared by all shards
+- `user_vote_reminders`: one record per user who already got the vote reminder, the unique `userId` index makes sure every user sees it once across shards and restarts
 
 Notes:
 

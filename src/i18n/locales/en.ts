@@ -693,6 +693,7 @@ export const en = {
   'vote.alreadyVoted': 'Thanks for voting! Your perks are active.',
   'vote.notVoted': 'Vote once to unlock these perks permanently.',
   'vote.link': 'Vote here',
+  'vote.reminder': '💜 {user}, enjoying Vinto? A vote on FluxerList helps other communities find it and unlocks voter perks: {url}',
   'vote.unavailable': 'Vote status is currently unavailable, so no perks are applied.',
   'vote.perk.playlistTracks': 'Playlist import limit',
   'vote.perk.searchResults': 'Search results',

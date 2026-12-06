@@ -695,6 +695,7 @@ export const ptBR: Catalog = {
   'vote.alreadyVoted': 'Obrigado por votar! Suas vantagens estão ativas.',
   'vote.notVoted': 'Vote uma vez para desbloquear estas vantagens permanentemente.',
   'vote.link': 'Votar aqui',
+  'vote.reminder': '💜 {user}, curtindo o Vinto? Um voto no FluxerList ajuda outras comunidades a encontrá-lo e libera vantagens de votante: {url}',
   'vote.unavailable': 'O status de voto não está disponível agora, então nenhuma vantagem se aplica.',
   'vote.perk.playlistTracks': 'Limite de importação de playlist',
   'vote.perk.searchResults': 'Resultados de busca',

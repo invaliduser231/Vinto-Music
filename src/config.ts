@@ -283,6 +283,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     voteRewardsEnabled: parseBool(env.VOTE_REWARDS_ENABLED, false),
     voteRefreshIntervalMs: Math.max(FLUXERLIST_MIN_INTERVAL_MS, parsePositiveInt(env.VOTE_REFRESH_INTERVAL_MS, 3_600_000)),
     voteUrl: env.VOTE_URL?.trim() || null,
+    voteReminderAfterTracks: parseNonNegativeInt(env.VOTE_REMINDER_AFTER_TRACKS, 5),
     memoryTelemetryIntervalMs: parsePositiveInt(env.MEMORY_TELEMETRY_INTERVAL_MS, 15_000),
     memoryTelemetryLogIntervalMs: parseNonNegativeInt(env.MEMORY_TELEMETRY_LOG_INTERVAL_MS, 300_000),
     memoryRssExitMb: parseNonNegativeInt(env.MEMORY_RSS_EXIT_MB, 0),
