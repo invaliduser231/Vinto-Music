@@ -1,4 +1,5 @@
 import type { LoggerLike } from '../../types/core.ts';
+import type { TrackEndReason } from '../../player/trackEndReason.ts';
 
 export type PlayLogEntry = {
   guildId: string;
@@ -9,6 +10,9 @@ export type PlayLogEntry = {
   url: string | null;
   source: string | null;
   playedMs: number;
+  durationMs: number | null;
+  endReason: TrackEndReason;
+  counted: boolean;
   playedAt: Date;
 };
 
@@ -45,7 +49,7 @@ interface PlayLogStoreOptions {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function scopeFilter(scope: PlayLogScope): Record<string, unknown> {
-  const filter: Record<string, unknown> = {};
+  const filter: Record<string, unknown> = { counted: { $ne: false } };
   if (scope.guildId) filter.guildId = scope.guildId;
   if (scope.since) filter.playedAt = { $gte: scope.since };
   return filter;

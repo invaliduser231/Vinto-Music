@@ -1,6 +1,7 @@
 import { toLastFmTrack } from '../../integrations/lastfm/trackMetadata.ts';
 import type { LoggerLike } from '../../types/core.ts';
 import type { PlayLogEntry } from './playLogStore.ts';
+import { isTrackEndReason, parseTrackDurationSeconds, type TrackEndReason } from '../../player/trackEndReason.ts';
 
 const MIN_PLAYED_MS = 30_000;
 const MAX_LISTENERS = 100;
@@ -22,11 +23,19 @@ type TrackEndPayload = {
   session?: { guildId?: string | null; connection?: { channelId?: string | null } | null } | null;
   track?: TrackLike | null;
   elapsedSeconds?: number | null;
+  durationSeconds?: number | null;
   seekRestart?: boolean;
+  skipped?: boolean;
+  endReason?: unknown;
+};
+
+type TrackErrorPayload = {
+  session?: TrackEndPayload['session'];
+  track?: TrackLike | null;
 };
 
 type SessionsLike = {
-  on: (event: 'trackEnd', listener: (payload?: TrackEndPayload) => void) => unknown;
+  on: (event: 'trackEnd' | 'trackError', listener: (payload?: TrackEndPayload) => void) => unknown;
 };
 
 interface PlayLogRecorderOptions {
@@ -34,6 +43,19 @@ interface PlayLogRecorderOptions {
   listenersIn: (guildId: string, channelId: string) => string[];
   logger?: LoggerLike | undefined;
   now?: () => Date;
+}
+
+function resolveEndReason(payload: TrackEndPayload): TrackEndReason {
+  if (isTrackEndReason(payload.endReason)) return payload.endReason;
+  return payload.skipped === true ? 'skipped' : 'finished';
+}
+
+function resolveDurationMs(payload: TrackEndPayload): number | null {
+  const known = Number(payload.durationSeconds);
+  const seconds = payload.durationSeconds != null && Number.isFinite(known) && known > 0
+    ? known
+    : parseTrackDurationSeconds(payload.track?.duration);
+  return seconds != null && seconds > 0 ? Math.round(seconds * 1000) : null;
 }
 
 function snowflake(value: unknown): string | null {
@@ -51,8 +73,8 @@ export function buildPlayLogEntry(
   const guildId = String(payload?.session?.guildId ?? '').trim();
   if (!track || !guildId || payload?.seekRestart === true) return null;
 
-  const playedMs = Math.round(Number(payload?.elapsedSeconds ?? 0) * 1000);
-  if (!Number.isFinite(playedMs) || playedMs < MIN_PLAYED_MS) return null;
+  const rawPlayedMs = Math.round(Number(payload?.elapsedSeconds ?? 0) * 1000);
+  const playedMs = Number.isFinite(rawPlayedMs) ? Math.max(0, rawPlayedMs) : 0;
 
   const meta = toLastFmTrack(track as never, { minDurationSec: 1 });
   const title = String(meta?.track ?? track.title ?? '').trim();
@@ -68,6 +90,9 @@ export function buildPlayLogEntry(
     url: String(track.url ?? '').trim().slice(0, 500) || null,
     source: String(track.source ?? '').trim() || null,
     playedMs,
+    durationMs: resolveDurationMs(payload),
+    endReason: resolveEndReason(payload),
+    counted: playedMs >= MIN_PLAYED_MS,
     playedAt: now,
   };
 }
@@ -96,6 +121,20 @@ export class PlayLogRecorder {
       this.handleTrackEnd(payload).catch((err: unknown) => {
         this.logger?.warn?.('Play log write failed', { error: err instanceof Error ? err.message : String(err) });
       });
+    });
+    sessions.on('trackError', (payload) => {
+      this.handleTrackError(payload).catch((err: unknown) => {
+        this.logger?.warn?.('Play log write failed', { error: err instanceof Error ? err.message : String(err) });
+      });
+    });
+  }
+
+  async handleTrackError(payload?: TrackErrorPayload): Promise<void> {
+    await this.handleTrackEnd({
+      session: payload?.session ?? null,
+      track: payload?.track ?? null,
+      elapsedSeconds: 0,
+      endReason: 'error',
     });
   }
 
