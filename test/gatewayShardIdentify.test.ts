@@ -37,11 +37,15 @@ test('a shard id beyond the count is clamped instead of identifying wrong', () =
   assert.deepEqual(payload.shard, [1, 2]);
 });
 
-test('the token and intents survive next to the shard', () => {
-  const payload = captureIdentify({ shardId: 0, shardCount: 2, intents: 512 });
+test('the token survives next to the shard', () => {
+  const payload = captureIdentify({ shardId: 0, shardCount: 2 });
   assert.equal(payload.token, 'token');
-  assert.equal(payload.intents, 512);
   assert.deepEqual(payload.shard, [0, 2]);
+});
+
+test('identify sends no intents because fluxer has none', () => {
+  const payload = captureIdentify({ intents: 512 });
+  assert.equal('intents' in payload, false);
 });
 
 test('identify asks fluxer to skip events the bot never reads', () => {

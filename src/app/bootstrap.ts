@@ -351,7 +351,6 @@ export async function startApp() {
   const gateway = new Gateway({
     url: gatewayUrl,
     token: config.token,
-    intents: config.gatewayIntents,
     initialPresence,
     shardId: config.shardId,
     shardCount: config.shardCount,

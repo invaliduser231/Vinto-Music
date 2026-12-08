@@ -23,7 +23,6 @@ const NON_RECOVERABLE_CLOSE_CODES = new Set([
   4010, // invalid shard
   4011, // sharding required
   4012, // invalid API version
-  4014, // disallowed intents
 ]);
 const MIN_HEARTBEAT_INTERVAL_MS = 100;
 const MAX_HEARTBEAT_INTERVAL_MS = 60_000;
@@ -34,7 +33,6 @@ const MAX_TRACKED_FOREIGN_GUILDS = 1_000;
 type GatewayOptions = {
   url: string;
   token: string;
-  intents?: number;
   logger?: {
     info?: (message: string, meta?: Record<string, unknown>) => void;
     warn?: (message: string, meta?: Record<string, unknown>) => void;
@@ -84,7 +82,6 @@ function isGatewayPacket(value: unknown): value is GatewayPacket {
 
 type GatewayIdentifyPayload = {
   token: string;
-  intents: number;
   properties: {
     os: string;
     browser: string;
@@ -146,7 +143,6 @@ export class Gateway extends EventEmitter {
   [key: string]: unknown;
   url: string;
   token: string;
-  intents: number;
   logger: GatewayLogger | null | undefined;
   reconnectBaseDelayMs: number;
   reconnectMaxDelayMs: number;
@@ -184,7 +180,6 @@ export class Gateway extends EventEmitter {
 
     this.url = withGatewayQuery(options.url);
     this.token = options.token.startsWith('Bot ') ? options.token.slice(4) : options.token;
-    this.intents = options.intents ?? 0;
     this.shardCount = Math.max(1, Number.parseInt(String(options.shardCount ?? 1), 10) || 1);
     this.shardId = Math.min(
       this.shardCount - 1,
@@ -606,7 +601,6 @@ export class Gateway extends EventEmitter {
   _identify() {
     const payload: GatewayIdentifyPayload = {
       token: this.token,
-      intents: this.intents,
       properties: {
         os: process.platform,
         browser: 'fluxer-music-bot',
