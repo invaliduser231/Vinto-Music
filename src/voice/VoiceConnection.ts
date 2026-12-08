@@ -3,6 +3,7 @@ import {
   AudioFrame,
   AudioSource,
   DisconnectReason,
+  EncryptionType,
   LocalAudioTrack,
   Room,
   RoomEvent,
@@ -106,6 +107,7 @@ type VoiceConnectionOptions = {
   connectTimeoutMs?: number;
   voiceMaxBitrate?: number;
   earrapeProtectionEnabled?: boolean;
+  e2eeEnabled?: boolean;
   botUserId?: string | null;
   onEarrapeDetected?: EarrapeDetectionHandler | null;
   earrapeProfileStore?: EarrapeProfileStoreLike | null;
@@ -121,6 +123,7 @@ type VoiceServerUpdate = {
   endpoint?: string;
   token?: string;
   shard?: number | null;
+  e2ee_key?: string;
 };
 
 type GatewayConnectionState = {
@@ -180,6 +183,7 @@ export class VoiceConnection {
   roomTrackUnsubscribedListener: ((track: unknown, publication: unknown, participant: unknown) => void) | null;
   roomParticipantDisconnectedListener: ((participant: unknown) => void) | null;
   earrapeProtectionEnabled: boolean;
+  e2eeEnabled: boolean;
   botUserId: string | null;
   onEarrapeDetected: EarrapeDetectionHandler | null;
   remoteAudioMonitorToken: number;
@@ -241,6 +245,7 @@ export class VoiceConnection {
     this.roomTrackUnsubscribedListener = null;
     this.roomParticipantDisconnectedListener = null;
     this.earrapeProtectionEnabled = options.earrapeProtectionEnabled === true;
+    this.e2eeEnabled = options.e2eeEnabled === true;
     this.botUserId = String(options.botUserId ?? '').trim() || null;
     this.onEarrapeDetected = options.onEarrapeDetected ?? null;
     this.earrapeProfileStore = options.earrapeProfileStore ?? null;
@@ -513,6 +518,7 @@ export class VoiceConnection {
     this.logger?.info?.('Voice connection established', {
       guildId: this.guildId,
       endpoint,
+      encrypted: Boolean(this.e2eeEnabled && update.e2ee_key),
     });
 
     if (wasConnectedBefore) {
@@ -589,8 +595,17 @@ export class VoiceConnection {
     this.logger?.info?.('Moved to the main stage room', { guildId: this.guildId, channelId });
   }
 
-  _roomOptions(_grant: VoiceServerUpdate): RoomOptions {
-    return { autoSubscribe: this.earrapeProtectionEnabled, dynacast: false };
+  _roomOptions(grant: VoiceServerUpdate): RoomOptions {
+    const options: RoomOptions = { autoSubscribe: this.earrapeProtectionEnabled, dynacast: false };
+    const key = String(grant?.e2ee_key ?? '').trim();
+    if (!this.e2eeEnabled || !key) return options;
+    return {
+      ...options,
+      encryption: {
+        keyProviderOptions: { sharedKey: new TextEncoder().encode(key) },
+        encryptionType: EncryptionType.GCM,
+      },
+    };
   }
 
   async _swapRoom(grant: VoiceServerUpdate, beforeTeardown: (() => Promise<void>) | null = null) {

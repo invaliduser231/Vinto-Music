@@ -105,6 +105,7 @@ Most runtime environment variables are parsed in `src/config.ts`. [`deploy/.env.
 | `MAX_VOLUME_PERCENT` | `200` | Upper volume bound. |
 | `VOICE_MAX_BITRATE` | `192000` | Max outbound voice track bitrate in bps. Lower this on multi-stream hosts to cut CPU and network pressure. |
 | `VOICE_CONNECT_TIMEOUT_MS` | `8000` | How long to wait for the voice server per attempt before giving up. Three attempts are made. A join Fluxer refuses fails at once and is not retried. |
+| `VOICE_E2EE_ENABLED` | `false` | Identifies with `e2ee_capable` and encrypts call media with the room key from the voice grant (`e2ee_key`, AES-GCM, PBKDF2 shared key) in guilds with the `VOICE_E2EE` feature. Off by default until it is verified against the Fluxer clients. |
 | `MEMORY_TELEMETRY_INTERVAL_MS` | `15000` | Sampling interval for runtime memory telemetry collection. |
 | `MEMORY_TELEMETRY_LOG_INTERVAL_MS` | `300000` | Log interval for aggregated runtime memory telemetry. Set `0` to disable periodic memory log emission. |
 | `MEMORY_RSS_EXIT_MB` | `0` | Optional RSS watchdog threshold in MB. When greater than `0`, the process exits with code `1` after repeated over-threshold samples so a supervisor can restart it. |

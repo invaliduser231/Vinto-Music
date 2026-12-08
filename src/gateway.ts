@@ -46,6 +46,7 @@ type GatewayOptions = {
   handshakeTimeoutMs?: number;
   connectOpenTimeoutMs?: number;
   initialPresence?: Record<string, unknown> | null;
+  e2eeCapable?: boolean;
   shardId?: number;
   shardCount?: number;
 };
@@ -89,6 +90,7 @@ type GatewayIdentifyPayload = {
     os: string;
     browser: string;
     device: string;
+    e2ee_capable?: boolean;
   };
   presence?: GatewayPresence;
   shard?: [number, number];
@@ -177,6 +179,7 @@ export class Gateway extends EventEmitter {
   ownGuildIds: Set<string>;
   degradedGuildIds: Set<string>;
   identifyNotBefore: number;
+  e2eeCapable: boolean;
   stageAudienceSubscriptions: Map<string, string>;
   voiceStateSentAt: number[];
   pendingVoiceStateUpdates: Map<string, Record<string, unknown>>;
@@ -196,6 +199,7 @@ export class Gateway extends EventEmitter {
     this.ownGuildIds = new Set();
     this.degradedGuildIds = new Set();
     this.identifyNotBefore = 0;
+    this.e2eeCapable = options.e2eeCapable === true;
     this.stageAudienceSubscriptions = new Map();
     this.voiceStateSentAt = [];
     this.pendingVoiceStateUpdates = new Map();
@@ -678,6 +682,7 @@ export class Gateway extends EventEmitter {
         os: process.platform,
         browser: 'fluxer-music-bot',
         device: 'fluxer-music-bot',
+        ...(this.e2eeCapable ? { e2ee_capable: true } : {}),
       },
       ignored_events: IGNORED_DISPATCH_EVENTS,
     };

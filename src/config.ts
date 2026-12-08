@@ -203,6 +203,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     voiceMaxBitrate: parsePositiveInt(env.VOICE_MAX_BITRATE, 192_000),
     playLogRetentionDays: parsePositiveInt(env.PLAY_LOG_RETENTION_DAYS, 400),
     voiceConnectTimeoutMs: parsePositiveInt(env.VOICE_CONNECT_TIMEOUT_MS, 8_000),
+    voiceE2eeEnabled: parseBool(env.VOICE_E2EE_ENABLED, false),
 
     mongoUri: env.MONGODB_URI?.trim() || null,
     mongoDb: env.MONGODB_DB?.trim() || 'fluxer_music_bot',

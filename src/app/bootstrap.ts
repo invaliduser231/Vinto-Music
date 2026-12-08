@@ -315,6 +315,7 @@ export async function startApp() {
     url: gatewayUrl,
     token: config.token,
     initialPresence,
+    e2eeCapable: config.voiceE2eeEnabled,
     shardId: config.shardId,
     shardCount: config.shardCount,
     logger: logger.child('gateway'),
