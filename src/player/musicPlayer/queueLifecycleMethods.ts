@@ -435,6 +435,7 @@ export const queueLifecycleMethods: QueueLifecycleMethods & ThisType<QueueLifecy
       signal,
       skipped: wasSkip,
       seekRestart: Boolean(continuationTrack),
+      elapsedSeconds,
     });
 
     if (endedEarly) {

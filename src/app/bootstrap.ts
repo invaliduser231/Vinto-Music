@@ -18,6 +18,8 @@ import { PermissionService } from '../bot/services/permissionService.ts';
 import { VoteService } from '../bot/services/voteService.ts';
 import { VoteReminderService } from '../bot/services/voteReminderService.ts';
 import { StageRadioService } from '../bot/services/stageRadioService.ts';
+import { PlayLogStore } from '../bot/services/playLogStore.ts';
+import { PlayLogRecorder } from '../bot/services/playLogRecorder.ts';
 import { StageSpeakerService } from '../bot/services/stageSpeakerService.ts';
 import { createTranslator, resolveLocale } from '../i18n/index.ts';
 import { MongoVoterStore } from '../bot/services/voterStore.ts';
@@ -593,6 +595,23 @@ export async function startApp() {
       logger: logger.child('vote-reminder'),
     })
     : null;
+  const playLog = new PlayLogStore({
+    collection: mongo.collection('play_events') as never,
+    retentionDays: config.playLogRetentionDays,
+    logger: logger.child('play-log'),
+  });
+  await playLog.init().catch((err) => {
+    logger.warn('Play log index setup failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  });
+  const playLogRecorder = new PlayLogRecorder({
+    store: playLog,
+    listenersIn: (guildId, channelId) => voiceStateStore.getUsersInChannel(guildId, channelId),
+    logger: logger.child('play-log'),
+  });
+  playLogRecorder.bind(sessions as never);
+
   const guildTranslator = async (guildId: string) => {
     const guildConfig = await guildConfigs.get(guildId).catch(() => null);
     return createTranslator(resolveLocale({
@@ -662,6 +681,7 @@ export async function startApp() {
       ? { lastfm: { client: lastfmClient, accounts: lastfmAccounts, scrobbler, crowns: lastfmCrowns } }
       : {}),
     scrobbleAccounts,
+    playLog,
     logger: logger.child('commands'),
     rest: rest as CommandRouterCtorOptions['rest'],
     gateway,
@@ -695,6 +715,7 @@ export async function startApp() {
     sessions.setBotUserId(normalized);
     scrobbler?.setBotUserId(normalized);
     voteReminder?.setBotUserId(normalized);
+    playLogRecorder.setBotUserId(normalized);
     stageSpeaker.setBotUserId(normalized);
     permissions.setBotUserId(normalized);
     router.setBotUserId(normalized);

@@ -26,6 +26,7 @@ import {
 } from './commandRouterUtils.ts';
 import { blockedStageChannel, isStageControlledCommand } from './stageAccess.ts';
 import { NowPlayingThreads } from './nowPlayingThreads.ts';
+import type { PlayLogStore } from './services/playLogStore.ts';
 import {
   applySearchReactionSelection,
   registerHelpPagination,
@@ -259,6 +260,7 @@ type CommandRouterOptions = {
   voteService?: { hasVoted: (userId: string) => boolean } | null;
   lastfm?: LastFmBundle | null;
   scrobbleAccounts?: ScrobbleAccountsBundle | null;
+  playLog?: PlayLogStore | null;
 };
 
 export class CommandRouter {
@@ -294,6 +296,7 @@ export class CommandRouter {
   voteService: { hasVoted: (userId: string) => boolean } | null;
   lastfm: LastFmBundle | null;
   scrobbleAccounts: ScrobbleAccountsBundle | null;
+  playLog: PlayLogStore | null;
   responder: ReturnType<typeof makeResponder>;
   registry: CommandRegistry;
   constructor(options: CommandRouterOptions) {
@@ -338,6 +341,7 @@ export class CommandRouter {
     this.voteService = options.voteService ?? null;
     this.lastfm = options.lastfm ?? null;
     this.scrobbleAccounts = options.scrobbleAccounts ?? null;
+    this.playLog = options.playLog ?? null;
 
     this.responder = makeResponder(this.rest, this.config.enableEmbeds !== undefined
       ? { enableEmbeds: this.config.enableEmbeds }
@@ -571,6 +575,7 @@ export class CommandRouter {
       library: this.library,
       lastfm: this.lastfm,
       scrobbleAccounts: this.scrobbleAccounts,
+      playLog: this.playLog,
       permissionService: this.permissionService,
       guildStateCache: this.guildStateCache,
       shardTotals: this.shardTotals,

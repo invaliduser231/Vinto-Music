@@ -31,6 +31,7 @@ import { registerLastFmCommands } from './lastfmCommands.ts';
 import { registerScrobbleAccountCommands } from './scrobbleAccountCommands.ts';
 import { registerStatsCommand } from './statsCommand.ts';
 import { registerDonateCommand } from './donateCommand.ts';
+import { registerPlayLogCommands } from './playLogCommands.ts';
 import type { CommandRegistry } from '../commandRegistry.ts';
 
 export function registerCommands(registry: CommandRegistry) {
@@ -73,6 +74,7 @@ export function registerCommands(registry: CommandRegistry) {
     ensureManageGuildAccess,
   });
 
+  registerPlayLogCommands(registry);
   registerAdvancedCommands(registry, {
     createCommand,
     ensureGuild,

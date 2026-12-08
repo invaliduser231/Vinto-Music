@@ -2,6 +2,7 @@ import { ValidationError } from '../../core/errors.ts';
 import { createTranslator, type Translator } from '../../i18n/index.ts';
 import { buildSingleFieldInfoPayload } from './responseUtils.ts';
 import { relativeTimestamp } from '../fluxerMarkdown.ts';
+import { replyPlayLogCharts } from './playLogCommands.ts';
 import type { CommandContextLike, CommandHelperBundle, SessionLike, TrackDataLike } from './helpers/types.ts';
 import { partyStateStore, type PartyTeam } from '../services/partyStateStore.ts';
 
@@ -352,10 +353,15 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
   registry.register(createCommand({
     name: 'charts',
+    aliases: ['top'],
     description: 'Show top played tracks in this community.',
-    usage: 'charts [days]',
+    usage: 'charts [24h|week|month|year|all|days] [global]',
     async execute(ctx: CommandContextLike) {
       ensureGuild(ctx);
+      if (ctx.playLog) {
+        await replyPlayLogCharts(ctx, ctx.playLog);
+        return;
+      }
       const library = requireLibrary(ctx);
       const days = ctx.args[0] ? parseRequiredInteger(ctx.args[0], 'field.days', ctx.t) : 7;
       const top = await library.getGuildTopTracks(ctx.guildId, days, 10);
