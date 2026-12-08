@@ -2,6 +2,8 @@ import { ValidationError } from '../../../core/errors.ts';
 import { describePermissionFailure, ensurePermissionCheck } from '../../permissions/require.ts';
 import type { PermissionFlag } from '../../permissions/flags.ts';
 import { applyMoodPreset } from '../advancedCommands.ts';
+import { isVoiceJoinRefusal } from '../../../voice/voiceJoin.ts';
+import type { TranslationKey } from '../../../i18n/index.ts';
 import type { CommandContextLike, GuildConfigLike, LibraryLike, SessionLike } from './types.ts';
 
 type VoiceStateLike = {
@@ -223,7 +225,24 @@ export function isGatewayOfflineVoiceFailure(error: unknown): boolean {
   return message.includes('gateway socket is not open');
 }
 
+const VOICE_REFUSAL_MESSAGE_KEYS: Readonly<Record<string, TranslationKey>> = {
+  VOICE_CHANNEL_FULL: 'errors.voiceChannelFull',
+  STAGE_FULL: 'errors.voiceStageFull',
+  VOICE_PERMISSION_DENIED: 'errors.voicePermissionDenied',
+  VOICE_MEMBER_TIMED_OUT: 'errors.voiceMemberTimedOut',
+  VOICE_CONNECTION_LIMIT_REACHED: 'errors.voiceConnectionLimit',
+  VOICE_TOKEN_FAILED: 'errors.voiceTokenFailed',
+  STAGE_CHANNELS_UNAVAILABLE: 'errors.voiceStagesUnavailable',
+};
+
+export function describeVoiceJoinRefusal(t: CommandContextLike['t'], error: unknown): string | null {
+  if (!isVoiceJoinRefusal(error)) return null;
+  const key = VOICE_REFUSAL_MESSAGE_KEYS[error.code];
+  return key ? t(key) : t('errors.voiceJoinRefused', { code: error.code });
+}
+
 export function isRetryableVoiceConnectFailure(error: unknown): boolean {
+  if (isVoiceJoinRefusal(error)) return error.retryable;
   const message = String((error as { message?: unknown } | null | undefined)?.message ?? '')
     .toLowerCase();
   return message.includes('timeout waiting for voice_server_update')
@@ -306,6 +325,10 @@ export async function connectPreparedSession(
     );
     if (shouldResetSession) {
       await ctx.sessions.destroy(ctx.guildId, 'connect_failed', { sessionId: session.sessionId }).catch(() => null);
+    }
+    const refusal = describeVoiceJoinRefusal(ctx.t, err);
+    if (refusal) {
+      throw new ValidationError(refusal);
     }
     if (await isBotCurrentlyDeafened(ctx)) {
       throw new ValidationError(ctx.t('errors.botDeafened'));
