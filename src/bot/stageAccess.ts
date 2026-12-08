@@ -48,7 +48,12 @@ type StageAccessVoiceStore = {
 };
 
 type StageAccessPermissions = {
-  canMemberModerateStage?: (guildId: string, channelId: string, userId: string) => Promise<boolean | null>;
+  canMemberModerateStage?: (
+    guildId: string,
+    channelId: string,
+    userId: string,
+    roleIds?: readonly string[] | null,
+  ) => Promise<boolean | null>;
 };
 
 export function isStageControlledCommand(commandName: string, args: string[] = []): boolean {
@@ -61,11 +66,12 @@ export function isStageControlledCommand(commandName: string, args: string[] = [
 export async function blockedStageChannel(options: {
   guildId: string | null;
   userId: string | null;
+  roleIds?: readonly string[] | null;
   voiceStateStore: StageAccessVoiceStore;
   permissionService: StageAccessPermissions | null;
   rest: { getVoiceState?: (guildId: string, userId: string) => Promise<unknown> } | null | undefined;
 }): Promise<string | null> {
-  const { guildId, userId, voiceStateStore, permissionService, rest } = options;
+  const { guildId, userId, roleIds, voiceStateStore, permissionService, rest } = options;
   if (!guildId || !userId || !voiceStateStore.isStageAudience) return null;
   if (voiceStateStore.guildHasStageChannel?.(guildId) === false) return null;
 
@@ -75,6 +81,6 @@ export async function blockedStageChannel(options: {
   const channelId = voiceStateStore.stageAudienceChannel?.(guildId, userId) ?? null;
   if (!channelId) return null;
 
-  const moderator = await permissionService?.canMemberModerateStage?.(guildId, channelId, userId).catch(() => null);
+  const moderator = await permissionService?.canMemberModerateStage?.(guildId, channelId, userId, roleIds ?? null).catch(() => null);
   return moderator === true ? null : channelId;
 }

@@ -46,6 +46,10 @@ Operationally that means:
 6. `VoiceConnection` publishes PCM frames into the platform voice session.
 7. Persistent features write through Mongo-backed stores where needed.
 
+## Permissions
+
+`GuildStateCache` keeps what permission math needs from the gateway: each guild's owner, name and roles (name and bits), its non-category channels with type, name, bitrate and permission overwrites, and the bot's own member (roles, deaf flag, communication timeout). `GUILD_CREATE` replaces roles and channels, and the role, channel and `GUILD_MEMBER_UPDATE` events keep them current, including `GUILD_ROLE_UPDATE_BULK`. `PermissionService` resolves from this cache first and only asks REST for the pieces it misses, such as threads or another member's roles; only those REST based answers are cached for 30 seconds. The command author's roles come from `member.roles` in `MESSAGE_CREATE`, which the `MANAGE_GUILD` check and the stage access check use together with the cached everyone role. `VoiceStateStore` reads channel types and bitrates from the same cache instead of keeping its own copy, and the dashboard takes guild and channel names from it.
+
 ## Player Composition
 
 `MusicPlayer` is assembled from method objects in `src/player/musicPlayer/*Methods.ts`, which are copied onto its prototype with `Object.assign`. Each file exports an interface that describes its methods and the fields only it owns, and types its object as `<Name>Methods & ThisType<MusicPlayer>`. `MusicPlayer.ts` merges these interfaces into the class through `export interface MusicPlayer extends ... {}`.
@@ -129,7 +133,7 @@ LiveKit ignores a track publication from an audience member, so `VoiceConnection
 
 A large audience is split over audience rooms that only allow subscribing. When the first grant points to one (`shard` set) or a new `VOICE_SERVER_UPDATE` arrives during the connect, `_adoptSpeakerGrant` connects to the main room with the new grant first and leaves the audience room afterwards, as Fluxer asks. A bot that already sits in the main room keeps its connection, because the voice server grants publishing in place. Fluxer marks a freshly promoted speaker as self muted, so every successful connect ends with a voice state update that carries the connection id and `self_mute: false`.
 
-Once the bot is on a stage it subscribes to the stage audience list with a Lazy Request (`stage_audience`, three windows of 100). `STAGE_AUDIENCE_LIST_UPDATE` keeps `VoiceStateStore` up to date, so commands from up to 300 audience members resolve without a REST lookup. `VoiceStateStore` also keeps every voice and stage channel with its bitrate from `GUILD_CREATE` and the channel events.
+Once the bot is on a stage it subscribes to the stage audience list with a Lazy Request (`stage_audience`, three windows of 100). `STAGE_AUDIENCE_LIST_UPDATE` keeps `VoiceStateStore` up to date, so commands from up to 300 audience members resolve without a REST lookup. `VoiceStateStore` also knows every voice and stage channel with its bitrate through `GuildStateCache`.
 
 On a stage only speakers and stage moderators control playback. `stageAccess.ts` checks the playback commands: a member whose voice state is suppressed and who is not a stage moderator gets a notice instead. Communities without a stage channel skip the check.
 

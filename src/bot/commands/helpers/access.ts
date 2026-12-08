@@ -46,10 +46,14 @@ function getDjRoleSet(guildConfig: GuildConfigLike) {
   return new Set(roleIds.map((roleId: unknown) => String(roleId)));
 }
 
-function getMemberRoleIds(ctx: CommandContextLike) {
+function messageMemberRoleIds(ctx: CommandContextLike): string[] | null {
   const roles = (ctx.message as { member?: { roles?: unknown[] } })?.member?.roles;
-  if (!Array.isArray(roles)) return [];
+  if (!Array.isArray(roles)) return null;
   return roles.map((roleId) => String(roleId));
+}
+
+function getMemberRoleIds(ctx: CommandContextLike) {
+  return messageMemberRoleIds(ctx) ?? [];
 }
 
 export function parseRoleId(value: unknown) {
@@ -232,8 +236,8 @@ function getManageGuildFromGatewayCache(ctx: CommandContextLike, roleIds: string
     return null;
   }
 
-  const resolvedRoleIds = Array.isArray(roleIds) ? roleIds : getMemberRoleIds(ctx);
-  if (!resolvedRoleIds.length) return null;
+  const resolvedRoleIds = Array.isArray(roleIds) ? roleIds : messageMemberRoleIds(ctx);
+  if (!resolvedRoleIds) return null;
 
   return ctx.guildStateCache.computeManageGuildPermission(ctx.guildId, resolvedRoleIds, ctx.authorId);
 }
@@ -324,6 +328,10 @@ async function getManageGuildFromRest(ctx: CommandContextLike) {
   const directVerdict = hasManageGuildFromBits(directBits);
   if (directVerdict != null) return directVerdict;
 
+  const memberRoleIds = member ? extractRoleIdsFromMember(member) : null;
+  const memberCacheVerdict = memberRoleIds ? getManageGuildFromGatewayCache(ctx, memberRoleIds) : null;
+  if (memberCacheVerdict != null) return memberCacheVerdict;
+
   let guild: Record<string, unknown> | null = null;
   if (ctx.rest?.getGuild) {
     try {
@@ -351,10 +359,9 @@ async function getManageGuildFromRest(ctx: CommandContextLike) {
   if (!roles && Array.isArray(guildRecord?.roles)) roles = guildRecord.roles;
 
   const messageRoleIds = extractRoleIdsFromMember((ctx.message as { member?: { roles?: unknown[]; role_ids?: unknown[] } }).member);
-  const memberRoleIds = extractRoleIdsFromMember(member);
 
-  for (const roleIds of [memberRoleIds, messageRoleIds]) {
-    const cachedVerdict = getManageGuildFromGatewayCache(ctx, roleIds);
+  for (const roleIds of [memberRoleIds ?? [], messageRoleIds]) {
+    const cachedVerdict = roleIds.length ? getManageGuildFromGatewayCache(ctx, roleIds) : null;
     if (cachedVerdict != null) return cachedVerdict;
 
     const computedVerdict = hasManageGuildFromBits(computePermissionBitsFromRoleIds(roleIds, roles));

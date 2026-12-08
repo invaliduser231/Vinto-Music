@@ -292,6 +292,7 @@ export type CommandContextLike = {
   guildStateCache?: {
     resolveOwnerId?: (guildId: string) => string | null;
     computeManageGuildPermission?: (guildId: string, roleIds: string[], userId: string) => boolean | null;
+    botMember?: (guildId: string) => { roles: string[]; deaf: boolean; communicationDisabledUntil: number | null } | null;
     guildCount?: () => number;
   } | null;
   shardTotals?: (() => Promise<ShardTotals | null>) | null;

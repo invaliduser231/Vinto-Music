@@ -6,22 +6,8 @@ import { isVoiceJoinRefusal } from '../../../voice/voiceJoin.ts';
 import type { TranslationKey } from '../../../i18n/index.ts';
 import type { CommandContextLike, GuildConfigLike, LibraryLike, SessionLike } from './types.ts';
 
-type VoiceStateLike = {
-  self_deaf?: boolean;
-  selfDeaf?: boolean;
-};
-
 type MemberLike = {
-  voice_state?: VoiceStateLike;
-  voiceState?: VoiceStateLike;
-  voice?: VoiceStateLike;
-  member?: {
-    voice_state?: VoiceStateLike;
-    voiceState?: VoiceStateLike;
-    voice?: VoiceStateLike;
-  };
   deaf?: boolean;
-  mute?: boolean;
 };
 
 export function ensureGuild(ctx: Pick<CommandContextLike, 'guildId' | 't'>): void {
@@ -68,36 +54,13 @@ export async function updateGuildConfig(ctx: CommandContextLike, patch: Record<s
   return updated;
 }
 
-function extractVoiceStateFromMemberPayload(member: MemberLike | null | undefined): VoiceStateLike | null {
-  if (!member || typeof member !== 'object') return null;
-
-  for (const candidate of [
-    member.voice_state,
-    member.voiceState,
-    member.voice,
-    member?.member?.voice_state,
-    member?.member?.voiceState,
-    member?.member?.voice,
-  ]) {
-    if (candidate && typeof candidate === 'object') return candidate;
-  }
-
-  return null;
-}
-
-function isVoiceStateDeafened(voiceState: VoiceStateLike | null | undefined): boolean {
-  if (!voiceState || typeof voiceState !== 'object') return false;
-
-  return [
-    voiceState.self_deaf,
-    voiceState.selfDeaf,
-  ].some((value) => value === true);
-}
-
-async function isBotCurrentlyDeafened(ctx: CommandContextLike): Promise<boolean> {
+async function isBotCurrentlyDeafened(ctx: CommandContextLike, options: { fresh?: boolean } = {}): Promise<boolean> {
   if (!ctx?.guildId || !ctx?.botUserId) {
     return false;
   }
+
+  const cached = options.fresh ? null : ctx.guildStateCache?.botMember?.(ctx.guildId) ?? null;
+  if (cached) return cached.deaf === true;
 
   if (typeof ctx?.rest?.getGuildMember !== 'function') {
     return false;
@@ -105,7 +68,7 @@ async function isBotCurrentlyDeafened(ctx: CommandContextLike): Promise<boolean>
 
   try {
     const botMember = await ctx.rest.getGuildMember(ctx.guildId, ctx.botUserId) as MemberLike | null | undefined;
-    return botMember?.deaf ?? isVoiceStateDeafened(extractVoiceStateFromMemberPayload(botMember));
+    return botMember?.deaf === true;
   } catch {
     return false;
   }
@@ -119,7 +82,7 @@ async function tryLiftBotServerDeafen(ctx: CommandContextLike): Promise<boolean>
   } catch {
     return false;
   }
-  return !(await isBotCurrentlyDeafened(ctx));
+  return !(await isBotCurrentlyDeafened(ctx, { fresh: true }));
 }
 
 export async function ensureBotNotDeafened(ctx: CommandContextLike): Promise<void> {

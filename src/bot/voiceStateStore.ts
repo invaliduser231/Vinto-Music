@@ -23,6 +23,11 @@ type ChannelPayload = {
 
 type VoiceChannelInfo = { guildId: string; stage: boolean; bitrate: number | null };
 
+type ChannelSource = {
+  channel: (channelId: string) => { guildId: string; type: number; bitrate: number | null } | null;
+  guildHasStageChannel: (guildId: string) => boolean | null;
+};
+
 const GUILD_VOICE = 2;
 const GUILD_STAGE_VOICE = 13;
 
@@ -70,6 +75,7 @@ export class VoiceStateStore extends EventEmitter {
   audienceMembers: Map<string, { channelId: string; expiresAt: number }>;
   audienceLists: Map<string, Array<string | undefined>>;
   voiceChannels: Map<string, VoiceChannelInfo>;
+  channelSource: ChannelSource | null;
 
   constructor(logger?: LoggerLike) {
     super();
@@ -82,6 +88,12 @@ export class VoiceStateStore extends EventEmitter {
     this.audienceMembers = new Map();
     this.audienceLists = new Map();
     this.voiceChannels = new Map();
+    this.channelSource = null;
+  }
+
+  useChannelSource(source: ChannelSource | null) {
+    this.channelSource = source;
+    if (source) this.voiceChannels.clear();
   }
 
   register(gateway: { on: (event: string, listener: BivariantCallback<[GatewayPayload], void>) => void }) {
@@ -216,10 +228,12 @@ export class VoiceStateStore extends EventEmitter {
   }
 
   isStageChannel(channelId: string | null | undefined): boolean {
+    if (this.channelSource) return Boolean(channelId && this.channelSource.channel(channelId)?.type === GUILD_STAGE_VOICE);
     return Boolean(channelId && this.voiceChannels.get(channelId)?.stage);
   }
 
   guildHasStageChannel(guildId: string): boolean {
+    if (this.channelSource) return this.channelSource.guildHasStageChannel(guildId) === true;
     for (const info of this.voiceChannels.values()) {
       if (info.guildId === guildId && info.stage) return true;
     }
@@ -227,10 +241,14 @@ export class VoiceStateStore extends EventEmitter {
   }
 
   channelBitrate(channelId: string | null | undefined): number | null {
-    return channelId ? this.voiceChannels.get(channelId)?.bitrate ?? null : null;
+    if (!channelId) return null;
+    if (!this.channelSource) return this.voiceChannels.get(channelId)?.bitrate ?? null;
+    const channel = this.channelSource.channel(channelId);
+    return channel && (channel.type === GUILD_VOICE || channel.type === GUILD_STAGE_VOICE) ? channel.bitrate : null;
   }
 
   _upsertChannel(channel: ChannelPayload | null | undefined, fallbackGuildId: string | null) {
+    if (this.channelSource) return;
     const channelId = String(channel?.id ?? '').trim();
     if (!channelId) return;
     const type = Number(channel?.type);

@@ -368,6 +368,7 @@ export async function startApp() {
   voiceStateStore.register(gateway);
   const guildStateCache = new GuildStateCache(logger.child('guild-state'));
   guildStateCache.register(gateway);
+  voiceStateStore.useChannelSource(guildStateCache);
   let guildStreamSettled = false;
   const shardRegistry = new ShardRegistry({
     collection: mongo.collection('bot_shards'),
@@ -559,7 +560,9 @@ export async function startApp() {
 
   const lyrics = new LyricsService(logger.child('lyrics'));
   const me = await verifyApiConnectivity({ config, rest: connectivityRest, logger });
+  guildStateCache.setBotUserId(me?.id ?? null);
   const permissionOptions = {
+    state: guildStateCache,
     rest,
     botUserId: me?.id ?? null,
     logger: logger.child('permissions'),
@@ -719,6 +722,7 @@ export async function startApp() {
     playLogRecorder.setBotUserId(normalized);
     stageSpeaker.setBotUserId(normalized);
     permissions.setBotUserId(normalized);
+    guildStateCache.setBotUserId(normalized);
     router.setBotUserId(normalized);
     voteService.setBotId(config.fluxerlistBotId ?? normalized);
     voteService.start();
@@ -883,6 +887,8 @@ export async function startApp() {
     scrobbleServices: scrobbleAccounts,
     guildStateCache,
     resolveChannelName: async (channelId) => {
+      const cached = guildStateCache.channelName(channelId);
+      if (cached) return cached;
       try {
         const channel = await rest.getChannel(channelId) as { name?: string } | null;
         return String(channel?.name ?? '').trim() || null;
@@ -891,6 +897,8 @@ export async function startApp() {
       }
     },
     resolveGuildName: async (guildId) => {
+      const cached = guildStateCache.guildName(guildId);
+      if (cached) return cached;
       try {
         const guild = await rest.getGuild(guildId) as { name?: string } | null;
         return String(guild?.name ?? '').trim() || null;

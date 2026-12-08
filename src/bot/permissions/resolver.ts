@@ -37,8 +37,8 @@ export interface PermissionCheck extends PermissionResolution {
 }
 
 export type MemberPayload = {
-  roles?: unknown[];
-  role_ids?: unknown[];
+  roles?: readonly unknown[];
+  role_ids?: readonly unknown[];
 };
 
 export type RolePayload = {
@@ -52,7 +52,7 @@ export type GuildPayload = {
   guild_id?: unknown;
   owner_id?: unknown;
   ownerId?: unknown;
-  roles?: RolePayload[];
+  roles?: readonly RolePayload[];
 };
 
 export type OverwritePayload = {
@@ -63,8 +63,9 @@ export type OverwritePayload = {
 };
 
 export type ChannelPayload = {
-  permission_overwrites?: OverwritePayload[];
-  permissionOverwrites?: OverwritePayload[];
+  type?: unknown;
+  permission_overwrites?: readonly OverwritePayload[];
+  permissionOverwrites?: readonly OverwritePayload[];
 };
 
 export function memberRoleIds(member: MemberPayload | null | undefined): string[] {
@@ -73,7 +74,7 @@ export function memberRoleIds(member: MemberPayload | null | undefined): string[
   return [];
 }
 
-export function channelOverwrites(channel: ChannelPayload | null | undefined): OverwritePayload[] {
+export function channelOverwrites(channel: ChannelPayload | null | undefined): readonly OverwritePayload[] {
   if (Array.isArray(channel?.permission_overwrites)) return channel.permission_overwrites;
   if (Array.isArray(channel?.permissionOverwrites)) return channel.permissionOverwrites;
   return [];
@@ -86,7 +87,7 @@ function overwriteType(entry: OverwritePayload): number | null {
   return null;
 }
 
-function matchingOverwrites(overwrites: OverwritePayload[], id: unknown, type: number): OverwritePayload[] {
+function matchingOverwrites(overwrites: readonly OverwritePayload[], id: unknown, type: number): OverwritePayload[] {
   const key = String(id ?? '').trim();
   if (!key) return [];
   return overwrites.filter((entry) => {

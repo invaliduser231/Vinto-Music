@@ -21,7 +21,14 @@ type CachedEntry<T> = {
   expiresAt: number;
 };
 
+type PermissionStateSource = {
+  guildPermissions?: (guildId: string) => GuildPayload | null;
+  channelPermissions?: (guildId: string, channelId: string) => ChannelPayload | null;
+  botMember?: (guildId: string) => { roles: string[] } | null;
+};
+
 type PermissionServiceOptions = {
+  state?: PermissionStateSource | null;
   rest?: {
     getChannel: (channelId: string) => Promise<unknown>;
     getGuildMember: (guildId: string, userId: string) => Promise<unknown>;
@@ -39,6 +46,7 @@ type PermissionServiceOptions = {
 };
 
 export class PermissionService {
+  state: PermissionStateSource | null;
   rest: PermissionServiceOptions['rest'] | undefined;
   botUserId: string | null;
   logger: PermissionServiceOptions['logger'];
@@ -52,6 +60,7 @@ export class PermissionService {
   cacheSweepHandle: NodeJS.Timeout | null;
 
   constructor(options: PermissionServiceOptions = {}) {
+    this.state = options.state ?? null;
     this.rest = options.rest;
     this.botUserId = options.botUserId ? String(options.botUserId) : null;
     this.logger = options.logger;
@@ -100,38 +109,76 @@ export class PermissionService {
   async resolveMemberPermissions(
     guildId: unknown,
     channelId: unknown,
-    userId: unknown
+    userId: unknown,
+    roleIds: readonly string[] | null = null
   ): Promise<PermissionResolution> {
     const safeGuildId = String(guildId ?? '').trim();
     const safeChannelId = String(channelId ?? '').trim();
     const safeUserId = String(userId ?? '').trim();
 
     if (!safeGuildId || !safeChannelId || !safeUserId) return unknownResolution('missing_ids');
+
+    const fromState = this._resolveFromState(safeGuildId, safeChannelId, safeUserId, roleIds);
+    if (fromState) return fromState;
     if (!this.rest) return unknownResolution('no_rest');
 
     const cacheKey = `${safeGuildId}:${safeChannelId}:${safeUserId}`;
     const cached = this._getCached(this.channelPermCache, cacheKey);
     if (cached) return cached;
 
-    const resolution = await this._resolveUncached(safeGuildId, safeChannelId, safeUserId);
+    const resolution = await this._resolveUncached(safeGuildId, safeChannelId, safeUserId, roleIds);
     this._setCached(this.channelPermCache, cacheKey, resolution, this.maxChannelPermCacheSize);
     return resolution;
+  }
+
+  _stateMember(guildId: string, userId: string, roleIds: readonly string[] | null): MemberPayload | null {
+    if (roleIds) return { roles: [...roleIds] };
+    if (userId !== this.botUserId) return null;
+    return this.state?.botMember?.(guildId) ?? null;
+  }
+
+  _resolveFromState(
+    guildId: string,
+    channelId: string,
+    userId: string,
+    roleIds: readonly string[] | null
+  ): PermissionResolution | null {
+    const guild = this.state?.guildPermissions?.(guildId) ?? null;
+    if (!guild) return null;
+    const channel = this.state?.channelPermissions?.(guildId, channelId) ?? null;
+    const member = this._stateMember(guildId, userId, roleIds);
+    const resolution = resolveMemberPermissions({ member, guild, channel, userId });
+    if (resolution.known && (channel || resolution.source !== 'computed')) return resolution;
+    return null;
   }
 
   async _resolveUncached(
     guildId: string,
     channelId: string,
-    userId: string
+    userId: string,
+    roleIds: readonly string[] | null = null
   ): Promise<PermissionResolution> {
+    const stateGuild = this.state?.guildPermissions?.(guildId) ?? null;
+    const stateChannel = stateGuild ? this.state?.channelPermissions?.(guildId, channelId) ?? null : null;
+    const stateMember = this._stateMember(guildId, userId, roleIds);
+    const stateOwnerId = String(stateGuild?.owner_id ?? '').trim();
+    const needsMember = !stateMember && !(stateOwnerId && stateOwnerId === userId);
+
     const [memberResult, guildResult, channelResult] = await Promise.all([
-      this._safeCall(() => this._getGuildMember(guildId, userId), 'getGuildMember', { guildId, userId }),
-      this._safeCall(() => this._getGuild(guildId), 'getGuild', { guildId }),
-      this._safeCall(() => this.rest!.getChannel(channelId), 'getChannel', { channelId }),
+      needsMember
+        ? this._safeCall(() => this._getGuildMember(guildId, userId), 'getGuildMember', { guildId, userId })
+        : Promise.resolve({ ok: true, value: stateMember as unknown }),
+      stateGuild
+        ? Promise.resolve({ ok: true, value: stateGuild as unknown })
+        : this._safeCall(() => this._getGuild(guildId), 'getGuild', { guildId }),
+      stateChannel
+        ? Promise.resolve({ ok: true, value: stateChannel as unknown })
+        : this._safeCall(() => this.rest!.getChannel(channelId), 'getChannel', { channelId }),
     ]);
 
     if (!guildResult.ok || !guildResult.value) return unknownResolution('guild_unavailable');
 
-    const guild = await this._withGuildRoles(guildId, guildResult.value as GuildPayload);
+    const guild = stateGuild ?? await this._withGuildRoles(guildId, guildResult.value as GuildPayload);
     const ownerId = String(guild.owner_id ?? guild.ownerId ?? '').trim();
     const isOwner = Boolean(ownerId) && ownerId === userId;
 
@@ -200,8 +247,13 @@ export class PermissionService {
     return this.canMemberModerateStage(guildId, channelId, this.botUserId);
   }
 
-  async canMemberModerateStage(guildId: unknown, channelId: unknown, userId: unknown): Promise<boolean | null> {
-    const resolution = await this.resolveMemberPermissions(guildId, channelId, userId);
+  async canMemberModerateStage(
+    guildId: unknown,
+    channelId: unknown,
+    userId: unknown,
+    roleIds: readonly string[] | null = null
+  ): Promise<boolean | null> {
+    const resolution = await this.resolveMemberPermissions(guildId, channelId, userId, roleIds);
     if (!resolution.known || resolution.bits == null) return null;
     if (resolution.isAdministrator || resolution.isOwner) return true;
     return missingPermissions(resolution.bits, ['MODERATE_STAGE']).length === 0

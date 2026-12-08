@@ -3,19 +3,7 @@ import {
   MANAGE_GUILD_PERMISSION,
 } from '../commands/helpers/constants.ts';
 
-function toRoleArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
 type LooseGuildPayload = Record<string, unknown>;
-type RoleMapEntry = [string, bigint];
-
-function isRoleMapEntry(value: unknown): value is RoleMapEntry {
-  return Array.isArray(value)
-    && value.length === 2
-    && typeof value[0] === 'string'
-    && typeof value[1] === 'bigint';
-}
 
 function normalizeGuildPayload(raw: unknown): LooseGuildPayload | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -24,7 +12,10 @@ function normalizeGuildPayload(raw: unknown): LooseGuildPayload | null {
   if (typed.properties && typeof typed.properties === 'object') {
     return {
       ...(typed.properties as LooseGuildPayload),
-      roles: toRoleArray(typed.roles),
+      id: typed.id ?? (typed.properties as LooseGuildPayload).id,
+      roles: typed.roles,
+      channels: typed.channels,
+      members: typed.members,
     };
   }
 
@@ -55,6 +46,12 @@ function readGuildId(payload: unknown): string {
   return String(typed.guild_id ?? '').trim();
 }
 
+function readTimestamp(value: unknown): number | null {
+  if (value == null || value === '') return null;
+  const parsed = Date.parse(String(value));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 import type { LoggerLike } from '../../types/core.ts';
 
 export interface GuildMemberTotals {
@@ -62,31 +59,129 @@ export interface GuildMemberTotals {
   uncountedGuildCount: number;
 }
 
-type GuildRoleState = {
-  ownerId: string | null;
-  roles: Map<string, bigint>;
+export type CachedRole = {
+  id: string;
+  name: string;
+  permissions: bigint;
 };
+
+export type CachedOverwrite = {
+  id: string;
+  type: number;
+  allow: bigint;
+  deny: bigint;
+};
+
+export type CachedChannel = {
+  id: string;
+  guildId: string;
+  type: number;
+  name: string;
+  bitrate: number | null;
+  permissionOverwrites: readonly CachedOverwrite[];
+};
+
+export type CachedSelfMember = {
+  roles: string[];
+  deaf: boolean;
+  communicationDisabledUntil: number | null;
+};
+
+export type CachedGuildPermissions = {
+  id: string;
+  owner_id: string | null;
+  roles: CachedRole[];
+};
+
+type GuildState = {
+  id: string;
+  name: string | null;
+  ownerId: string | null;
+  complete: boolean;
+  roles: Map<string, CachedRole>;
+  channels: Map<string, CachedChannel>;
+  self: CachedSelfMember | null;
+};
+
+const GUILD_CATEGORY = 4;
+const GUILD_STAGE_VOICE = 13;
+const THREAD_TYPES = new Set([10, 11, 12]);
+const NO_OVERWRITES: readonly CachedOverwrite[] = Object.freeze([]);
+
+function parseRole(raw: unknown): CachedRole | null {
+  const typed = (raw ?? {}) as { id?: unknown; name?: unknown; permissions?: unknown; permission?: unknown };
+  const id = String(typed.id ?? '').trim();
+  const permissions = toPermissionBits(typed.permissions ?? typed.permission);
+  if (!id || permissions == null) return null;
+  return { id, name: String(typed.name ?? '').trim(), permissions };
+}
+
+function parseOverwrites(raw: unknown): readonly CachedOverwrite[] {
+  if (!Array.isArray(raw) || !raw.length) return NO_OVERWRITES;
+  const overwrites: CachedOverwrite[] = [];
+  for (const entry of raw) {
+    const typed = (entry ?? {}) as { id?: unknown; type?: unknown; allow?: unknown; deny?: unknown };
+    const id = String(typed.id ?? '').trim();
+    const type = Number(typed.type);
+    if (!id || !Number.isInteger(type)) continue;
+    overwrites.push({
+      id,
+      type,
+      allow: toPermissionBits(typed.allow) ?? 0n,
+      deny: toPermissionBits(typed.deny) ?? 0n,
+    });
+  }
+  return overwrites.length ? overwrites : NO_OVERWRITES;
+}
+
+function parseSelfMember(raw: unknown): CachedSelfMember {
+  const typed = (raw ?? {}) as { roles?: unknown; deaf?: unknown; communication_disabled_until?: unknown };
+  return {
+    roles: Array.isArray(typed.roles) ? typed.roles.map((id) => String(id)) : [],
+    deaf: typed.deaf === true,
+    communicationDisabledUntil: readTimestamp(typed.communication_disabled_until),
+  };
+}
+
+function memberUserId(raw: unknown): string {
+  const typed = (raw ?? {}) as { user?: { id?: unknown } | null; user_id?: unknown };
+  return String(typed.user?.id ?? typed.user_id ?? '').trim();
+}
 
 export class GuildStateCache {
   logger?: LoggerLike | null;
-  guilds: Map<string, GuildRoleState>;
+  guilds: Map<string, GuildState>;
   memberCounts: Map<string, number>;
+  channelIndex: Map<string, GuildState>;
+  botUserId: string | null;
 
   constructor(logger: LoggerLike | null = null) {
     this.logger = logger;
     this.guilds = new Map();
     this.memberCounts = new Map();
+    this.channelIndex = new Map();
+    this.botUserId = null;
+  }
+
+  setBotUserId(botUserId: unknown): void {
+    const normalized = String(botUserId ?? '').trim();
+    this.botUserId = normalized || null;
   }
 
   register(gateway: { on: (event: string, handler: (payload: unknown) => void) => void }) {
     gateway.on('READY', (payload: unknown) => {
-      const typed = (payload ?? {}) as { guilds?: unknown[] | null };
+      const typed = (payload ?? {}) as { guilds?: unknown[] | null; user?: { id?: unknown } | null };
+      if (typed.user?.id) this.setBotUserId(typed.user.id);
       for (const rawGuild of typed.guilds ?? []) {
         this._upsertGuild(rawGuild);
       }
     });
 
     gateway.on('GUILD_CREATE', (payload: unknown) => {
+      this._upsertGuild(payload);
+    });
+
+    gateway.on('GUILD_SYNC', (payload: unknown) => {
       this._upsertGuild(payload);
     });
 
@@ -98,8 +193,7 @@ export class GuildStateCache {
       const typed = (payload ?? {}) as { id?: string; guild_id?: string };
       const guildId = String(typed.id ?? typed.guild_id ?? '').trim();
       if (!guildId) return;
-      this.guilds.delete(guildId);
-      this.memberCounts.delete(guildId);
+      this._dropGuild(guildId);
     });
 
     gateway.on('GUILD_MEMBER_ADD', (payload: unknown) => {
@@ -108,6 +202,15 @@ export class GuildStateCache {
 
     gateway.on('GUILD_MEMBER_REMOVE', (payload: unknown) => {
       this._adjustMemberCount(readGuildId(payload), -1);
+    });
+
+    gateway.on('GUILD_MEMBER_UPDATE', (payload: unknown) => {
+      this._updateSelfMember(readGuildId(payload), payload);
+    });
+
+    gateway.on('VOICE_STATE_UPDATE', (payload: unknown) => {
+      const typed = (payload ?? {}) as { member?: unknown };
+      if (typed.member) this._updateSelfMember(readGuildId(payload), typed.member);
     });
 
     gateway.on('GUILD_ROLE_CREATE', (payload: unknown) => {
@@ -120,12 +223,37 @@ export class GuildStateCache {
       this._upsertRole(typed.guild_id, typed.role);
     });
 
+    gateway.on('GUILD_ROLE_UPDATE_BULK', (payload: unknown) => {
+      const typed = (payload ?? {}) as { guild_id?: string; roles?: unknown };
+      if (!Array.isArray(typed.roles)) return;
+      for (const role of typed.roles) this._upsertRole(typed.guild_id, role);
+    });
+
     gateway.on('GUILD_ROLE_DELETE', (payload: unknown) => {
       const typed = (payload ?? {}) as { guild_id?: string; role_id?: string };
       const guildId = String(typed.guild_id ?? '').trim();
       const roleId = String(typed.role_id ?? '').trim();
       if (!guildId || !roleId) return;
       this.guilds.get(guildId)?.roles.delete(roleId);
+    });
+
+    gateway.on('CHANNEL_CREATE', (payload: unknown) => {
+      this._upsertChannel(payload, null);
+    });
+
+    gateway.on('CHANNEL_UPDATE', (payload: unknown) => {
+      this._upsertChannel(payload, null);
+    });
+
+    gateway.on('CHANNEL_UPDATE_BULK', (payload: unknown) => {
+      const typed = (payload ?? {}) as { guild_id?: unknown; channels?: unknown };
+      if (!Array.isArray(typed.channels)) return;
+      for (const channel of typed.channels) this._upsertChannel(channel, String(typed.guild_id ?? '').trim() || null);
+    });
+
+    gateway.on('CHANNEL_DELETE', (payload: unknown) => {
+      const typed = (payload ?? {}) as { id?: unknown };
+      this._removeChannel(String(typed.id ?? '').trim());
     });
   }
 
@@ -149,6 +277,49 @@ export class GuildStateCache {
     return guild?.ownerId ?? null;
   }
 
+  guildName(guildId: unknown): string | null {
+    return this.guilds.get(String(guildId ?? '').trim())?.name ?? null;
+  }
+
+  channelName(channelId: unknown): string | null {
+    return this.channel(channelId)?.name || null;
+  }
+
+  channel(channelId: unknown): CachedChannel | null {
+    const safeChannelId = String(channelId ?? '').trim();
+    if (!safeChannelId) return null;
+    return this.channelIndex.get(safeChannelId)?.channels.get(safeChannelId) ?? null;
+  }
+
+  channelGuildId(channelId: unknown): string | null {
+    return this.channel(channelId)?.guildId ?? null;
+  }
+
+  guildPermissions(guildId: unknown): CachedGuildPermissions | null {
+    const guild = this.guilds.get(String(guildId ?? '').trim());
+    if (!guild?.complete) return null;
+    return { id: guild.id, owner_id: guild.ownerId, roles: [...guild.roles.values()] };
+  }
+
+  channelPermissions(guildId: unknown, channelId: unknown): CachedChannel | null {
+    const guild = this.guilds.get(String(guildId ?? '').trim());
+    if (!guild?.complete) return null;
+    return guild.channels.get(String(channelId ?? '').trim()) ?? null;
+  }
+
+  botMember(guildId: unknown): CachedSelfMember | null {
+    return this.guilds.get(String(guildId ?? '').trim())?.self ?? null;
+  }
+
+  guildHasStageChannel(guildId: unknown): boolean | null {
+    const guild = this.guilds.get(String(guildId ?? '').trim());
+    if (!guild?.complete) return null;
+    for (const channel of guild.channels.values()) {
+      if (channel.type === GUILD_STAGE_VOICE) return true;
+    }
+    return false;
+  }
+
   computeManageGuildPermission(guildId: unknown, roleIds: unknown[] = [], userId: unknown = null): boolean | null {
     const guild = this.guilds.get(String(guildId ?? '').trim());
     if (!guild) return null;
@@ -159,12 +330,12 @@ export class GuildStateCache {
     }
 
     const uniqueRoleIds = [...new Set((roleIds ?? []).map((roleId) => String(roleId ?? '').trim()).filter(Boolean))];
-    if (!uniqueRoleIds.length) return null;
+    if (!uniqueRoleIds.length && !guild.complete) return null;
 
-    let bits = 0n;
-    let matched = false;
+    let bits = guild.roles.get(guild.id)?.permissions ?? 0n;
+    let matched = guild.complete;
     for (const roleId of uniqueRoleIds) {
-      const roleBits = guild.roles.get(roleId);
+      const roleBits = guild.roles.get(roleId)?.permissions;
       if (roleBits == null) continue;
       bits |= roleBits;
       matched = true;
@@ -174,38 +345,112 @@ export class GuildStateCache {
     return Boolean((bits & ADMINISTRATOR_PERMISSION) !== 0n || (bits & MANAGE_GUILD_PERMISSION) !== 0n);
   }
 
+  _ensureGuild(guildId: string): GuildState {
+    let guild = this.guilds.get(guildId);
+    if (!guild) {
+      guild = {
+        id: guildId,
+        name: null,
+        ownerId: null,
+        complete: false,
+        roles: new Map(),
+        channels: new Map(),
+        self: null,
+      };
+      this.guilds.set(guildId, guild);
+    }
+    return guild;
+  }
+
   _upsertGuild(rawGuild: unknown): void {
-    const guild = normalizeGuildPayload(rawGuild);
-    const guildId = String(guild?.id ?? '').trim();
-    if (!guildId) return;
+    const payload = normalizeGuildPayload(rawGuild);
+    const guildId = String(payload?.id ?? payload?.guild_id ?? '').trim();
+    if (!guildId || !payload) return;
 
-    const existing = this.guilds.get(guildId) ?? {
-      ownerId: null,
-      roles: new Map(),
-    };
+    const guild = this._ensureGuild(guildId);
+    const ownerId = String(payload.owner_id ?? payload.ownerId ?? '').trim();
+    if (ownerId) guild.ownerId = ownerId;
+    const name = String(payload.name ?? '').trim();
+    if (name) guild.name = name;
 
-    const ownerId = String(guild?.owner_id ?? guild?.ownerId ?? existing.ownerId ?? '').trim() || null;
-    const roles = Array.isArray(guild?.roles) ? guild.roles : null;
-    const nextRoles = roles
-      ? new Map(
-        roles
-          .map((role): RoleMapEntry | null => {
-            const typedRole = (role ?? {}) as { id?: string; permissions?: unknown; permission?: unknown };
-            const roleId = String(typedRole.id ?? '').trim();
-            const bits = toPermissionBits(typedRole.permissions ?? typedRole.permission);
-            return roleId && bits != null ? [roleId, bits] : null;
-          })
-          .filter(isRoleMapEntry)
-      )
-      : existing.roles;
+    if (Array.isArray(payload.roles)) {
+      guild.roles = new Map();
+      for (const raw of payload.roles) {
+        const role = parseRole(raw);
+        if (role) guild.roles.set(role.id, role);
+      }
+      guild.complete = guild.roles.size > 0;
+    }
 
-    this.guilds.set(guildId, {
-      ownerId,
-      roles: nextRoles,
-    });
+    if (Array.isArray(payload.channels)) {
+      for (const channelId of guild.channels.keys()) this.channelIndex.delete(channelId);
+      guild.channels = new Map();
+      for (const raw of payload.channels) this._upsertChannel(raw, guildId);
+    }
+
+    if (Array.isArray(payload.members) && this.botUserId) {
+      const self = payload.members.find((member) => memberUserId(member) === this.botUserId);
+      if (self) guild.self = parseSelfMember(self);
+    }
 
     const memberCount = readMemberCount(rawGuild);
     if (memberCount != null) this.memberCounts.set(guildId, memberCount);
+  }
+
+  _dropGuild(guildId: string): void {
+    const guild = this.guilds.get(guildId);
+    if (guild) {
+      for (const channelId of guild.channels.keys()) this.channelIndex.delete(channelId);
+    }
+    this.guilds.delete(guildId);
+    this.memberCounts.delete(guildId);
+  }
+
+  _upsertChannel(raw: unknown, fallbackGuildId: string | null): void {
+    const typed = (raw ?? {}) as {
+      id?: unknown;
+      guild_id?: unknown;
+      type?: unknown;
+      name?: unknown;
+      bitrate?: unknown;
+      permission_overwrites?: unknown;
+    };
+    const channelId = String(typed.id ?? '').trim();
+    if (!channelId) return;
+    const type = Number(typed.type);
+    const guildId = String(typed.guild_id ?? fallbackGuildId ?? '').trim();
+    if (!guildId || !Number.isInteger(type) || type === GUILD_CATEGORY || THREAD_TYPES.has(type)) {
+      this._removeChannel(channelId);
+      return;
+    }
+
+    const guild = this.guilds.get(guildId);
+    if (!guild) return;
+    const bitrate = Number(typed.bitrate);
+    guild.channels.set(channelId, {
+      id: channelId,
+      guildId: guild.id,
+      type,
+      name: String(typed.name ?? '').trim(),
+      bitrate: Number.isFinite(bitrate) && bitrate > 0 ? bitrate : null,
+      permissionOverwrites: parseOverwrites(typed.permission_overwrites),
+    });
+    this.channelIndex.set(channelId, guild);
+  }
+
+  _removeChannel(channelId: string): void {
+    if (!channelId) return;
+    const guild = this.channelIndex.get(channelId);
+    if (!guild) return;
+    guild.channels.delete(channelId);
+    this.channelIndex.delete(channelId);
+  }
+
+  _updateSelfMember(guildId: string, rawMember: unknown): void {
+    if (!guildId || !this.botUserId || memberUserId(rawMember) !== this.botUserId) return;
+    const guild = this.guilds.get(guildId);
+    if (!guild) return;
+    guild.self = parseSelfMember(rawMember);
   }
 
   _adjustMemberCount(guildId: string, delta: number): void {
@@ -214,24 +459,10 @@ export class GuildStateCache {
     this.memberCounts.set(guildId, Math.max(0, current + delta));
   }
 
-  _upsertRole(guildId: unknown, role: unknown): void {
-    const typedRole = (role ?? {}) as { id?: string; permissions?: unknown; permission?: unknown };
+  _upsertRole(guildId: unknown, rawRole: unknown): void {
     const safeGuildId = String(guildId ?? '').trim();
-    const roleId = String(typedRole.id ?? '').trim();
-    const bits = toPermissionBits(typedRole.permissions ?? typedRole.permission);
-    if (!safeGuildId || !roleId || bits == null) return;
-
-    let guild = this.guilds.get(safeGuildId);
-    if (!guild) {
-      guild = {
-        ownerId: null,
-        roles: new Map(),
-      };
-      this.guilds.set(safeGuildId, guild);
-    }
-
-    guild.roles.set(roleId, bits);
+    const role = parseRole(rawRole);
+    if (!safeGuildId || !role) return;
+    this._ensureGuild(safeGuildId).roles.set(role.id, role);
   }
 }
-
-

@@ -141,7 +141,7 @@ type RouterMessage = Record<string, unknown> & {
   guild_id?: string;
   user_id?: string;
   author?: { id?: string; bot?: boolean } | null;
-  member?: { user?: { id?: string } | null } | null;
+  member?: { user?: { id?: string } | null; roles?: unknown[] } | null;
 };
 
 type RouterReactionPayload = Record<string, unknown> & {
@@ -192,7 +192,12 @@ type PermissionServiceLike = {
   canBotSendMessages: (guildId: string, channelId: string) => Promise<boolean | null>;
   canBotJoinAndSpeak?: (guildId: string, channelId: string) => Promise<boolean | null>;
   canBotMoveMembers?: (guildId: string, channelId: string) => Promise<boolean | null>;
-  canMemberModerateStage?: (guildId: string, channelId: string, userId: string) => Promise<boolean | null>;
+  canMemberModerateStage?: (
+    guildId: string,
+    channelId: string,
+    userId: string,
+    roleIds?: readonly string[] | null,
+  ) => Promise<boolean | null>;
   canBotStartThreads?: (guildId: string, channelId: string) => Promise<boolean | null>;
 };
 
@@ -453,6 +458,7 @@ export class CommandRouter {
         const stageChannelId = await blockedStageChannel({
           guildId: context.guildId,
           userId: context.authorId,
+          roleIds: Array.isArray(message.member?.roles) ? message.member.roles.map((roleId) => String(roleId)) : null,
           voiceStateStore: this.voiceStateStore,
           permissionService: this.permissionService,
           rest: this.rest,
