@@ -16,6 +16,7 @@ import { MESSAGE_CONTENT_LIMIT } from '../messageFormatter.ts';
 import type { CommandRegistry } from '../commandRegistry.ts';
 import type { CommandContextLike, SessionLike, TrackDataLike } from './helpers/types.ts';
 import type { MessagePayload } from '../../types/core.ts';
+import { formatStabilityFields } from '../services/stabilityReport.ts';
 
 const DIAG_OWNER_USER_ID = String(process.env.BOT_OWNER_USER_ID ?? '').trim() || null;
 type DiagnosticPayload = Record<string, unknown> | null;
@@ -423,8 +424,8 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'diag',
     aliases: ['audiodiag'],
-    description: 'Owner-only playback diagnostics snapshot and per-track report.',
-    usage: 'diag [now|last|track|cancel]',
+    description: 'Owner-only playback diagnostics, per-track report and stability summary.',
+    usage: 'diag [now|last|track|cancel|stability]',
     async execute(ctx: CommandContextLike) {
       const typedCtx = ctx as QueueEffectsContext;
       ensureDiagOwner(typedCtx);
@@ -433,6 +434,16 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
       const mode = String(ctx.args[0] ?? 'now').trim().toLowerCase();
       const key = String(ctx.guildId);
       const activeMonitor = diagTrackMonitorsByGuild.get(key);
+
+      if (mode === 'stability') {
+        if (!typedCtx.stability) {
+          await typedCtx.reply.warning('The stability report needs MongoDB.');
+          return;
+        }
+        const windows = await Promise.all([typedCtx.stability.window(7), typedCtx.stability.window(30)]);
+        await typedCtx.reply.info('Stability (last 7 and 30 days)', formatStabilityFields(windows));
+        return;
+      }
 
       if (mode === 'cancel') {
         if (!activeMonitor) {
@@ -545,7 +556,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
       }
 
       if (mode !== 'now') {
-        throw new ValidationError(`Usage: ${ctx.prefix}diag [now|last|track|cancel]`);
+        throw new ValidationError(`Usage: ${ctx.prefix}diag [now|last|track|cancel|stability]`);
       }
 
       const session = getSessionOrThrow(ctx);

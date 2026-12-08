@@ -58,6 +58,7 @@ import {
 import { startHealthProbe } from './healthProbe.ts';
 import { bindBotEvents, type BotEventsBinding } from './botEventsBinding.ts';
 import { BotEventLog } from '../bot/services/botEventLog.ts';
+import { StabilityReport } from '../bot/services/stabilityReport.ts';
 import { getAppVersion } from '../utils/appVersion.ts';
 import { isGatewayRecovering, unhealthyExitThresholdMs } from './unhealthyExit.ts';
 import {
@@ -688,6 +689,10 @@ export async function startApp() {
       : {}),
     scrobbleAccounts,
     playLog,
+    stability: new StabilityReport({
+      botEvents: mongo.collection('bot_events') as never,
+      playEvents: mongo.collection('play_events') as never,
+    }),
     logger: logger.child('commands'),
     rest: rest as CommandRouterCtorOptions['rest'],
     gateway,

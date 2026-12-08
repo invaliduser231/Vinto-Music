@@ -584,7 +584,7 @@ export const tr: Catalog = {
   'cmd.charts.description': 'Bu toplulukta en çok çalınan parçaları gösterir.',
   'cmd.clear.description': 'Bekleyen tüm parçaları veya bir aralığı temizler.',
   'cmd.dedupe.description': 'Parça eklerken tekrarları engellemeyi açar veya kapatır.',
-  'cmd.diag.description': 'Sadece sahip için: çalma tanılama özeti ve parça raporu.',
+  'cmd.diag.description': 'Sadece sahip için: çalma tanılama özeti, parça raporu ve kararlılık özeti.',
   'cmd.djrole.description': 'Kontrol komutları için DJ rolü kısıtlamalarını yönetir.',
   'cmd.earrape.description': 'Otomatik earrape algılamayı ve sorumluyu ayırmayı açar veya kapatır.',
   'cmd.normalize.description': 'Şarkılar arasındaki ses farklarını dengeler.',

@@ -584,7 +584,7 @@ export const es: Catalog = {
   'cmd.charts.description': 'Muestra las canciones más escuchadas en esta comunidad.',
   'cmd.clear.description': 'Borra todas las canciones pendientes o un rango.',
   'cmd.dedupe.description': 'Activa o desactiva el filtro de duplicados al agregar canciones.',
-  'cmd.diag.description': 'Diagnóstico de reproducción e informe por canción (solo para el dueño del bot).',
+  'cmd.diag.description': 'Diagnóstico de reproducción, informe por canción y resumen de estabilidad (solo para el dueño del bot).',
   'cmd.djrole.description': 'Gestiona las restricciones por rol de DJ para los comandos de control.',
   'cmd.earrape.description': 'Activa o desactiva la detección de earrape con desconexión de quien lo cause.',
   'cmd.normalize.description': 'Iguala las diferencias de volumen entre canciones.',

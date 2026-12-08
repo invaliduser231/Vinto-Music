@@ -582,7 +582,7 @@ export const en = {
   'cmd.charts.description': 'Show top played tracks in this community.',
   'cmd.clear.description': 'Clear all pending tracks or a range of them.',
   'cmd.dedupe.description': 'Toggle duplicate prevention when adding tracks.',
-  'cmd.diag.description': 'Owner-only playback diagnostics snapshot and per-track report.',
+  'cmd.diag.description': 'Owner-only playback diagnostics, per-track report and stability summary.',
   'cmd.djrole.description': 'Manage DJ role restrictions for control commands.',
   'cmd.earrape.description': 'Toggle automatic earrape detection with offender disconnects.',
   'cmd.normalize.description': 'Even out loudness differences between tracks.',

@@ -6,6 +6,7 @@ import type { LastFmClient } from '../../../integrations/lastfm/LastFmClient.ts'
 import type { ListenBrainzClient } from '../../../integrations/listenbrainz/ListenBrainzClient.ts';
 import type { LastFmAccountStore } from '../../services/lastFmAccountStore.ts';
 import type { PlayLogStore } from '../../services/playLogStore.ts';
+import type { StabilityReport } from '../../services/stabilityReport.ts';
 import type { ScrobbleService } from '../../services/scrobbleService.ts';
 import type { LastFmCrownStore } from '../../services/lastFmCrownStore.ts';
 import type { ShardTotals } from '../../services/shardRegistry.ts';
@@ -261,6 +262,7 @@ export type CommandContextLike = {
   lastfm?: LastFmBundle | null;
   scrobbleAccounts?: ScrobbleAccountsBundle | null;
   playLog?: PlayLogStore | null;
+  stability?: StabilityReport | null;
   sessions: {
     get: (guildId: string, selector?: Record<string, unknown>) => SessionLike | null;
     has: (guildId: string, selector?: Record<string, unknown>) => boolean;

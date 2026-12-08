@@ -26,6 +26,7 @@ import {
 import { blockedStageChannel, isStageControlledCommand } from './stageAccess.ts';
 import { NowPlayingThreads } from './nowPlayingThreads.ts';
 import type { PlayLogStore } from './services/playLogStore.ts';
+import type { StabilityReport } from './services/stabilityReport.ts';
 import {
   applySearchReactionSelection,
   clearReactionControls,
@@ -274,6 +275,7 @@ type CommandRouterOptions = {
   lastfm?: LastFmBundle | null;
   scrobbleAccounts?: ScrobbleAccountsBundle | null;
   playLog?: PlayLogStore | null;
+  stability?: StabilityReport | null;
   botAvatarUrl?: string | null;
 };
 
@@ -322,6 +324,7 @@ export class CommandRouter {
   lastfm: LastFmBundle | null;
   scrobbleAccounts: ScrobbleAccountsBundle | null;
   playLog: PlayLogStore | null;
+  stability: StabilityReport | null;
   responder: ReturnType<typeof makeResponder>;
   registry: CommandRegistry;
   constructor(options: CommandRouterOptions) {
@@ -371,6 +374,7 @@ export class CommandRouter {
     this.lastfm = options.lastfm ?? null;
     this.scrobbleAccounts = options.scrobbleAccounts ?? null;
     this.playLog = options.playLog ?? null;
+    this.stability = options.stability ?? null;
 
     this.responder = makeResponder(this.rest, this.config.enableEmbeds !== undefined
       ? { enableEmbeds: this.config.enableEmbeds }
@@ -648,6 +652,7 @@ export class CommandRouter {
       lastfm: this.lastfm,
       scrobbleAccounts: this.scrobbleAccounts,
       playLog: this.playLog,
+      stability: this.stability,
       permissionService: this.permissionService,
       guildStateCache: this.guildStateCache,
       shardTotals: this.shardTotals,

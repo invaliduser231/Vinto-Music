@@ -584,7 +584,7 @@ export const de: Catalog = {
   'cmd.charts.description': 'Die meistgespielten Titel dieser Community anzeigen.',
   'cmd.clear.description': 'Alle wartenden Titel oder einen Bereich davon entfernen.',
   'cmd.dedupe.description': 'Duplikatschutz beim Hinzufügen von Titeln umschalten.',
-  'cmd.diag.description': 'Wiedergabe-Diagnose und Titelbericht (nur Bot-Besitzer).',
+  'cmd.diag.description': 'Wiedergabe-Diagnose, Titelbericht und Stabilitätsübersicht (nur Bot-Besitzer).',
   'cmd.djrole.description': 'DJ-Rollen-Beschränkungen für Steuerbefehle verwalten.',
   'cmd.earrape.description': 'Automatische Earrape-Erkennung mit Trennung der Verursacher umschalten.',
   'cmd.normalize.description': 'Gleicht Lautstärkeunterschiede zwischen Titeln aus.',

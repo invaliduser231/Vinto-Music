@@ -584,7 +584,7 @@ export const ptBR: Catalog = {
   'cmd.charts.description': 'Mostrar as faixas mais tocadas nesta comunidade.',
   'cmd.clear.description': 'Limpar todas as faixas pendentes ou um intervalo delas.',
   'cmd.dedupe.description': 'Alternar a proteção contra duplicatas ao adicionar faixas.',
-  'cmd.diag.description': 'Diagnóstico de reprodução e relatório por faixa (apenas dono do bot).',
+  'cmd.diag.description': 'Diagnóstico de reprodução, relatório por faixa e resumo de estabilidade (apenas dono do bot).',
   'cmd.djrole.description': 'Gerenciar restrições por cargo de DJ para os comandos de controle.',
   'cmd.earrape.description': 'Alternar a detecção automática de estouro de áudio com desconexão dos infratores.',
   'cmd.normalize.description': 'Equilibra diferenças de volume entre as faixas.',
