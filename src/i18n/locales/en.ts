@@ -724,6 +724,7 @@ export const en = {
   'stage.notSpeaker': 'Nobody made me a speaker on this stage in time, so I left. Give me the Moderate Stage permission or invite me to speak right after I join.',
   'stage.audienceNoControl': 'You are listening in the audience of {channel}. On a stage only speakers and stage moderators can control the music.',
   'stage.radioTopic': 'Music with Vinto',
+  'npthread.name': 'Now playing',
   'vote.unavailable': 'Vote status is currently unavailable, so no perks are applied.',
   'vote.perk.playlistTracks': 'Playlist import limit',
   'vote.perk.searchResults': 'Search results',

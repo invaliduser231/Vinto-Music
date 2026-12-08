@@ -726,6 +726,7 @@ export const tr: Catalog = {
   'stage.notSpeaker': 'Bu sahnede kimse beni zamanında konuşmacı yapmadı, bu yüzden ayrıldım. Bana Sahneyi Yönet iznini ver ya da katıldıktan hemen sonra beni konuşmaya davet et.',
   'stage.audienceNoControl': '{channel} kanalında dinleyicisin. Sahnede müziği yalnızca konuşmacılar ve sahne moderatörleri yönetebilir.',
   'stage.radioTopic': 'Vinto ile müzik',
+  'npthread.name': 'Şimdi çalıyor',
   'vote.unavailable': 'Oy durumu şu anda alınamıyor, bu yüzden ayrıcalık uygulanmıyor.',
   'vote.perk.playlistTracks': 'Çalma listesi içe aktarma sınırı',
   'vote.perk.searchResults': 'Arama sonuçları',

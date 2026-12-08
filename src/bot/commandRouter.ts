@@ -25,6 +25,7 @@ import {
   summarizeTrack,
 } from './commandRouterUtils.ts';
 import { blockedStageChannel, isStageControlledCommand } from './stageAccess.ts';
+import { NowPlayingThreads } from './nowPlayingThreads.ts';
 import {
   applySearchReactionSelection,
   registerHelpPagination,
@@ -71,6 +72,8 @@ type GuildConfigResolver = {
 
 type RouterRest = {
   sendTyping: (channelId: string) => Promise<unknown>;
+  startThread?: (channelId: string, body: { name: string; type: number; auto_archive_duration?: number }) => Promise<unknown>;
+  modifyThread?: (threadId: string, body: { archived?: boolean }) => Promise<unknown>;
   getVoiceState?: (guildId: string, userId: string) => Promise<unknown>;
   editMessage: (channelId: string, messageId: string, payload: MessagePayload) => Promise<unknown>;
   addReactionToMessage?: (channelId: string, messageId: string, emoji: string) => Promise<unknown>;
@@ -188,6 +191,7 @@ type PermissionServiceLike = {
   canBotJoinAndSpeak?: (guildId: string, channelId: string) => Promise<boolean | null>;
   canBotMoveMembers?: (guildId: string, channelId: string) => Promise<boolean | null>;
   canMemberModerateStage?: (guildId: string, channelId: string, userId: string) => Promise<boolean | null>;
+  canBotStartThreads?: (guildId: string, channelId: string) => Promise<boolean | null>;
 };
 
 type MetricsLike = {
@@ -278,6 +282,7 @@ export class CommandRouter {
   helpPaginations: Map<string, HelpPaginationState>;
   searchReactionSelections: Map<string, SearchReactionState>;
   degradedNoticeAt: Map<string, number>;
+  nowPlayingThreads: NowPlayingThreads;
   nowPlayingMessages: Map<string, { channelId: string; messageId: string; isCard?: boolean }>;
   restartingTrackUrls: Map<string, string>;
   commandChannelNotices: Map<string, number>;
@@ -312,6 +317,7 @@ export class CommandRouter {
     this.helpPaginations = new Map();
     this.searchReactionSelections = new Map();
     this.degradedNoticeAt = new Map();
+    this.nowPlayingThreads = new NowPlayingThreads(this.rest, this.permissionService, this.logger);
     this.nowPlayingMessages = new Map();
     this.restartingTrackUrls = new Map();
     this.commandChannelNotices = new Map();
@@ -769,10 +775,17 @@ export class CommandRouter {
 
       const eventT = createTranslator(await this._resolveGuildLocale(session?.guildId ?? null));
       const localizedChannelTag = voiceChannelId ? eventT('events.inChannel', { channel: `<#${voiceChannelId}>` }) : '';
-      const published = await this._publishNowPlaying(session, track, channelId, localizedChannelTag, eventT);
+      const targetChannelId = await this.nowPlayingThreads.target(
+        this._nowPlayingKey(session),
+        String(session?.guildId ?? ''),
+        channelId,
+        session?.settings?.nowPlayingThreadEnabled === true,
+        eventT('npthread.name'),
+      );
+      const published = await this._publishNowPlaying(session, track, targetChannelId, localizedChannelTag, eventT);
       if (!published) {
         await this._safeReply(
-          channelId,
+          targetChannelId,
           'info',
           eventT('events.nowPlaying', { channel: localizedChannelTag, title: String(track.title), duration: String(track.duration) }),
           null,
@@ -866,6 +879,7 @@ export class CommandRouter {
         this.lastPlayedTracks.delete(destroyedSessionId);
         this.autoplaySeeds.delete(destroyedSessionId);
       }
+      await this.nowPlayingThreads.close(this._nowPlayingKey(session)).catch(() => null);
       const channelId = this._resolveEventChannelId(session);
       if (!channelId) return;
       if (reason === 'manual_command' || reason === 'shutdown') return;

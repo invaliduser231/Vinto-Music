@@ -462,6 +462,14 @@ export class RestClient {
     return this.request('PATCH', `/stage-instances/${channelId}`, { body });
   }
 
+  async startThread(channelId: string, body: { name: string; type: number; auto_archive_duration?: number }) {
+    return this.request('POST', `/channels/${channelId}/threads`, { body, retryUnsafe: false });
+  }
+
+  async modifyThread(threadId: string, body: { archived?: boolean; name?: string }) {
+    return this.request('PATCH', `/channels/${threadId}`, { body });
+  }
+
   async getVoiceState(guildId: string, userId: string) {
     return this.request('GET', `/guilds/${guildId}/voice-states/${userId}`);
   }

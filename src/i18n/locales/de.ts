@@ -726,6 +726,7 @@ export const de: Catalog = {
   'stage.notSpeaker': 'Niemand hat mich rechtzeitig zum Sprecher auf dieser Stage gemacht, deshalb bin ich wieder gegangen. Gib mir die Berechtigung „Stage moderieren“ oder lade mich direkt nach dem Beitreten zum Sprechen ein.',
   'stage.audienceNoControl': 'Du hörst in {channel} im Publikum zu. Auf einer Stage steuern nur Sprecher und Stage-Moderatoren die Musik.',
   'stage.radioTopic': 'Musik mit Vinto',
+  'npthread.name': 'Läuft gerade',
   'vote.unavailable': 'Der Vote-Status ist gerade nicht abrufbar, daher gelten keine Vorteile.',
   'vote.perk.playlistTracks': 'Playlist-Importlimit',
   'vote.perk.searchResults': 'Suchergebnisse',

@@ -726,6 +726,7 @@ export const es: Catalog = {
   'stage.notSpeaker': 'Nadie me hizo orador en este escenario a tiempo, así que salí. Dame el permiso Moderar escenario o invítame a hablar justo después de entrar.',
   'stage.audienceNoControl': 'Estás en el público de {channel}. En un escenario solo los oradores y los moderadores del escenario controlan la música.',
   'stage.radioTopic': 'Música con Vinto',
+  'npthread.name': 'Sonando ahora',
   'vote.unavailable': 'El estado del voto no está disponible ahora, así que no se aplica ninguna ventaja.',
   'vote.perk.playlistTracks': 'Límite de importación de playlists',
   'vote.perk.searchResults': 'Resultados de búsqueda',
