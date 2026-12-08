@@ -70,7 +70,7 @@ async function runStats(
 
 test('stats mention that donations are possible', async () => {
   const { description } = await runStats({}, 1234);
-  assert.equal(description, 'Vinto is free to use. Donations: https://vinto.music/donate');
+  assert.equal(description, 'Vinto is free to use. Donations: <https://vinto.music/donate>');
 });
 
 const playing = (guildId: string, channelId: string) => ({

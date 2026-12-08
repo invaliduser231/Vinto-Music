@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildPlayLogEntry, PlayLogRecorder } from '../src/bot/services/playLogRecorder.ts';
-import { parseChartArgs } from '../src/bot/commands/playLogCommands.ts';
+import { parseChartArgs, replyPlayLogCharts } from '../src/bot/commands/playLogCommands.ts';
+import { createTranslator } from '../src/i18n/index.ts';
 
 const now = new Date('2026-12-08T20:00:00Z');
 const session = { guildId: '111111', connection: { channelId: '222222' } };
@@ -59,4 +60,32 @@ test('chart arguments accept named periods, days, global and a user', () => {
   assert.deepEqual(parseChartArgs(['<@123456789>', 'week'], 365), { days: 7, global: false, userId: '123456789' });
   assert.equal(parseChartArgs(['9999'], 7).days, 400);
   assert.throws(() => parseChartArgs(['soon'], 7));
+});
+
+test('chart fields end on a whole line when the titles are long', async () => {
+  const fields: Array<{ name: string; value: string }> = [];
+  const longTitle = 'T'.repeat(150);
+  const ctx = {
+    guildId: '111111',
+    args: [],
+    t: createTranslator('en'),
+    reply: {
+      async info(_text: string, replyFields: Array<{ name: string; value: string }>) {
+        fields.push(...replyFields);
+      },
+      async warning() {},
+    },
+  };
+  const playLog = {
+    topTracks: async () => Array.from({ length: 10 }, (_, i) => ({ title: `${longTitle}${i}`, url: null, plays: 10 - i })),
+    topArtists: async () => [{ artist: 'Artist', plays: 3 }],
+  };
+
+  await replyPlayLogCharts(ctx as never, playLog as never);
+
+  const tracks = fields[0]?.value ?? '';
+  assert.ok(tracks.length <= 1024);
+  for (const line of tracks.split('\n')) {
+    assert.match(line, /^(\d+\. T+\d \(\d+\)|\.\.\.and \d+ more)$/);
+  }
 });

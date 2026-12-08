@@ -13,6 +13,12 @@ test('renderMinimalEmbedContent flattens description and fields into compact tex
   assert.equal(content, 'Queue updated.\n**Track**: Song A\n**Requested By**: <@123>');
 });
 
+test('minimal mode uses the 4000 character bot message limit', () => {
+  const content = renderMinimalEmbedContent('x'.repeat(5000), null);
+  assert.equal(content.length, 4000);
+  assert.equal(renderMinimalEmbedContent('y'.repeat(3000), null).length, 3000);
+});
+
 test('minimal mode and plain responder messages carry allowed_mentions', async () => {
   const sent: MessagePayload[] = [];
   const responder = makeResponder({

@@ -65,7 +65,7 @@ test('the reminder goes out once after the fifth finished track of a requester',
   await settle();
   assert.equal(sent.length, 1);
   assert.equal(sent[0]?.channelId, '222222222');
-  assert.match(sent[0]?.content ?? '', new RegExp(`<@${USER}>.*https://fluxerlist\\.com/bots/vinto`));
+  assert.match(sent[0]?.content ?? '', new RegExp(`<@${USER}>.*<https://fluxerlist\\.com/bots/vinto>`));
   assert.deepEqual(sent[0]?.allowed, { parse: [], users: [], roles: [], replied_user: false });
 
   for (let index = 0; index < 10; index += 1) finish(sessions, USER);

@@ -54,6 +54,8 @@ const SOURCE_LABELS: Record<string, string> = {
 
 const BOT_BRAND = 'Vinto';
 
+export const MESSAGE_CONTENT_LIMIT = 4000;
+
 export const SUPPRESS_NOTIFICATIONS_FLAG = 1 << 12;
 
 export function sourceColor(source: string | null | undefined, fallback: number = COLORS.brand): number {
@@ -135,7 +137,7 @@ export function renderMinimalEmbedContent(
   const safeFooter = subtext(footer);
   if (safeFooter) lines.push(safeFooter);
 
-  return lines.join('\n').slice(0, 1900);
+  return lines.join('\n').slice(0, MESSAGE_CONTENT_LIMIT);
 }
 
 type ResponderMethod = (

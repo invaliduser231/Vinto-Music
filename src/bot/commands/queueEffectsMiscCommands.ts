@@ -12,6 +12,7 @@ import {
   formatSeconds,
 } from './commandHelpers.ts';
 import { escapeMarkdown, relativeTimestamp } from '../fluxerMarkdown.ts';
+import { MESSAGE_CONTENT_LIMIT } from '../messageFormatter.ts';
 import type { CommandRegistry } from '../commandRegistry.ts';
 import type { CommandContextLike, SessionLike, TrackDataLike } from './helpers/types.ts';
 import type { MessagePayload } from '../../types/core.ts';
@@ -347,7 +348,7 @@ function buildLyricsPagePayload(
   if (ctx.config?.enableEmbeds === false) {
     const header = `${title} (${pageIndex}/${totalPages})`;
     return {
-      content: `${header}\nSource: ${source}\n\n${pageText}`.slice(0, 1900),
+      content: `${header}\nSource: ${source}\n\n${pageText}`.slice(0, MESSAGE_CONTENT_LIMIT),
     };
   }
 

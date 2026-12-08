@@ -100,7 +100,7 @@ export function createErrorChannelReporter(options: ErrorChannelOptions): ErrorR
     ].filter(Boolean).join('\n') + skipped;
 
     await options.rest.sendMessage(channelId, {
-      content: content.slice(0, 1900),
+      content: content.slice(0, 4000),
       allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
     });
   };

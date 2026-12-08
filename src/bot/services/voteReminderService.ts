@@ -125,7 +125,7 @@ export class VoteReminderService {
 
     const t = await this._translator(guildId);
     await this.rest.sendMessage(channelId, {
-      content: t('vote.reminder', { user: `<@${userId}>`, url: this.voteUrl }),
+      content: t('vote.reminder', { user: `<@${userId}>`, url: `<${this.voteUrl}>` }),
       allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
       flags: SUPPRESS_NOTIFICATIONS_FLAG,
     });

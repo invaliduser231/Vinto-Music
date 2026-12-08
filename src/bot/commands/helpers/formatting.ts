@@ -74,7 +74,7 @@ function formatTrackListLine(
   return `${prefix}**${safeTitle}** (${duration})${by}`;
 }
 
-function joinLinesWithinLimit(lines: unknown[], maxChars: number = EMBED_FIELD_TEXT_LIMIT) {
+export function joinLinesWithinLimit(lines: unknown[], maxChars: number = EMBED_FIELD_TEXT_LIMIT) {
   const normalized = Array.isArray(lines) ? lines.map((line) => String(line ?? '').trim()).filter(Boolean) : [];
   if (!normalized.length) return '-';
 

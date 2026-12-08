@@ -1,5 +1,6 @@
 import { ValidationError } from '../../core/errors.ts';
 import { escapeMarkdown, timestampTag } from '../fluxerMarkdown.ts';
+import { joinLinesWithinLimit } from './helpers/formatting.ts';
 import { createCommand, ensureGuild } from './commandHelpers.ts';
 import type { CommandContextLike } from './helpers/types.ts';
 import type { CommandRegistry } from '../commandRegistry.ts';
@@ -75,8 +76,8 @@ export async function replyPlayLogCharts(ctx: CommandContextLike, playLog: PlayL
   await ctx.reply.info(
     ctx.t(global ? 'charts.titleGlobal' : 'charts.titleCommunity', { period: periodLabel(ctx, days) }),
     [
-      { name: ctx.t('common.tracks'), value: trackLines.join('\n').slice(0, 1024) },
-      { name: ctx.t('charts.artists'), value: artistLines.join('\n').slice(0, 1024) || ctx.t('common.noData') },
+      { name: ctx.t('common.tracks'), value: joinLinesWithinLimit(trackLines, 1024) },
+      { name: ctx.t('charts.artists'), value: artistLines.length ? joinLinesWithinLimit(artistLines, 1024) : ctx.t('common.noData') },
     ],
   );
 }
@@ -106,7 +107,7 @@ export function registerPlayLogCommands(registry: CommandRegistry): void {
       }
 
       const hours = (recap.listenedMs / 3_600_000).toFixed(1);
-      const topTracks = recap.topTracks.map((entry, index) => `${index + 1}. ${escapeMarkdown(entry.title)} (${entry.plays})`).join('\n');
+      const topTracks = recap.topTracks.map((entry, index) => `${index + 1}. ${escapeMarkdown(entry.title)} (${entry.plays})`);
       const fields = [
         { name: ctx.t('wrapped.listened'), value: ctx.t('wrapped.hours', { hours }), inline: true },
         { name: ctx.t('wrapped.heard'), value: String(recap.heard), inline: true },
@@ -126,7 +127,7 @@ export function registerPlayLogCommands(registry: CommandRegistry): void {
           value: rank ? ctx.t('wrapped.djRankValue', { rank: rank.rank, total: rank.total }) : ctx.t('common.noData'),
           inline: true,
         },
-        { name: ctx.t('wrapped.topTracks'), value: topTracks.slice(0, 1024) || ctx.t('common.noData') },
+        { name: ctx.t('wrapped.topTracks'), value: topTracks.length ? joinLinesWithinLimit(topTracks, 1024) : ctx.t('common.noData') },
       ];
 
       const counting = recap.firstPlayedAt && (!since || recap.firstPlayedAt > since)
