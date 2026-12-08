@@ -42,6 +42,8 @@ type SearchSelectionState = {
   expiresAt?: number;
 };
 
+type ReactionRequestOptions = { sessionId?: string };
+
 type RouterLike = {
   config: {
     searchPickTimeoutMs?: number;
@@ -49,10 +51,11 @@ type RouterLike = {
     shardCount?: number;
   };
   rest: {
-    addReactionToMessage?: (channelId: string, messageId: string, emoji: string) => Promise<unknown>;
+    addReactionToMessage?: (channelId: string, messageId: string, emoji: string, options?: ReactionRequestOptions) => Promise<unknown>;
     listCurrentUserGuilds?: (options?: { limit?: number; after?: string | null }) => Promise<unknown>;
     sendMessage: (channelId: string, payload: MessagePayload) => Promise<unknown>;
   };
+  gateway?: Record<string, unknown> | null;
   library?: {
     buildGuildRecap?: (guildId: string, days?: number) => Promise<GuildRecapLike | null>;
     getGuildFeatureConfig?: (guildId: string) => Promise<GuildFeatureConfigLike | null>;
@@ -67,7 +70,6 @@ type RouterLike = {
     updatedAt: number;
   }>;
   searchReactionSelections: Map<string, SearchSelectionState>;
-  gateway?: { ownGuildIds?: unknown } | null;
   voiceStateStore: {
     resolveMemberVoiceChannel?: (message: Record<string, unknown>) => string | null;
   };
@@ -91,6 +93,11 @@ type RouterLike = {
   _resolveGuildLocale: (guildId: string | null) => Promise<Locale>;
 };
 
+export function gatewayReactionOptions(router: { gateway?: Record<string, unknown> | null }): ReactionRequestOptions {
+  const sessionId = router.gateway?.sessionId;
+  return typeof sessionId === 'string' && sessionId ? { sessionId } : {};
+}
+
 export async function registerHelpPagination(router: RouterLike, channelId: string, messageId: string, pages: MessagePayload[], index: number = 0) {
   if (!channelId || !messageId || !Array.isArray(pages) || pages.length <= 1) return;
   router.helpPaginations.set(String(messageId), {
@@ -102,8 +109,8 @@ export async function registerHelpPagination(router: RouterLike, channelId: stri
   });
 
   if (!router.rest?.addReactionToMessage) return;
-  await router.rest.addReactionToMessage(channelId, messageId, '\u2B05\uFE0F').catch(() => null);
-  await router.rest.addReactionToMessage(channelId, messageId, '\u27A1\uFE0F').catch(() => null);
+  await router.rest.addReactionToMessage(channelId, messageId, '\u2B05\uFE0F', gatewayReactionOptions(router)).catch(() => null);
+  await router.rest.addReactionToMessage(channelId, messageId, '\u27A1\uFE0F', gatewayReactionOptions(router)).catch(() => null);
 }
 
 async function listRecapGuilds(router: RouterLike): Promise<GuildLike[]> {
@@ -229,7 +236,7 @@ export async function registerSearchReactionSelection(router: RouterLike, {
   for (let i = 0; i < max; i += 1) {
     const emoji = SEARCH_PICK_EMOJIS[i];
     if (!emoji) continue;
-    await router.rest.addReactionToMessage(safeChannelId, safeMessageId, emoji).catch(() => null);
+    await router.rest.addReactionToMessage(safeChannelId, safeMessageId, emoji, gatewayReactionOptions(router)).catch(() => null);
   }
 }
 

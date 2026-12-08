@@ -139,6 +139,84 @@ test('search reaction picks also remove the user reaction', async () => {
   assert.deepEqual(picked, { pickedIndex: 1, userId: 'user-1' });
 });
 
+test('pager and search reactions carry the gateway session id and own echoes stay ignored', async () => {
+  const added: Array<{ messageId: string; emoji: string; options: unknown }> = [];
+  const removed: Array<{ emoji: string; options: unknown }> = [];
+  let edits = 0;
+  const router = createRouter({
+    async addReactionToMessage(_channelId: string, messageId: string, emoji: string, options?: unknown) {
+      added.push({ messageId, emoji, options });
+      return null;
+    },
+    async removeUserReactionFromMessage(_channelId: string, _messageId: string, emoji: string, _userId: string, options?: unknown) {
+      removed.push({ emoji, options });
+      return null;
+    },
+    async editMessage() {
+      edits += 1;
+      return null;
+    },
+  });
+  router.gateway.sessionId = 'session-abc';
+
+  try {
+    await router._registerHelpPagination('channel-1', 'message-1', [{ content: 'page-1' }, { content: 'page-2' }]);
+    await router._registerSearchReactionSelection({
+      guildId: 'guild-1',
+      channelId: 'channel-1',
+      messageId: 'message-2',
+      userId: 'user-1',
+      tracks: [{ title: 'Track 1' }],
+    });
+
+    await router.handleReactionAdd({
+      guild_id: 'guild-1',
+      channel_id: 'channel-1',
+      message_id: 'message-1',
+      user_id: 'bot-1',
+      emoji: { name: '➡️' },
+    });
+    assert.equal(removed.length, 0);
+    assert.equal(edits, 0);
+
+    await router.handleReactionAdd({
+      guild_id: 'guild-1',
+      channel_id: 'channel-1',
+      message_id: 'message-1',
+      user_id: 'user-1',
+      emoji: { name: '➡️' },
+    });
+  } finally {
+    cleanupRouter(router);
+  }
+
+  assert.deepEqual(added, [
+    { messageId: 'message-1', emoji: '⬅️', options: { sessionId: 'session-abc' } },
+    { messageId: 'message-1', emoji: '➡️', options: { sessionId: 'session-abc' } },
+    { messageId: 'message-2', emoji: '1️⃣', options: { sessionId: 'session-abc' } },
+  ]);
+  assert.deepEqual(removed, [{ emoji: '➡️', options: { sessionId: 'session-abc' } }]);
+  assert.equal(edits, 1);
+});
+
+test('reactions are added without a session id before the gateway is ready', async () => {
+  const added: unknown[] = [];
+  const router = createRouter({
+    async addReactionToMessage(_channelId: string, _messageId: string, _emoji: string, options?: unknown) {
+      added.push(options);
+      return null;
+    },
+  });
+
+  try {
+    await router._registerHelpPagination('channel-1', 'message-1', [{ content: 'page-1' }, { content: 'page-2' }]);
+  } finally {
+    cleanupRouter(router);
+  }
+
+  assert.deepEqual(added, [{}, {}]);
+});
+
 test('ephemeral cleanup starts even when weekly recap services are unavailable', () => {
   const router = createRouter();
 

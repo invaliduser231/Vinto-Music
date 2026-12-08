@@ -29,6 +29,7 @@ import { NowPlayingThreads } from './nowPlayingThreads.ts';
 import type { PlayLogStore } from './services/playLogStore.ts';
 import {
   applySearchReactionSelection,
+  gatewayReactionOptions,
   registerHelpPagination,
   registerSearchReactionSelection,
   runWeeklyRecapSweep,
@@ -77,8 +78,8 @@ type RouterRest = {
   modifyThread?: (threadId: string, body: { archived?: boolean }) => Promise<unknown>;
   getVoiceState?: (guildId: string, userId: string) => Promise<unknown>;
   editMessage: (channelId: string, messageId: string, payload: MessagePayload) => Promise<unknown>;
-  addReactionToMessage?: (channelId: string, messageId: string, emoji: string) => Promise<unknown>;
-  removeUserReactionFromMessage?: (channelId: string, messageId: string, emoji: string, userId: string) => Promise<unknown>;
+  addReactionToMessage?: (channelId: string, messageId: string, emoji: string, options?: { sessionId?: string }) => Promise<unknown>;
+  removeUserReactionFromMessage?: (channelId: string, messageId: string, emoji: string, userId: string, options?: { sessionId?: string }) => Promise<unknown>;
   sendMessage: (channelId: string, payload: MessagePayload) => Promise<unknown>;
   deleteMessage?: (channelId: string, messageId: string) => Promise<unknown>;
   sendFile?: (
@@ -509,7 +510,7 @@ export class CommandRouter {
       const direction = isLeftEmoji(emoji) ? -1 : (isRightEmoji(emoji) ? 1 : 0);
       if (direction !== 0) {
         const reactionEmoji = direction < 0 ? '\u2B05\uFE0F' : '\u27A1\uFE0F';
-        await this.rest.removeUserReactionFromMessage?.(String(channelId), String(messageId), reactionEmoji, String(userId)).catch(() => null);
+        await this.rest.removeUserReactionFromMessage?.(String(channelId), String(messageId), reactionEmoji, String(userId), gatewayReactionOptions(this)).catch(() => null);
         const nextIndex = Math.max(0, Math.min(pageState.pages.length - 1, pageState.index + direction));
         if (nextIndex !== pageState.index) {
           pageState.index = nextIndex;
@@ -540,7 +541,7 @@ export class CommandRouter {
       }
 
       const reactionEmoji = SEARCH_PICK_EMOJIS[pickedIndex - 1] ?? emoji;
-      await this.rest.removeUserReactionFromMessage?.(String(channelId), String(messageId), reactionEmoji, String(userId)).catch(() => null);
+      await this.rest.removeUserReactionFromMessage?.(String(channelId), String(messageId), reactionEmoji, String(userId), gatewayReactionOptions(this)).catch(() => null);
       this.searchReactionSelections.delete(String(messageId));
       await this._applySearchReactionSelection(searchState, pickedIndex, userId);
       return;
