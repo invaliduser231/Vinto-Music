@@ -172,7 +172,8 @@ MongoDB collections used by the current code:
 - `user_librefm_accounts`, `user_listenbrainz_accounts` and their `*_scrobble_retries` collections: the same layout for Libre.fm and ListenBrainz, the ListenBrainz token takes the place of the session key
 - `bot_shards`: one heartbeat record per running process with its shard id, dashboard API address and guild and member counts, expired by a TTL index
 - `fluxerlist_voters`: one record per FluxerList voter, shared by all shards
-- `play_events`: one record per track that played at least 30 seconds, with guild, requester, listeners in the channel, title, artist and played time. Feeds `charts` and `wrapped`, expired by a TTL index after `PLAY_LOG_RETENTION_DAYS`
+- `play_events`: one record per track end, with guild, requester, listeners in the channel, title, artist, `playedMs`, `durationMs` (known track length, `null` if unknown), `endReason` (`finished`, `skipped`, `error`, `stopped`, `disconnected`, `replaced`) and `counted`. Only entries with `counted` (played at least 30 seconds) feed `charts` and `wrapped`; entries written before the field existed count as well. Expired by a TTL index after `PLAY_LOG_RETENTION_DAYS`
+- `bot_events`: durable stability log, one record per process start (`previousUptimeSeconds` when known, `lastSeenAt` refreshed every five minutes), clean shutdown (`signal`, `uptimeSeconds`), watchdog exit (`reason`), gateway disconnect (`code`), gateway reconnect (`kind`, `downSeconds`), invalid session, voice reconnect failure (`guildId`, `reason`), NodeLink down/up and MongoDB down/up. Every record has `type`, `shard`, `shardCount`, `version`, `at` and `details`. Identical events are written once per minute (the next one carries `suppressed`), at most 60 per minute per process, queued in memory while MongoDB is unreachable. Expired by a TTL index after `BOT_EVENTS_RETENTION_DAYS`
 - `user_vote_reminders`: one record per user who already got the vote reminder, the unique `userId` index makes sure every user sees it once across shards and restarts
 
 Notes:
@@ -230,9 +231,19 @@ Autoplay lives in the command router. Each voice profile can override `autoplayE
   - `/readyz`
   - `/metrics`
 - Last.fm exposes `lastfm_scrobbles_total`, `lastfm_scrobble_failures_total`, `lastfm_now_playing_total` and `lastfm_accounts_linked`. The first three carry a `service` label (`lastfm`, `librefm`, `listenbrainz`).
+- Stability metrics (all prefixed `fluxer_bot_`, labels limited to fixed value sets, unknown values become `other`):
+  - `process_start_time_seconds` and `build_info{version}` make restarts and deploys visible
+  - `track_ends_total{reason}` with `finished`, `skipped`, `error`, `stopped`, `disconnected`, `replaced`; startup failures count as `error`
+  - `tracks_ended_early_total{reason}`: `error` or `disconnected` before 90 % of a known length
+  - `sessions_destroyed_total{reason}` and the histogram `session_lifetime_seconds`
+  - `voice_join_refusals_total{code}`, `voice_connect_failures_total{kind}` (`refused`, `timeout`, `gateway`, `stage`, `livekit`), `voice_reconnects_total{outcome}` (`restored`, `failed`), `voice_grant_swaps_total{kind,outcome}` (`move` or `region`, `ok` or `failed`)
+  - `nodelink_load_failures_total{source}`, `nodelink_up` and `nodelink_unreachable_total` from a probe every minute
+  - `gateway_closes_total{code}`, `gateway_invalid_sessions_total{resumable}` and `gateway_session_starts_total{kind}` (`identify`, `resume`)
+- The player sets `endReason` on every `trackEnd`. When a session is destroyed mid track, the session manager emits one more `trackEnd` with `sessionEnded: true` and `stopped` or `disconnected`, which the router and the scrobbler ignore.
+- `diag stability` (owner only) reads `bot_events` and `play_events` for the last 7 and 30 days: restarts split into clean, crash (a start without a shutdown before it on that shard) and watchdog, restarts per week, the early stop rate with the worst day, and gateway, voice, NodeLink and MongoDB outage counts.
 - With `ERROR_CHANNEL_ID` set, `src/monitoring/errorChannel.ts` wraps the Sentry reporter and also posts each captured error to that Fluxer channel. Configured secrets and credential patterns are redacted, identical errors are posted once per 5 minutes, and at most 10 posts go out per 5 minutes.
 - With `STATUS_CHANNEL_ID` set, the primary shard keeps a status card in that channel up to date every minute (`src/monitoring/statusChannel.ts`) and posts outage and resolved messages for gateway, audio node and database. A component counts as down after two failed checks, and the card is found again after a restart by its title. If the channel is an announcement channel (type 5), each outage and resolved message is published once with `POST /channels/{id}/messages/{message}/crosspost`. The card is never published, because a published message allows only three edits in a row.
-- Shutdown handles active sessions, monitoring server, MongoDB, and Sentry flushing.
+- Shutdown handles active sessions, monitoring server, MongoDB, and Sentry flushing. It writes a `shutdown` event to `bot_events` and waits up to two seconds for the event log to flush. The RSS and unhealthy exits write a `watchdog_exit` event first.
 
 ## Practical Self-Hosting Implication
 

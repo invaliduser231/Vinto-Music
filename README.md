@@ -286,7 +286,7 @@ Available when `LIBREFM_ENABLED=1` or `LISTENBRAINZ_ENABLED=1`. Scrobbling follo
 - `handoff`
 - `party`
 - `import`
-- `diag [now|last|track|cancel]` (owner-only)
+- `diag [now|last|track|cancel|stability]` (owner-only)
 - `eval <code>` (owner-only, hidden)
 
 Notes:
