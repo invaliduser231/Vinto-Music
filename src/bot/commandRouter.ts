@@ -24,6 +24,7 @@ import {
   SEND_PERMISSION_PREFLIGHT_BYPASS,
   summarizeTrack,
 } from './commandRouterUtils.ts';
+import { blockedStageChannel, isStageControlledCommand } from './stageAccess.ts';
 import {
   applySearchReactionSelection,
   registerHelpPagination,
@@ -167,6 +168,10 @@ type VoiceStateStoreLike = {
   resolveMemberVoiceChannel?: (message: Record<string, unknown>) => string | null;
   countUsersInChannel: (guildId: string, channelId: string, excludedUserIds?: string[]) => number;
   resolveStageAudienceMember?: (message: Record<string, unknown>, rest: { getVoiceState?: (guildId: string, userId: string) => Promise<unknown> } | null | undefined) => Promise<string | null>;
+  guildHasStageChannel?: (guildId: string) => boolean;
+  isStageAudience?: (guildId: string, userId: string) => boolean;
+  stageAudienceChannel?: (guildId: string, userId: string) => string | null;
+  lookupVoiceChannel?: (guildId: string, userId: string, rest: { getVoiceState?: (guildId: string, userId: string) => Promise<unknown> } | null | undefined) => Promise<string | null>;
 };
 
 type LibraryLike = {
@@ -182,6 +187,7 @@ type PermissionServiceLike = {
   canBotSendMessages: (guildId: string, channelId: string) => Promise<boolean | null>;
   canBotJoinAndSpeak?: (guildId: string, channelId: string) => Promise<boolean | null>;
   canBotMoveMembers?: (guildId: string, channelId: string) => Promise<boolean | null>;
+  canMemberModerateStage?: (guildId: string, channelId: string, userId: string) => Promise<boolean | null>;
 };
 
 type MetricsLike = {
@@ -432,6 +438,21 @@ export class CommandRouter {
       if (!command.execute || !commandName) {
         throw new ValidationError(context.t('errors.notExecutable', { command: String(command.name) }));
       }
+      if (isStageControlledCommand(String(command.name ?? ''), parsed.args)) {
+        const stageChannelId = await blockedStageChannel({
+          guildId: context.guildId,
+          userId: context.authorId,
+          voiceStateStore: this.voiceStateStore,
+          permissionService: this.permissionService,
+          rest: this.rest,
+        });
+        if (stageChannelId) {
+          this.metrics?.commandsTotal?.inc?.(1, { command: String(command.name), outcome: 'stage_audience' });
+          await context.reply.warning(context.t('stage.audienceNoControl', { channel: `<#${stageChannelId}>` }));
+          return;
+        }
+      }
+
       this._noticeDegradedGuild(context);
       await command.execute(context);
       this.metrics?.commandsTotal?.inc?.(1, { command: commandName, outcome: 'success' });

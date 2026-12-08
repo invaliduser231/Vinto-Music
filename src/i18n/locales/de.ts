@@ -724,6 +724,7 @@ export const de: Catalog = {
   'vote.reminder': '💜 {user}, gefällt dir Vinto? Eine Stimme auf FluxerList hilft anderen Communities, Vinto zu finden, und schaltet Voter-Perks frei: {url}',
   'stage.needsSpeaker': 'Ich bin {channel} als Zuhörer beigetreten. Ein Stage-Moderator kann mich zum Sprechen einladen oder mir die Berechtigung „Stage moderieren“ geben, dann lege ich selbst los.',
   'stage.notSpeaker': 'Niemand hat mich rechtzeitig zum Sprecher auf dieser Stage gemacht, deshalb bin ich wieder gegangen. Gib mir die Berechtigung „Stage moderieren“ oder lade mich direkt nach dem Beitreten zum Sprechen ein.',
+  'stage.audienceNoControl': 'Du hörst in {channel} im Publikum zu. Auf einer Stage steuern nur Sprecher und Stage-Moderatoren die Musik.',
   'vote.unavailable': 'Der Vote-Status ist gerade nicht abrufbar, daher gelten keine Vorteile.',
   'vote.perk.playlistTracks': 'Playlist-Importlimit',
   'vote.perk.searchResults': 'Suchergebnisse',

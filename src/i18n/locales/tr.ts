@@ -724,6 +724,7 @@ export const tr: Catalog = {
   'vote.reminder': '💜 {user}, Vinto hoşuna gidiyor mu? FluxerList üzerinde vereceğin bir oy, başka toplulukların onu bulmasına yardım eder ve oy verenlere özel ayrıcalıkları açar: {url}',
   'stage.needsSpeaker': '{channel} kanalına dinleyici olarak katıldım. Bir sahne moderatörü beni konuşmaya davet edebilir ya da kendi kendime çalmaya başlayabilmem için bana Sahneyi Yönet iznini verebilir.',
   'stage.notSpeaker': 'Bu sahnede kimse beni zamanında konuşmacı yapmadı, bu yüzden ayrıldım. Bana Sahneyi Yönet iznini ver ya da katıldıktan hemen sonra beni konuşmaya davet et.',
+  'stage.audienceNoControl': '{channel} kanalında dinleyicisin. Sahnede müziği yalnızca konuşmacılar ve sahne moderatörleri yönetebilir.',
   'vote.unavailable': 'Oy durumu şu anda alınamıyor, bu yüzden ayrıcalık uygulanmıyor.',
   'vote.perk.playlistTracks': 'Çalma listesi içe aktarma sınırı',
   'vote.perk.searchResults': 'Arama sonuçları',

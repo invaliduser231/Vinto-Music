@@ -724,6 +724,7 @@ export const es: Catalog = {
   'vote.reminder': '💜 {user}, ¿te gusta Vinto? Un voto en FluxerList ayuda a que otras comunidades lo encuentren y desbloquea las ventajas por votar: {url}',
   'stage.needsSpeaker': 'Entré a {channel} como oyente. Alguien que modere el escenario puede invitarme a hablar, o puedes darme el permiso Moderar escenario para que empiece a sonar por mi cuenta.',
   'stage.notSpeaker': 'Nadie me hizo orador en este escenario a tiempo, así que salí. Dame el permiso Moderar escenario o invítame a hablar justo después de entrar.',
+  'stage.audienceNoControl': 'Estás en el público de {channel}. En un escenario solo los oradores y los moderadores del escenario controlan la música.',
   'vote.unavailable': 'El estado del voto no está disponible ahora, así que no se aplica ninguna ventaja.',
   'vote.perk.playlistTracks': 'Límite de importación de playlists',
   'vote.perk.searchResults': 'Resultados de búsqueda',
