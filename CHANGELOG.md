@@ -2,6 +2,44 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.21.0] - 2026-12-09
+
+- Design:
+  - replies lead with the content: no Info/Success/Warning/Error titles, no brand footer or timestamp, one color set, commas instead of pipes
+  - now playing shows the song as title with one context line; the card is drawn for the size Fluxer shows it and sent as WebP (about 67 KB instead of 500 KB)
+  - queue, history, search, lyrics and charts use the description with artists and live timestamps; search results expire visibly
+  - help lists every command on one page in groups, settings are grouped with the command that changes them
+  - stats, Last.fm, wrapped and charts lead with the key number; vote reminder thanks first, stage notices say what is wrong and how to fix it
+- Voice:
+  - refused joins fail at once with the reason (channel full, no permission, timeout, connection limit, peer-to-peer channel); stage joins put in line are resent
+  - Vinto follows moderator moves and region changes instead of dropping after 30 seconds, 24/7 follows the move
+  - self mute while paused or idle
+  - optional encrypted voice behind `VOICE_E2EE_ENABLED`
+- Play: `play` as a reply or on a forward takes the link or audio from that message; attachments use Fluxer's name and length, show the filename and get refreshed before their links expire; video attachments get a cover
+- Messages:
+  - mentions are blocked unless a command asks for them, so track titles cannot ping @everyone
+  - titles, artists, lyrics and queries are escaped for markdown
+  - automatic messages are silent, replies follow the author's mention preference
+  - reactions are cleared once a pick or page set is used up, pages flip without Manage Messages
+  - queue end and session end edit the last now playing message
+  - Fluxer webhooks get an embed, other webhook URLs get JSON
+- REST: retries creates and edits safely with the nonce, paces requests per bucket, uploads the card in one request, falls back to text only for embed errors, own reactions carry the session id
+- Permissions and caching: permissions, roles, channels and the bot member come from the gateway (6 to 8 fewer REST calls on a cold `play`), stage permission masks follow Fluxer, the bot pauses sends and joins while it is timed out
+- Dashboard: nicknames and guild avatars, requester names in batches over the gateway, guilds paged by 100 with an add link where Vinto is missing, PKCE login and token revoke on logout
+- Presence rotates the help hint and session count and goes idle while the audio node is down
+- Invite link requests Manage Messages, Move Members, Deafen Members, Moderate Stage and the thread permissions
+- Stability:
+  - Prometheus metrics for track ends by reason, early stops, voice refusals, reconnects and moves, audio node failures by source, session lifetime, gateway closes, process start and build version
+  - `play_events` records every track end with its reason and length; `bot_events` keeps starts, shutdowns and outages for crash detection (`BOT_EVENTS_RETENTION_DAYS`, default 400)
+  - `diag stability` shows a 7 and 30 day summary
+  - the status channel publishes outage notices when it is an announcement channel
+- Removed: gateway intents (`GATEWAY_INTENTS`), Fluxer has none
+- Fixes:
+  - earrape and kick timer notices were never sent
+  - the ListenBrainz token warning replied to the deleted message and never arrived
+  - playlist loading progress and DJ role confirmations are translated
+- Tests: voice refusals and moves, REST retries and buckets, gateway permission cache, stage masks, timeouts, message safety, redesign layouts, stability metrics and event log
+
 ## [0.20.0] - 2026-12-08
 
 - Stages:
