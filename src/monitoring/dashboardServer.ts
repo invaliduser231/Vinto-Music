@@ -991,6 +991,10 @@ export class DashboardServer {
     }
 
     if (action.type === 'join') {
+      if (this.guildStateCache?.isBotTimedOut(guildId)) {
+        this._sendSocket(client, { op: 'error', message: 'bot_timed_out', requestId });
+        return;
+      }
       try {
         const joined = await this.sessions.ensure(guildId, null, { voiceChannelId });
         await joined.connection.connect?.(voiceChannelId);

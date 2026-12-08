@@ -402,6 +402,10 @@ export class CommandRouter {
       this.metrics?.commandsTotal?.inc?.(1, { command: 'unknown', outcome: 'unknown' });
       return;
     }
+    if (guildId && this._isBotTimedOut(guildId)) {
+      this.metrics?.commandsTotal?.inc?.(1, { command: command.name, outcome: 'bot_timed_out' });
+      return;
+    }
 
     const locale = await this._resolveLocale(
       message.author?.id ?? message.user_id ?? message.member?.user?.id ?? null,
@@ -651,6 +655,11 @@ export class CommandRouter {
         plain: async (text: string) => this._safeReply(channelId, 'plain', text, null, commandReplyOptions ?? null),
       },
     };
+  }
+
+  _isBotTimedOut(guildId: string): boolean {
+    const cache = this.guildStateCache as { isBotTimedOut?: (guildId: string) => boolean } | null;
+    return cache?.isBotTimedOut?.(guildId) === true;
   }
 
   _isOutsideCommandChannels(

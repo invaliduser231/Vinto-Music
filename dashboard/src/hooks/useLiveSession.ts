@@ -44,6 +44,7 @@ function friendlyError(message: string): string {
   const messages: Record<string, string> = {
     'action rejected': 'The player rejected that action. Its state may have changed.',
     'control not allowed': 'You need the configured DJ role to use this control.',
+    bot_timed_out: 'Vinto is timed out in this community and cannot join until the timeout ends.',
     join_failed: 'Vinto could not join this voice channel.',
     not_connected: 'The dashboard is offline. Reconnecting…',
     not_in_voice: 'Join the same voice channel as Vinto first.',

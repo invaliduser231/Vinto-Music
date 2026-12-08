@@ -52,6 +52,8 @@ Operationally that means:
 
 The resolver applies Fluxer's channel type mask to every result, owner and administrator included: a stage channel has no `SPEAK`, `USE_VAD`, `PRIORITY_SPEAKER` or `DEAFEN_MEMBERS`, and every channel other than a stage or category has no `REQUEST_TO_SPEAK` or `MODERATE_STAGE`. Voice pre-checks (`join`, `play`, `permissions`) therefore only ask for `VIEW_CHANNEL` and `CONNECT` on a stage; speaking there depends on the stage role, which `StageSpeakerService` handles.
 
+A communication timeout keeps the bot's permissions but makes Fluxer answer sends, edits, reactions, typing and thread starts with 403 `COMMUNICATION_DISABLED` and voice joins with `VOICE_MEMBER_TIMED_OUT`. While the cached `communication_disabled_until` of the bot lies in the future, `skipChannelActionsWhileTimedOut` turns those REST calls into no-ops for channels of that guild, the router ignores commands there, and neither a 24/7 restore nor a dashboard join tries to connect. A skipped restore stays queued and runs once the timeout is over. The timeout is logged once per guild and end time.
+
 ## Player Composition
 
 `MusicPlayer` is assembled from method objects in `src/player/musicPlayer/*Methods.ts`, which are copied onto its prototype with `Object.assign`. Each file exports an interface that describes its methods and the fields only it owns, and types its object as `<Name>Methods & ThisType<MusicPlayer>`. `MusicPlayer.ts` merges these interfaces into the class through `export interface MusicPlayer extends ... {}`.

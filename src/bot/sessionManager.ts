@@ -158,6 +158,7 @@ export class SessionManager extends EventEmitter {
   voiceStateStore: VoiceStateStoreLike | null;
   botUserId: string | null;
   awaitStageSpeaker: ((guildId: string, channelId: string) => Promise<boolean | 'promoted'>) | null;
+  isVoiceJoinBlocked: ((guildId: string) => boolean) | null;
   sessions: Map<string, Session>;
   snapshotFlushHandle: NodeJS.Timeout | null;
   playerSessionListeners: Map<string, PlayerSessionListeners>;
@@ -178,6 +179,7 @@ export class SessionManager extends EventEmitter {
     this.voiceStateStore = options.voiceStateStore ?? null;
     this.botUserId = options.botUserId ? String(options.botUserId) : null;
     this.awaitStageSpeaker = options.awaitStageSpeaker ?? null;
+    this.isVoiceJoinBlocked = null;
 
     this.sessions = new Map();
     this.persistentSyncTimers = new Map();
@@ -1184,6 +1186,10 @@ export class SessionManager extends EventEmitter {
     if (channelState === 'missing') {
       await this._clearPersistentVoiceBinding(guildId, voiceChannelId).catch(() => null);
       return { guildId, voiceChannelId, textChannelId, restored: false, permanent: true, reason: 'voice_channel_missing' };
+    }
+
+    if (this.isVoiceJoinBlocked?.(guildId)) {
+      return { guildId, voiceChannelId, textChannelId, restored: false, permanent: false, reason: 'bot_timed_out' };
     }
 
     const hadSession = this.has(guildId, { voiceChannelId });

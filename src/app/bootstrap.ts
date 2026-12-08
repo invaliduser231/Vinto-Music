@@ -27,6 +27,7 @@ import { createTranslator, resolveLocale } from '../i18n/index.ts';
 import { MongoVoterStore } from '../bot/services/voterStore.ts';
 import { pushFluxerListStats } from '../bot/services/fluxerListStats.ts';
 import { GuildStateCache } from '../bot/services/guildStateCache.ts';
+import { skipChannelActionsWhileTimedOut } from '../bot/services/communicationTimeout.ts';
 import { EarrapeProfileStore } from '../bot/services/earrapeProfileStore.ts';
 import { MonitoringServer } from '../monitoring/server.ts';
 import { DashboardServer } from '../monitoring/dashboardServer.ts';
@@ -369,6 +370,7 @@ export async function startApp() {
   const guildStateCache = new GuildStateCache(logger.child('guild-state'));
   guildStateCache.register(gateway);
   voiceStateStore.useChannelSource(guildStateCache);
+  skipChannelActionsWhileTimedOut(rest, guildStateCache);
   let guildStreamSettled = false;
   const shardRegistry = new ShardRegistry({
     collection: mongo.collection('bot_shards'),
@@ -668,6 +670,7 @@ export async function startApp() {
   });
   stageSpeaker.register(gateway);
   sessions.awaitStageSpeaker = (guildId, channelId) => stageSpeaker.waitUntilSpeaker(guildId, channelId);
+  sessions.isVoiceJoinBlocked = (guildId) => guildStateCache.isBotTimedOut(guildId);
 
   if (voteReminder) {
     await voteReminder.init().catch((err) => {

@@ -154,6 +154,7 @@ export class GuildStateCache {
   memberCounts: Map<string, number>;
   channelIndex: Map<string, GuildState>;
   botUserId: string | null;
+  timeoutNotices: Map<string, number>;
 
   constructor(logger: LoggerLike | null = null) {
     this.logger = logger;
@@ -161,6 +162,7 @@ export class GuildStateCache {
     this.memberCounts = new Map();
     this.channelIndex = new Map();
     this.botUserId = null;
+    this.timeoutNotices = new Map();
   }
 
   setBotUserId(botUserId: unknown): void {
@@ -311,6 +313,28 @@ export class GuildStateCache {
     return this.guilds.get(String(guildId ?? '').trim())?.self ?? null;
   }
 
+  isBotTimedOut(guildId: unknown, now: number = Date.now()): boolean {
+    const safeGuildId = String(guildId ?? '').trim();
+    const until = this.guilds.get(safeGuildId)?.self?.communicationDisabledUntil ?? null;
+    if (until == null || until <= now) {
+      this.timeoutNotices.delete(safeGuildId);
+      return false;
+    }
+    if (this.timeoutNotices.get(safeGuildId) !== until) {
+      this.timeoutNotices.set(safeGuildId, until);
+      this.logger?.warn?.('Bot is timed out in this guild, skipping sends, reactions and voice joins', {
+        guildId: safeGuildId,
+        until: new Date(until).toISOString(),
+      });
+    }
+    return true;
+  }
+
+  isBotTimedOutInChannel(channelId: unknown, now: number = Date.now()): boolean {
+    const guildId = this.channelGuildId(channelId);
+    return guildId ? this.isBotTimedOut(guildId, now) : false;
+  }
+
   guildHasStageChannel(guildId: unknown): boolean | null {
     const guild = this.guilds.get(String(guildId ?? '').trim());
     if (!guild?.complete) return null;
@@ -404,6 +428,7 @@ export class GuildStateCache {
     }
     this.guilds.delete(guildId);
     this.memberCounts.delete(guildId);
+    this.timeoutNotices.delete(guildId);
   }
 
   _upsertChannel(raw: unknown, fallbackGuildId: string | null): void {
