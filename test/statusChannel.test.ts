@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildStatusCard, StatusChannelService, type StatusSnapshot } from '../src/monitoring/statusChannel.ts';
+import type { MessagePayload } from '../src/types/core.ts';
 
 function snapshot(overrides: Partial<StatusSnapshot['checks']> = {}): StatusSnapshot {
   return {
@@ -18,12 +19,12 @@ function snapshot(overrides: Partial<StatusSnapshot['checks']> = {}): StatusSnap
 }
 
 function fakeRest(existing: unknown[] = []) {
-  const sent: Array<{ content?: string; embeds?: unknown[] }> = [];
+  const sent: MessagePayload[] = [];
   const edited: string[] = [];
   return {
     sent,
     edited,
-    async sendMessage(_channelId: string, payload: { content?: string; embeds?: unknown[] }) {
+    async sendMessage(_channelId: string, payload: MessagePayload) {
       sent.push(payload);
       return { id: `m${sent.length}` };
     },
