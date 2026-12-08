@@ -23,6 +23,7 @@ export type PermissionSource = 'owner' | 'administrator' | 'computed';
 
 export interface PermissionResolution {
   known: boolean;
+  stage?: boolean;
   bits: bigint | null;
   reason: PermissionUnknownReason | null;
   source: PermissionSource | null;
@@ -78,6 +79,27 @@ export function channelOverwrites(channel: ChannelPayload | null | undefined): r
   if (Array.isArray(channel?.permission_overwrites)) return channel.permission_overwrites;
   if (Array.isArray(channel?.permissionOverwrites)) return channel.permissionOverwrites;
   return [];
+}
+
+const GUILD_CATEGORY = 4;
+const GUILD_STAGE_VOICE = 13;
+
+export const STAGE_INAPPLICABLE_FLAGS: readonly PermissionFlag[] = ['SPEAK', 'USE_VAD', 'PRIORITY_SPEAKER', 'DEAFEN_MEMBERS'];
+const STAGE_INAPPLICABLE = STAGE_INAPPLICABLE_FLAGS.reduce((bits, flag) => bits | PERMISSION_FLAGS[flag], 0n);
+const STAGE_ONLY = PERMISSION_FLAGS.REQUEST_TO_SPEAK | PERMISSION_FLAGS.MODERATE_STAGE;
+
+export function channelType(channel: ChannelPayload | null | undefined): number | null {
+  const raw = channel?.type;
+  if (typeof raw === 'number' && Number.isInteger(raw)) return raw;
+  if (typeof raw === 'string' && /^\d+$/.test(raw.trim())) return Number.parseInt(raw.trim(), 10);
+  return null;
+}
+
+export function applyChannelTypeMask(bits: bigint, channel: ChannelPayload | null | undefined): bigint {
+  const type = channelType(channel);
+  if (type == null || type === GUILD_CATEGORY) return bits;
+  if (type === GUILD_STAGE_VOICE) return bits & ~STAGE_INAPPLICABLE;
+  return bits & ~STAGE_ONLY;
 }
 
 function overwriteType(entry: OverwritePayload): number | null {
@@ -189,11 +211,13 @@ export function resolveMemberPermissions(options: {
     return unknownResolution('guild_unavailable');
   }
 
+  const stage = channelType(channel) === GUILD_STAGE_VOICE;
   const ownerId = String(guild.owner_id ?? guild.ownerId ?? '').trim();
   if (ownerId && ownerId === userId) {
     return {
       known: true,
-      bits: ALL_PERMISSIONS,
+      stage,
+      bits: applyChannelTypeMask(ALL_PERMISSIONS, channel),
       reason: null,
       source: 'owner',
       isOwner: true,
@@ -213,7 +237,8 @@ export function resolveMemberPermissions(options: {
   if (isAdministrator(base)) {
     return {
       known: true,
-      bits: ALL_PERMISSIONS,
+      stage,
+      bits: applyChannelTypeMask(ALL_PERMISSIONS, channel),
       reason: null,
       source: 'administrator',
       isOwner: false,
@@ -225,9 +250,10 @@ export function resolveMemberPermissions(options: {
     return unknownResolution('channel_unavailable');
   }
 
-  const bits = applyChannelOverwrites(base, member, guild, channel, userId);
+  const bits = applyChannelTypeMask(applyChannelOverwrites(base, member, guild, channel, userId), channel);
   return {
     known: true,
+    stage,
     bits,
     reason: null,
     source: 'computed',
@@ -259,6 +285,13 @@ export function checkResolution(
 
   const missing = orderMissing(missingPermissions(resolution.bits, requiredList));
   return { ...resolution, ok: missing.length === 0, missing, required: requiredList };
+}
+
+export function withoutStageInapplicable(check: PermissionCheck): PermissionCheck {
+  if (!check.stage) return check;
+  const required = check.required.filter((flag) => !STAGE_INAPPLICABLE_FLAGS.includes(flag));
+  if (required.length === check.required.length) return check;
+  return checkResolution(check, required);
 }
 
 function orderMissing(missing: PermissionFlag[]): PermissionFlag[] {

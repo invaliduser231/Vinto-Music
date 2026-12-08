@@ -1,6 +1,7 @@
 import { ValidationError } from '../../../core/errors.ts';
 import { describePermissionFailure, ensurePermissionCheck } from '../../permissions/require.ts';
 import type { PermissionFlag } from '../../permissions/flags.ts';
+import { withoutStageInapplicable } from '../../permissions/resolver.ts';
 import { applyMoodPreset } from '../advancedCommands.ts';
 import { isVoiceJoinRefusal } from '../../../voice/voiceJoin.ts';
 import type { TranslationKey } from '../../../i18n/index.ts';
@@ -127,11 +128,11 @@ export async function prepareSessionConnection(
   const resolvedVoice = explicitChannelId ?? await resolveActiveVoiceChannelOrThrow(ctx, { fallbackCommand: 'play' });
 
   if (ctx.permissionService?.checkBotPermissions) {
-    const check = await ctx.permissionService.checkBotPermissions(
+    const check = withoutStageInapplicable(await ctx.permissionService.checkBotPermissions(
       ctx.guildId,
       resolvedVoice,
       VOICE_PLAYBACK_PERMISSIONS
-    );
+    ));
     if (check.known && !check.ok) {
       ensurePermissionCheck(ctx.t, check, { channelMention: `<#${resolvedVoice}>` });
     }

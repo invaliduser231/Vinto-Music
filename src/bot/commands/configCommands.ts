@@ -1,6 +1,7 @@
 import { ValidationError } from '../../core/errors.ts';
 import { describePermissionFailure, ensurePermissionCheck, permissionCheckFields } from '../permissions/require.ts';
 import type { PermissionFlag } from '../permissions/flags.ts';
+import { withoutStageInapplicable } from '../permissions/resolver.ts';
 import { parseVoiceChannelArgument } from './helpers/formatting.ts';
 import { describePerkDelta } from '../services/votePerks.ts';
 import { isCardEnabled } from '../cards/cardService.ts';
@@ -794,7 +795,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
         TEXT_PERMISSIONS
       );
       const voiceCheck = voiceChannelId
-        ? await service.checkBotPermissions(ctx.guildId, voiceChannelId, VOICE_PERMISSIONS)
+        ? withoutStageInapplicable(await service.checkBotPermissions(ctx.guildId, voiceChannelId, VOICE_PERMISSIONS))
         : null;
 
       const fields = [

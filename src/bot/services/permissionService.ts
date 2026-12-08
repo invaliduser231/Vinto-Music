@@ -9,6 +9,7 @@ import {
   memberRoleIds,
   resolveMemberPermissions,
   unknownResolution,
+  withoutStageInapplicable,
   type ChannelPayload,
   type GuildPayload,
   type MemberPayload,
@@ -235,7 +236,9 @@ export class PermissionService {
   }
 
   async canBotJoinAndSpeak(guildId: unknown, channelId: unknown): Promise<boolean | null> {
-    return this._legacyCheck(guildId, channelId, ['VIEW_CHANNEL', 'CONNECT', 'SPEAK']);
+    const check = withoutStageInapplicable(await this.checkBotPermissions(guildId, channelId, ['VIEW_CHANNEL', 'CONNECT', 'SPEAK']));
+    if (!check.known) return null;
+    return check.ok;
   }
 
   async canBotMoveMembers(guildId: unknown, channelId: unknown): Promise<boolean | null> {
