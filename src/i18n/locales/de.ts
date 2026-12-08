@@ -37,7 +37,6 @@ export const de: Catalog = {
 
   'errors.guildOnly': 'Dieser Befehl funktioniert nur in einer Community.',
   'errors.actionRunning': 'Der Befehl läuft noch. Der Beitritt zu einem Sprachkanal kann einige Sekunden dauern.',
-  'errors.unexpected': 'Beim Ausführen des Befehls ist etwas schiefgelaufen.',
   'errors.unknown': 'Unbekannter Fehler',
   'errors.restUnavailable': 'REST-Adapter ist nicht verfügbar.',
   'errors.noActivePlayer': 'In diesem Kanal läuft kein Player.',
@@ -85,7 +84,7 @@ export const de: Catalog = {
   'radio.tuning': 'Schalte um auf {track}.',
   'radio.queued': 'Sender eingereiht: {track}.',
 
-  'play.usage': 'Verwendung: {prefix}play <Suche>. Mit yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: oder mc: vor der Suche suchst du nur in einer Quelle.',
+  'play.usage': '`{prefix}play <Suche>`',
   'play.duplicate': 'Der Titel steht bereits in der Warteschlange (Duplikatschutz aktiv).',
   'play.noTracksAdded': 'Es wurden keine Titel hinzugefügt.',
   'play.playlistNoneQueued': 'Es wurden keine weiteren Titel eingereiht.',
@@ -97,7 +96,6 @@ export const de: Catalog = {
   'play.status.deferredInterrupted': 'Live-Stream gestoppt. Starte Wiedergabe und lade Titeldaten...',
   'play.status.deferredPlaylist': 'Playlist-Wiedergabe gestartet. Lade Titeldaten...',
   'play.status.deferredPlaylistInterrupted': 'Live-Stream gestoppt und Playlist-Wiedergabe gestartet. Lade Titeldaten...',
-  'play.status.added': 'Zur Warteschlange hinzugefügt: {track}',
   'play.status.addedPlaylist': {
     one: '{count} Titel aus der Playlist hinzugefügt.',
     other: '{count} Titel aus der Playlist hinzugefügt.',
@@ -109,19 +107,19 @@ export const de: Catalog = {
   },
 
   'playnext.usage': 'Verwendung: {prefix}playnext <Suche>',
-  'playnext.queuedNext': 'Als Nächstes eingereiht: {track}',
+  'playnext.queuedNext': 'Als Nächstes: {track}',
   'playnext.queuedPlaylist': {
     one: '{count} Playlist-Titel ganz vorn eingereiht.',
     other: '{count} Playlist-Titel ganz vorn eingereiht.',
   },
 
-  'search.usage': 'Verwendung: {prefix}search <Suche>. Mit yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: oder mc: vor der Suche suchst du nur in einer Quelle.',
+  'search.usage': '`{prefix}search <Suche>`',
   'search.noResults': 'Keine Suchergebnisse gefunden.',
   'search.results': 'Ergebnisse',
   'search.pick': 'Auswahl',
   'search.pickHint': 'Reagiere innerhalb von {seconds}s mit 1-{max}.',
 
-  'pick.noSelection': 'Keine aktive Suchauswahl. Nutze zuerst `{prefix}search <Suche>`.',
+  'pick.noSelection': 'Es gibt keine Suche, aus der du wählen kannst.',
   'pick.outOfRange': 'Nummer außerhalb des Bereichs. Wähle 1-{max}.',
 
   'skip.skipped': 'Aktuellen Titel übersprungen.',
@@ -968,4 +966,12 @@ export const de: Catalog = {
   'search.searching': 'Suche läuft: **{query}**',
   'search.title': 'Suchergebnisse für {query}',
   'lyrics.field': 'Songtext',
+  'play.queuedShort': 'In der Warteschlange: {track}',
+  'play.position': 'Platz {position}',
+  'play.positionEta': 'Platz {position}, läuft {time}',
+  'search.sourceHint': 'Mit yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: oder mc: davor suchst du nur in einer Quelle.',
+  'pick.searchFirst': 'Starte zuerst `{prefix}search <Suche>`.',
+  'errors.unexpectedCommand': '{command} ist bei uns fehlgeschlagen. Der Fehler wurde protokolliert.',
+  'errors.unexpectedHint': 'Wenn das öfter passiert, sag uns in der {support} Bescheid.',
+  'support.community': 'Support-Community',
 };

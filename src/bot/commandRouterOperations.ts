@@ -1,7 +1,8 @@
-import { SEARCH_PICK_EMOJIS, applyReplyOptionsToPayload, summarizeTrack } from './commandRouterUtils.ts';
+import { SEARCH_PICK_EMOJIS, applyReplyOptionsToPayload } from './commandRouterUtils.ts';
 import { createTranslator, type Locale } from '../i18n/index.ts';
 import { escapeMarkdown } from './fluxerMarkdown.ts';
 import { buildStatusPayload } from './commands/responseUtils.ts';
+import { queuedTrackText } from './commands/helpers/formatting.ts';
 import { guildBelongsToShard, shardAssignmentFromConfig } from '../core/sharding.ts';
 import type { MessagePayload, ReplyOptions, ResponderEmbedOptions } from '../types/core.ts';
 
@@ -343,7 +344,7 @@ export async function applySearchReactionSelection(router: RouterLike, state: Se
     if (!player.playing && player.play) {
       await player.play();
     }
-    const addedText = pickT('play.status.added', { track: summarizeTrack(added[0] as { title?: string; duration?: string; requestedBy?: string | null }) });
+    const addedText = queuedTrackText(pickT, player as Parameters<typeof queuedTrackText>[1], added[0] as Parameters<typeof queuedTrackText>[2]);
     if (await editSearchMessage(router, state, session, addedText)) return;
     await safeReply(router, state.channelId, 'success', addedText);
   });

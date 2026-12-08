@@ -561,12 +561,12 @@ export function registerLibraryCommands(registry: CommandRegistry, h: LibraryHel
         }
 
         const station = selection.station;
-        await ctx.reply.info(ctx.t('station.showTitle', { name: station.name }), [
+        await ctx.reply.info('', [
           { name: ctx.t('common.source'), value: station.scope === 'guild' ? ctx.t('station.guildPreset') : ctx.t('station.builtinPreset'), inline: true },
           { name: ctx.t('station.tags'), value: station.tags.length ? station.tags.join(', ') : '-', inline: true },
           { name: ctx.t('station.url'), value: station.url },
           ...(station.description ? [{ name: ctx.t('station.description'), value: station.description }] : []),
-        ]);
+        ], { title: ctx.t('station.showTitle', { name: station.name }) });
         return;
       }
 

@@ -52,8 +52,6 @@ const SOURCE_LABELS: Record<string, string> = {
   mixcloud: 'Mixcloud',
 };
 
-const BOT_BRAND = 'Vinto';
-
 export const MESSAGE_CONTENT_LIMIT = 4000;
 
 export const SUPPRESS_NOTIFICATIONS_FLAG = 1 << 12;
@@ -86,6 +84,7 @@ interface BuildEmbedOptions {
   url?: string | null;
   author?: EmbedAuthor | null;
   footerIconUrl?: string | null;
+  timestamp?: string | null;
 }
 
 interface ResponderOptions {
@@ -156,10 +155,6 @@ interface Responder {
   plain: (channelId: string, text: string, replyOptions?: ReplyOptions | null) => Promise<unknown>;
 }
 
-function isoNow(): string {
-  return new Date().toISOString();
-}
-
 function truncate(text: string, max: number): string {
   if (text.length <= max) return text;
   return `${text.slice(0, max - 3)}...`;
@@ -199,11 +194,12 @@ export function buildEmbed({
   url,
   author,
   footerIconUrl,
+  timestamp,
 }: BuildEmbedOptions): EmbedPayload {
-  const embed: EmbedPayload = {
-    color,
-    timestamp: isoNow(),
-  };
+  const embed: EmbedPayload = { color };
+
+  const safeTimestamp = String(timestamp ?? '').trim();
+  if (safeTimestamp) embed.timestamp = safeTimestamp;
 
   if (title) embed.title = truncate(String(title), 256);
   if (description) embed.description = truncate(String(description), 4096);
@@ -239,12 +235,13 @@ export function buildEmbed({
     embed.image = { url: truncate(safeImageUrl, 2048) };
   }
 
-  const footerText = footer ? `${BOT_BRAND} | ${String(footer)}` : BOT_BRAND;
-  embed.footer = { text: truncate(String(footerText), 2048) };
-
-  const safeFooterIcon = String(footerIconUrl ?? '').trim();
-  if (/^https?:\/\//i.test(safeFooterIcon)) {
-    embed.footer.icon_url = truncate(safeFooterIcon, 2048);
+  const footerText = String(footer ?? '').trim();
+  if (footerText) {
+    embed.footer = { text: truncate(footerText, 2048) };
+    const safeFooterIcon = String(footerIconUrl ?? '').trim();
+    if (/^https?:\/\//i.test(safeFooterIcon)) {
+      embed.footer.icon_url = truncate(safeFooterIcon, 2048);
+    }
   }
 
   return embed;
@@ -252,7 +249,7 @@ export function buildEmbed({
 
 function textFooter(footer: string | null | undefined): string | null {
   const safe = String(footer ?? '').trim();
-  if (!safe || safe === BOT_BRAND) return null;
+  if (!safe) return null;
   return safe;
 }
 
@@ -272,7 +269,7 @@ function createMessagePayload(
           embed.description ?? text,
           embed.fields,
           textFooter(embed.footer?.text),
-          kind ? { kind } : {},
+          { title: embed.title ?? null, kind },
         )
         : text,
       allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
@@ -302,13 +299,13 @@ function createMessagePayload(
 export function makeResponder(rest: RestLike, options: ResponderOptions = {}): Responder {
   const useEmbeds = options.enableEmbeds !== false;
 
-  function buildResponderMethod(title: string, color: number, kind: StatusKind): ResponderMethod {
+  function buildResponderMethod(color: number, kind: StatusKind): ResponderMethod {
     return async (channelId, text, details = null, replyOptions = null, embedOptions = null) => {
       const minimalMode = embedOptions?.minimalMode === true;
       const payload = createMessagePayload(
         useEmbeds ? null : text,
         buildEmbed({
-          title,
+          title: embedOptions?.title ?? null,
           description: text,
           color: embedOptions?.color ?? color,
           fields: details,
@@ -330,10 +327,10 @@ export function makeResponder(rest: RestLike, options: ResponderOptions = {}): R
   }
 
   return {
-    info: buildResponderMethod('Info', COLORS.info, 'info'),
-    success: buildResponderMethod('Success', COLORS.success, 'success'),
-    warning: buildResponderMethod('Warning', COLORS.warning, 'warning'),
-    error: buildResponderMethod('Error', COLORS.error, 'error'),
+    info: buildResponderMethod(COLORS.info, 'info'),
+    success: buildResponderMethod(COLORS.success, 'success'),
+    warning: buildResponderMethod(COLORS.warning, 'warning'),
+    error: buildResponderMethod(COLORS.error, 'error'),
     async plain(channelId, text, replyOptions = null) {
       const payload = createMessagePayload(text, null, false, false, replyOptions);
       return rest.sendMessage(channelId, payload);

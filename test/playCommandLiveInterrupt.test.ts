@@ -238,7 +238,7 @@ test('play keeps normal queue behavior when the current track is not live', asyn
     'createTrackFromData:user-1',
     'enqueue:{"playNext":false,"dedupe":false}',
   ]);
-  assert.ok(calls.some((entry) => entry.includes('Added to queue:')));
+  assert.ok(calls.some((entry) => entry.includes('Queued ')));
 });
 
 test('play starts the first playlist track immediately and loads the rest in the background', async () => {
@@ -393,8 +393,8 @@ test('play keeps playlist background status in queued mode when a normal track i
     'enqueue:Track 1:{"playNext":false,"dedupe":false}',
     'previewTracks:25',
   ]);
-  assert.ok(calls.some((entry) => entry.includes('Added to queue: **Track 1**') && entry.includes('Loading remaining playlist tracks in the background...')));
-  assert.ok(!calls.some((entry) => entry.includes('Playing now: **Track 1**')));
+  assert.ok(calls.some((entry) => entry.includes('Added to queue: [**Track 1**]') && entry.includes('Loading remaining playlist tracks in the background...')));
+  assert.ok(!calls.some((entry) => entry.includes('Playing now: [**Track 1**]')));
 
   const finishBackground = resolveBackground as ((tracks: TestTrack[]) => void) | null;
   if (typeof finishBackground === 'function') {
@@ -402,8 +402,8 @@ test('play keeps playlist background status in queued mode when a normal track i
   }
   await new Promise((resolve) => setTimeout(resolve, 0));
 
-  assert.ok(calls.some((entry) => entry.includes('Added to queue: **Track 1**') && entry.includes('Queued **2/2** playlist tracks.')));
-  assert.ok(!calls.some((entry) => entry.includes('Playing now: **Track 1**') && entry.includes('Queued **2/2** playlist tracks.')));
+  assert.ok(calls.some((entry) => entry.includes('Added to queue: [**Track 1**]') && entry.includes('Queued **2/2** playlist tracks.')));
+  assert.ok(!calls.some((entry) => entry.includes('Playing now: [**Track 1**]') && entry.includes('Queued **2/2** playlist tracks.')));
 });
 
 test('play does not double-count the first playlist track when background metadata differs', async () => {
@@ -713,7 +713,7 @@ test('play uses fast direct YouTube metadata when hydration resolves before the 
   assert.ok(playerCalls.includes('createTrackFromData:Hydrated YouTube Title:user-1'));
   assert.ok(playerCalls.includes('play'));
   assert.ok(playerCalls.includes('hydrate:YouTube Track:user-1'));
-  assert.ok(calls.some((entry) => entry.includes('Added to queue: **Hydrated YouTube Title**')));
+  assert.ok(calls.some((entry) => entry.includes('Queued ') && entry.includes('**Hydrated YouTube Title**')));
   assert.ok(createdTrack);
   const hydratedTrack = createdTrack as TestTrack;
   assert.equal(hydratedTrack.title, 'Hydrated YouTube Title');
@@ -778,7 +778,7 @@ test('play falls back to placeholder for direct YouTube URLs and hydrates the qu
   assert.equal((createdTrack as TestTrack).title, 'YouTube Track');
   assert.equal((createdTrack as TestTrack).duration, 'Unknown');
   assert.ok(calls.some((entry) => entry.includes('Starting playback and resolving track metadata...')));
-  assert.ok(!calls.some((entry) => entry.includes('Added to queue: **YouTube Track** (Unknown)')));
+  assert.ok(!calls.some((entry) => entry.includes('Queued ') && entry.includes('**YouTube Track**')));
 
   assert.ok(resolveHydration);
   const finishHydration = resolveHydration as () => void;
@@ -788,7 +788,7 @@ test('play falls back to placeholder for direct YouTube URLs and hydrates the qu
   assert.ok(playerCalls.includes('hydrate:end:YouTube Track:user-1'));
   assert.equal((createdTrack as TestTrack).title, 'Hydrated Later');
   assert.equal((createdTrack as TestTrack).duration, '04:04');
-  assert.ok(calls.some((entry) => entry.includes('Added to queue: **Hydrated Later** (04:04)')));
+  assert.ok(calls.some((entry) => entry.includes('Queued ') && entry.includes('**Hydrated Later**')));
 });
 
 

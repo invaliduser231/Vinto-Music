@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { createAppMetrics } from '../src/app/metrics.ts';
 import { CommandRouter } from '../src/bot/commandRouter.ts';
+import { ValidationError } from '../src/core/errors.ts';
 
 function createRouter(
   sessionsOverride: Partial<ConstructorParameters<typeof CommandRouter>[0]['sessions']> | null = null,
@@ -116,4 +117,45 @@ test('router does not rebind session text channel for non-play commands', async 
   }
 
   assert.deepEqual(bindCalls, []);
+});
+
+test('validation hints and unexpected errors render as a sentence with a muted line', async () => {
+  const { router } = createRouter();
+  const sent: Array<{ embeds?: Array<{ description?: string; title?: string }> }> = [];
+  router.rest.sendMessage = async (_channelId: string, payload: unknown) => {
+    sent.push(payload as { embeds?: Array<{ description?: string; title?: string }> });
+    return { id: 'message-2' };
+  };
+  router.registry.register({
+    name: 'hinted',
+    async execute() {
+      throw new ValidationError('`!hinted <x>`', { hint: 'Give it an x.' });
+    },
+  });
+  router.registry.register({
+    name: 'broken',
+    async execute() {
+      throw new Error('boom');
+    },
+  });
+
+  try {
+    for (const content of ['!hinted', '!broken']) {
+      await router.handleMessage({
+        content,
+        channel_id: 'channel-1',
+        guild_id: 'guild-1',
+        author: { id: 'user-1', bot: false },
+      });
+    }
+  } finally {
+    cleanupRouter(router);
+  }
+
+  assert.equal(sent[0]?.embeds?.[0]?.description, '`!hinted <x>`\n-# Give it an x.');
+  assert.equal(sent[1]?.embeds?.[0]?.title, undefined);
+  assert.equal(
+    sent[1]?.embeds?.[0]?.description,
+    '`!broken` failed on our side. It is logged.\n-# If it keeps happening, tell us in the [support community](<https://fluxer.gg/vinto>).',
+  );
 });

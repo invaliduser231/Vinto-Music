@@ -223,8 +223,8 @@ function createContext(overrides: Record<string, unknown> = {}) {
     },
     t: createTranslator('en'),
     reply: {
-      async info(text: string, fields?: Array<{ name: string; value: string }>) {
-        replyCalls.push(`info:${text}:${fields?.map((field) => field.value).join('|') ?? ''}`);
+      async info(text: string, fields?: Array<{ name: string; value: string }>, options?: { title?: string | null }) {
+        replyCalls.push(`info:${[options?.title, text].filter(Boolean).join('|')}:${fields?.map((field) => field.value).join('|') ?? ''}`);
       },
       async success(text: string) {
         replyCalls.push(`success:${text}`);

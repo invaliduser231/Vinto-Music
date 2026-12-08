@@ -7,6 +7,7 @@ export interface AppErrorOptions {
   details?: Dict | null;
   translationKey?: string | null;
   translationParams?: Record<string, string | number> | null;
+  hint?: string | null;
 }
 
 export class AppError extends Error {
@@ -17,6 +18,7 @@ export class AppError extends Error {
   details: Dict | null;
   translationKey: string | null;
   translationParams: Record<string, string | number> | null;
+  hint: string | null;
 
   constructor(message: string, options: AppErrorOptions = {}) {
     super(message);
@@ -27,6 +29,7 @@ export class AppError extends Error {
     this.details = options.details ?? null;
     this.translationKey = options.translationKey ?? null;
     this.translationParams = options.translationParams ?? null;
+    this.hint = options.hint ?? null;
   }
 }
 

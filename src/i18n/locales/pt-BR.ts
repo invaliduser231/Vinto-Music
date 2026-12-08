@@ -37,7 +37,6 @@ export const ptBR: Catalog = {
 
   'errors.guildOnly': 'Este comando só funciona dentro de uma comunidade.',
   'errors.actionRunning': 'O comando ainda está em execução. Entrar em um canal de voz pode levar alguns segundos.',
-  'errors.unexpected': 'Algo deu errado ao executar esse comando.',
   'errors.unknown': 'Erro desconhecido',
   'errors.restUnavailable': 'O adaptador REST não está disponível.',
   'errors.noActivePlayer': 'Nenhum player ativo neste canal.',
@@ -85,7 +84,7 @@ export const ptBR: Catalog = {
   'radio.tuning': 'Sintonizando {track}.',
   'radio.queued': 'Estação na fila: {track}.',
 
-  'play.usage': 'Uso: {prefix}play <busca>. Comece a busca com yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: ou mc: para buscar em uma fonte só.',
+  'play.usage': '`{prefix}play <busca>`',
   'play.duplicate': 'A faixa já está na fila (proteção contra duplicatas ativa).',
   'play.noTracksAdded': 'Nenhuma faixa foi adicionada.',
   'play.playlistNoneQueued': 'Nenhuma faixa adicional foi colocada na fila.',
@@ -97,7 +96,6 @@ export const ptBR: Catalog = {
   'play.status.deferredInterrupted': 'Transmissão ao vivo interrompida. Iniciando a reprodução e carregando os dados da faixa...',
   'play.status.deferredPlaylist': 'Reprodução da playlist iniciada. Carregando os dados das faixas...',
   'play.status.deferredPlaylistInterrupted': 'Transmissão ao vivo interrompida e reprodução da playlist iniciada. Carregando os dados das faixas...',
-  'play.status.added': 'Adicionado à fila: {track}',
   'play.status.addedPlaylist': {
     one: '{count} faixa da playlist adicionada.',
     other: '{count} faixas da playlist adicionadas.',
@@ -109,19 +107,19 @@ export const ptBR: Catalog = {
   },
 
   'playnext.usage': 'Uso: {prefix}playnext <busca>',
-  'playnext.queuedNext': 'Próxima na fila: {track}',
+  'playnext.queuedNext': 'A seguir: {track}',
   'playnext.queuedPlaylist': {
     one: '{count} faixa da playlist colocada no início da fila.',
     other: '{count} faixas da playlist colocadas no início da fila.',
   },
 
-  'search.usage': 'Uso: {prefix}search <busca>. Comece a busca com yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: ou mc: para buscar em uma fonte só.',
+  'search.usage': '`{prefix}search <busca>`',
   'search.noResults': 'Nenhum resultado encontrado.',
   'search.results': 'Resultados',
   'search.pick': 'Escolha',
   'search.pickHint': 'Reaja com 1-{max} em até {seconds}s.',
 
-  'pick.noSelection': 'Nenhuma seleção de busca ativa. Use `{prefix}search <busca>` primeiro.',
+  'pick.noSelection': 'Não há nenhuma busca para escolher.',
   'pick.outOfRange': 'Número fora do intervalo. Escolha 1-{max}.',
 
   'skip.skipped': 'Faixa atual pulada.',
@@ -968,4 +966,12 @@ export const ptBR: Catalog = {
   'search.searching': 'Pesquisando: **{query}**',
   'search.title': 'Resultados para {query}',
   'lyrics.field': 'Letra',
+  'play.queuedShort': 'Na fila: {track}',
+  'play.position': 'Posição {position}',
+  'play.positionEta': 'Posição {position}, toca {time}',
+  'search.sourceHint': 'Comece com yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: ou mc: para buscar em uma fonte só.',
+  'pick.searchFirst': 'Use `{prefix}search <busca>` primeiro.',
+  'errors.unexpectedCommand': '{command} falhou do nosso lado. O erro foi registrado.',
+  'errors.unexpectedHint': 'Se continuar acontecendo, avise a gente na {support}.',
+  'support.community': 'comunidade de suporte',
 };

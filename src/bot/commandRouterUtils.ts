@@ -1,8 +1,7 @@
 import { parseCommand } from '../utils/commandParser.ts';
-import { escapeMarkdown } from './fluxerMarkdown.ts';
 import { prefersReplyMention } from './replyMentions.ts';
 import { normalizeListenBrainzToken } from '../integrations/listenbrainz/ListenBrainzClient.ts';
-import type { AllowedMentions, MessageLike, MessagePayload, ReplyOptions, TrackLike } from '../types/core.ts';
+import type { AllowedMentions, MessageLike, MessagePayload, ReplyOptions } from '../types/core.ts';
 
 interface EmojiPayload {
   emoji?: { name?: string | null } | null;
@@ -85,12 +84,6 @@ export function isDirectBotMention(content: string | null | undefined, botUserId
   const text = String(content ?? '').trim();
   if (!id || !text) return false;
   return text === `<@${id}>` || text === `<@!${id}>`;
-}
-
-export function summarizeTrack(track: TrackLike | null | undefined): string {
-  if (!track) return 'Unknown track';
-  const by = track.requestedBy ? ` by <@${track.requestedBy}>` : '';
-  return `${escapeMarkdown(track.title ?? 'Unknown title')} (${track.duration ?? 'Unknown'})${by}`;
 }
 
 export function buildCommandReplyOptions(message: MessageLike | null | undefined): ReplyOptions | null {

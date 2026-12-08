@@ -1,6 +1,6 @@
 import { ValidationError } from '../../../core/errors.ts';
 import { buildEmbed, sourceLabel } from '../../messageFormatter.ts';
-import { escapeMarkdown, maskedLink, relativeFromNow } from '../../fluxerMarkdown.ts';
+import { escapeMarkdown, maskedLink, relativeFromNow, subtext } from '../../fluxerMarkdown.ts';
 import type { CommandDefinition, EmbedAuthor, MessagePayload } from '../../../types/core.ts';
 import type { TranslationKey, Translator } from '../../../i18n/index.ts';
 import {
@@ -48,7 +48,7 @@ function truncateWithEllipsis(text: unknown, maxChars: number | string) {
   return `${value.slice(0, limit - 3)}...`;
 }
 
-function compactTrackTitle(title: unknown) {
+export function compactTrackTitle(title: unknown) {
   let value = String(title ?? '').trim() || 'Unknown title';
   value = value.replace(/^[\[({<【❰「『].*?[\])}>】❱」』]\s*/u, '');
   value = value.replace(/\s*[\[(](official (music )?video|official audio|official lyric video|lyric video|lyrics?|visualizer|audio|hd)[\])]\s*/gi, '');
@@ -118,9 +118,61 @@ export function parseVoiceChannelArgument(args: string[] | null | undefined) {
   return { channelId: null, rest: args };
 }
 
+export function cleanTrackTitle(track: TrackLike | null | undefined) {
+  const title = compactTrackTitle(track?.title);
+  const artist = String(track?.artist ?? '').trim();
+  if (!artist) return title;
+  const prefix = `${artist.toLowerCase()} - `;
+  if (!title.toLowerCase().startsWith(prefix)) return title;
+  return title.slice(prefix.length).trim() || title;
+}
+
+export function trackHeadline(track: TrackLike | null | undefined) {
+  const title = escapeMarkdown(cleanTrackTitle(track));
+  const linked = maskedLink(`**${title}**`, track?.url ?? null) || `**${title}**`;
+  const artist = String(track?.artist ?? '').trim();
+  return artist ? `${linked}, ${escapeMarkdown(artist)}` : linked;
+}
+
 export function trackLabel(track: TrackLike) {
-  const by = track.requestedBy ? ` | requested by <@${track.requestedBy}>` : '';
-  return `**${escapeMarkdown(track.title)}** (${track.duration})${by}`;
+  const duration = String(track?.duration ?? '').trim();
+  return duration ? `${trackHeadline(track)} (${duration})` : trackHeadline(track);
+}
+
+type QueuePlayerLike = {
+  pendingTracks?: TrackLike[];
+  displayTrack?: TrackLike | null;
+  currentTrack?: TrackLike | null;
+  getProgressSeconds?: () => number;
+  loopMode?: string;
+};
+
+export function queuedTrackPosition(player: QueuePlayerLike | null | undefined, track: TrackLike | null | undefined, t: Translator): string {
+  if (!player || !track) return '';
+  const pending = player.pendingTracks ?? [];
+  const index = pending.indexOf(track);
+  if (index < 0) return '';
+
+  const position = index + 1;
+  const current = player.displayTrack ?? player.currentTrack ?? null;
+  const currentTotal = current ? parseDurationToSeconds(current.duration) : 0;
+  const ahead = pending.slice(0, index).map((item) => parseDurationToSeconds(item?.duration));
+  const canEstimate = player.loopMode !== 'track'
+    && !current?.isLive
+    && currentTotal != null
+    && ahead.every((value) => value != null);
+  if (!canEstimate) return t('play.position', { position });
+
+  const currentRemaining = current ? Math.max(0, (currentTotal ?? 0) - (player.getProgressSeconds?.() ?? 0)) : 0;
+  const waitSec = currentRemaining + ahead.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  const time = formatEta(waitSec);
+  return time ? t('play.positionEta', { position, time }) : t('play.position', { position });
+}
+
+export function queuedTrackText(t: Translator, player: QueuePlayerLike | null | undefined, track: TrackLike | null | undefined, key: 'play.queuedShort' | 'playnext.queuedNext' = 'play.queuedShort'): string {
+  const line = t(key, { track: trackHeadline(track) });
+  const detail = subtext(queuedTrackPosition(player, track, t));
+  return detail ? `${line}\n${detail}` : line;
 }
 
 export function trackLabelWithLink(track: TrackLike, t?: Translator) {

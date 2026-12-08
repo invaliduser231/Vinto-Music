@@ -19,6 +19,7 @@ import {
   resolveQueueGuard,
   trackLabel,
   trackLabelWithLink,
+  queuedTrackText,
   buildTrackAuthor,
   saveSearchSelection,
   normalizeIndex,
@@ -261,6 +262,7 @@ function buildResolvedPlaybackStatusText(t: Translator, options: {
   shouldInterruptLivePlayback: boolean;
   addedCount: number;
   firstTrack: TrackDataLike;
+  player?: SessionLike['player'] | null;
 }) {
   const { shouldInterruptLivePlayback, addedCount, firstTrack } = options;
   if (shouldInterruptLivePlayback && addedCount === 1) {
@@ -270,7 +272,7 @@ function buildResolvedPlaybackStatusText(t: Translator, options: {
     return t('play.status.interruptedQueued', { count: addedCount });
   }
   if (addedCount === 1) {
-    return t('play.status.added', { track: trackLabel(firstTrack) });
+    return queuedTrackText(t, options.player ?? null, firstTrack);
   }
   return t('play.status.addedPlaylist', { count: addedCount });
 }
@@ -302,10 +304,11 @@ async function finalizeDeferredPlaybackStatus(
     shouldInterruptLivePlayback: boolean;
     addedCount: number;
     firstTrack: TrackDataLike;
+    player?: SessionLike['player'] | null;
   },
 ) {
   const { shouldInterruptLivePlayback, addedCount, firstTrack } = options;
-  const text = buildResolvedPlaybackStatusText(t, { shouldInterruptLivePlayback, addedCount, firstTrack });
+  const text = buildResolvedPlaybackStatusText(t, { shouldInterruptLivePlayback, addedCount, firstTrack, player: options.player ?? null });
 
   if (addedCount > 1) {
     await progress.success(text, [{ name: t('play.field.firstTrack'), value: trackLabel(firstTrack) }]);
@@ -634,12 +637,12 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
     usage: 'support',
     async execute(ctx: PlaybackCommandContext) {
       const statusChannelId = String(ctx.config.statusChannelId ?? '').trim();
-      await ctx.reply.info(ctx.t('support.title'), [
+      await ctx.reply.info('', [
         { name: ctx.t('support.invite'), value: SUPPORT_SERVER_URL },
         ...(statusChannelId
           ? [{ name: ctx.t('support.statusChannel'), value: ctx.t('support.statusChannelFollow', { channel: `<#${statusChannelId}>` }) }]
           : []),
-      ]);
+      ], { title: ctx.t('support.title') });
     },
   }));
 
@@ -916,7 +919,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
       const attachmentTracks = attachmentQuery?.tracks ?? [];
       const rawQuery = typedQuery || attachmentQuery?.url || attachmentTracks.map((track) => track.url).join(' ');
       if (!rawQuery) {
-        throw new ValidationError(ctx.t('play.usage', { prefix: ctx.prefix }));
+        throw new ValidationError(ctx.t('play.usage', { prefix: ctx.prefix }), { hint: ctx.t('search.sourceHint') });
       }
       enforcePlayCooldown(ctx);
       const multiUrlQuery = attachmentTracks.length ? null : splitMultiUrlQuery(rawQuery);
@@ -1020,6 +1023,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
               shouldInterruptLivePlayback,
               addedCount: added.length,
               firstTrack: resolvedTrack,
+              player: session.player,
             }).catch(() => null);
           });
         } else {
@@ -1038,6 +1042,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
               shouldInterruptLivePlayback,
               addedCount: added.length,
               firstTrack: firstAdded,
+              player: session.player,
             });
           }
           return;
@@ -1218,7 +1223,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
           return;
         }
         if (added.length === 1) {
-          await progress.success(ctx.t('playnext.queuedNext', { track: trackLabel(firstAdded) }));
+          await progress.success(queuedTrackText(ctx.t, session.player, firstAdded, 'playnext.queuedNext'));
         } else {
           await progress.success(ctx.t('playnext.queuedPlaylist', { count: added.length }));
         }
@@ -1235,7 +1240,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
       ensureGuild(ctx);
       const query = ctx.args.join(' ').trim();
       if (!query) {
-        throw new ValidationError(ctx.t('search.usage', { prefix: ctx.prefix }));
+        throw new ValidationError(ctx.t('search.usage', { prefix: ctx.prefix }), { hint: ctx.t('search.sourceHint') });
       }
 
       enforcePlayCooldown(ctx);
@@ -1302,7 +1307,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
       const selection = consumeSearchSelection(toSearchSelectionContext(ctx));
       if (!selection) {
-        throw new ValidationError(ctx.t('pick.noSelection', { prefix: ctx.prefix }));
+        throw new ValidationError(ctx.t('pick.noSelection'), { hint: ctx.t('pick.searchFirst', { prefix: ctx.prefix }) });
       }
 
       const selected = selection[index - 1];
@@ -1338,7 +1343,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
           await ctx.reply.warning(ctx.t('play.noTracksAdded'));
           return;
         }
-        await ctx.reply.success(ctx.t('play.status.added', { track: trackLabel(firstAdded) }));
+        await ctx.reply.success(queuedTrackText(ctx.t, session.player, firstAdded));
       });
     },
   }));

@@ -35,6 +35,7 @@ interface SentMessageLike {
 }
 
 interface StatusPayloadOptions {
+  title?: string | null;
   thumbnailUrl?: string | null;
   imageUrl?: string | null;
   footer?: string | null;
@@ -135,13 +136,6 @@ export function buildStatusPayload(
 ): MessagePayload {
   const safeOptions = options && typeof options === 'object' ? options : {};
   const normalizedKind = String(kind ?? 'info').trim().toLowerCase();
-  const titleMap: Record<StatusKind, string> = {
-    info: 'Info',
-    success: 'Success',
-    warning: 'Warning',
-    error: 'Error',
-    working: 'Working',
-  };
   const colorMap: Record<StatusKind, number> = {
     info: COLORS.info,
     success: COLORS.success,
@@ -153,6 +147,7 @@ export function buildStatusPayload(
   if (ctx.config?.enableEmbeds === false || ctx.config?.minimalMode === true) {
     return {
       content: renderMinimalEmbedContent(description, fields, safeOptions.footer ?? null, {
+        title: safeOptions.title ?? null,
         kind: normalizedKind as StatusKind,
       }),
     };
@@ -161,12 +156,15 @@ export function buildStatusPayload(
   return {
     embeds: [
       buildEmbed({
-        title: titleMap[normalizedKind as StatusKind] ?? titleMap.info,
+        title: safeOptions.title ?? null,
         description,
         color: colorMap[normalizedKind as StatusKind] ?? colorMap.info,
         fields,
         thumbnailUrl: safeOptions.thumbnailUrl ?? null,
         imageUrl: safeOptions.imageUrl ?? null,
+        footer: safeOptions.footer ?? null,
+        url: safeOptions.url ?? null,
+        author: safeOptions.author ?? null,
       }),
     ],
     allowed_mentions: {

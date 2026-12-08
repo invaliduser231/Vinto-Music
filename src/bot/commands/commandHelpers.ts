@@ -26,6 +26,10 @@ export {
   parseVoiceChannelArgument,
   trackLabel,
   trackLabelWithLink,
+  trackHeadline,
+  cleanTrackTitle,
+  compactTrackTitle,
+  queuedTrackText,
   buildTrackAuthor,
 } from './helpers/formatting.ts';
 

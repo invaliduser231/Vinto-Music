@@ -354,9 +354,9 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
           return;
         }
 
-        await ctx.reply.info(ctx.t('djrole.title'), [
+        await ctx.reply.info('', [
           { name: ctx.t('djrole.roles'), value: roles.map((id) => `<@&${id}>`).join(', ') },
-        ]);
+        ], { title: ctx.t('djrole.title') });
         return;
       }
 
@@ -531,10 +531,10 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
       await ensureManageGuildAccess(ctx, 'access.configureVoteSkip');
 
       if (!ctx.args.length) {
-        await ctx.reply.info(ctx.t('voteskipcfg.title'), [
+        await ctx.reply.info('', [
           { name: ctx.t('voteskipcfg.ratio'), value: String(guildConfig.settings.voteSkipRatio), inline: true },
           { name: ctx.t('voteskipcfg.minVotes'), value: String(guildConfig.settings.voteSkipMinVotes), inline: true },
-        ]);
+        ], { title: ctx.t('voteskipcfg.title') });
         return;
       }
 
@@ -596,7 +596,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
         ? guildConfig.settings.djRoleIds.map((id) => `<@&${id}>`).join(', ')
         : ctx.t('common.noneLower');
 
-      await ctx.reply.info(ctx.t('config.title'), [
+      await ctx.reply.info('', [
         { name: ctx.t('config.prefix'), value: guildConfig.prefix, inline: true },
         { name: ctx.t('config.dedupe'), value: ctx.t(guildConfig.settings.dedupeEnabled ? 'common.on' : 'common.off'), inline: true },
         { name: ctx.t('config.minimalMode'), value: ctx.t(guildConfig.settings.minimalMode ? 'common.on' : 'common.off'), inline: true },
@@ -643,7 +643,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
             : ctx.t('common.disabledLower'),
         },
         { name: ctx.t('config.sessionActive'), value: ctx.t(session ? 'common.yes' : 'common.no'), inline: true },
-      ]);
+      ], { title: ctx.t('config.title') });
     },
   }));
 

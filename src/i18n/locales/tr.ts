@@ -37,7 +37,6 @@ export const tr: Catalog = {
 
   'errors.guildOnly': 'Bu komut sadece bir topluluk içinde çalışır.',
   'errors.actionRunning': 'Bu komut hâlâ çalışıyor. Bir ses kanalına katılmak birkaç saniye sürebilir.',
-  'errors.unexpected': 'Komut çalıştırılırken bir şeyler ters gitti.',
   'errors.unknown': 'Bilinmeyen hata',
   'errors.restUnavailable': 'REST bağdaştırıcısı kullanılamıyor.',
   'errors.noActivePlayer': 'Bu kanalda etkin bir oynatıcı yok.',
@@ -85,7 +84,7 @@ export const tr: Catalog = {
   'radio.tuning': 'Açılıyor: {track}.',
   'radio.queued': 'İstasyon sıraya eklendi: {track}.',
 
-  'play.usage': 'Kullanım: {prefix}play <arama>. Tek bir kaynakta aramak için aramanın başına yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: veya mc: yaz.',
+  'play.usage': '`{prefix}play <arama>`',
   'play.duplicate': 'Bu parça zaten sırada (tekrar engelleme açık).',
   'play.noTracksAdded': 'Hiç parça eklenmedi.',
   'play.playlistNoneQueued': 'Sıraya başka parça eklenmedi.',
@@ -97,7 +96,6 @@ export const tr: Catalog = {
   'play.status.deferredInterrupted': 'Canlı yayın durduruldu. Çalma başlıyor, parça bilgileri alınıyor...',
   'play.status.deferredPlaylist': 'Çalma listesi başladı. Parça bilgileri alınıyor...',
   'play.status.deferredPlaylistInterrupted': 'Canlı yayın durduruldu, çalma listesi başladı. Parça bilgileri alınıyor...',
-  'play.status.added': 'Sıraya eklendi: {track}',
   'play.status.addedPlaylist': {
     one: 'Çalma listesinden {count} parça eklendi.',
     other: 'Çalma listesinden {count} parça eklendi.',
@@ -109,19 +107,19 @@ export const tr: Catalog = {
   },
 
   'playnext.usage': 'Kullanım: {prefix}playnext <arama>',
-  'playnext.queuedNext': 'Sıradaki olarak eklendi: {track}',
+  'playnext.queuedNext': 'Sıradaki: {track}',
   'playnext.queuedPlaylist': {
     one: 'Çalma listesinden {count} parça sıranın başına eklendi.',
     other: 'Çalma listesinden {count} parça sıranın başına eklendi.',
   },
 
-  'search.usage': 'Kullanım: {prefix}search <arama>. Tek bir kaynakta aramak için aramanın başına yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: veya mc: yaz.',
+  'search.usage': '`{prefix}search <arama>`',
   'search.noResults': 'Arama sonucu bulunamadı.',
   'search.results': 'Sonuçlar',
   'search.pick': 'Seç',
   'search.pickHint': '{seconds} sn içinde 1-{max} ile tepki ver.',
 
-  'pick.noSelection': 'Etkin bir arama seçimi yok. Önce `{prefix}search <arama>` kullan.',
+  'pick.noSelection': 'Seçim yapılacak bir arama yok.',
   'pick.outOfRange': 'Numara geçersiz. 1-{max} arasında seç.',
 
   'skip.skipped': 'Çalan parça geçildi.',
@@ -968,4 +966,12 @@ export const tr: Catalog = {
   'search.searching': 'Arama yapılıyor: **{query}**',
   'search.title': '{query} için arama sonuçları',
   'lyrics.field': 'Şarkı sözleri',
+  'play.queuedShort': 'Sıraya eklendi: {track}',
+  'play.position': '{position}. sırada',
+  'play.positionEta': '{position}. sırada, {time} çalacak',
+  'search.sourceHint': 'Tek bir kaynakta aramak için başına yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: veya mc: yaz.',
+  'pick.searchFirst': 'Önce `{prefix}search <arama>` kullan.',
+  'errors.unexpectedCommand': '{command} bizim tarafımızda başarısız oldu. Hata kaydedildi.',
+  'errors.unexpectedHint': 'Tekrar olursa {support} üzerinden bize haber ver.',
+  'support.community': 'destek topluluğu',
 };

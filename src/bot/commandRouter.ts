@@ -9,6 +9,7 @@ import { buildEmbed, makeResponder, sourceColor, SUPPRESS_NOTIFICATIONS_FLAG } f
 import { escapeMarkdown, maskedLink, subtext } from './fluxerMarkdown.ts';
 import { buildNowPlayingCardFile, isCardEnabled, type CardTrack } from './cards/cardService.ts';
 import { buildTrackAuthor } from './commands/helpers/formatting.ts';
+import { SUPPORT_SERVER_URL } from './commands/helpers/constants.ts';
 import { CommandRegistry } from './commandRegistry.ts';
 import { registerCommands } from './commands/index.ts';
 import { CommandRateLimiter } from './services/commandRateLimiter.ts';
@@ -516,7 +517,8 @@ export class CommandRouter {
         const localized = err.translationKey
           ? context.t.optional(err.translationKey, err.translationParams ?? undefined)
           : null;
-        await context.reply.warning(localized ?? err.message);
+        const hint = subtext(err.hint);
+        await context.reply.warning(hint ? `${localized ?? err.message}\n${hint}` : (localized ?? err.message));
         return;
       }
 
@@ -534,7 +536,11 @@ export class CommandRouter {
         channelId: context.channelId,
       });
 
-      await context.reply.error(context.t('errors.unexpected'));
+      const support = maskedLink(context.t('support.community'), SUPPORT_SERVER_URL);
+      await context.reply.error([
+        context.t('errors.unexpectedCommand', { command: `\`${context.prefix}${commandName}\`` }),
+        subtext(context.t('errors.unexpectedHint', { support })),
+      ].join('\n'));
     }
   }
 

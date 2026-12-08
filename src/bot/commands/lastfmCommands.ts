@@ -499,7 +499,8 @@ async function handleProfile(ctx: CommandContextLike, lastfm: LastFmBundle): Pro
     fields.push({ name: ctx.t('lastfm.fieldTopArtists'), value: formatRankedList(topArtists, ctx.t) });
   }
 
-  await ctx.reply.info(ctx.t('lastfm.profileTitle', { user: info.name }), fields, {
+  await ctx.reply.info('', fields, {
+    title: ctx.t('lastfm.profileTitle', { user: info.name }),
     url: info.url,
     thumbnailUrl: info.imageUrl,
   });
@@ -521,9 +522,9 @@ async function handleRecent(ctx: CommandContextLike, lastfm: LastFmBundle): Prom
     return `${index + 1}. ${escapeMarkdown(`${entry.artist} - ${entry.track}`)} (${when})`;
   });
 
-  await ctx.reply.info(ctx.t('lastfm.recentTitle', { user: username }), [
+  await ctx.reply.info('', [
     { name: ctx.t('common.tracks'), value: lines.join('\n').slice(0, 1000) },
-  ]);
+  ], { title: ctx.t('lastfm.recentTitle', { user: username }) });
 }
 
 async function handleTop(ctx: CommandContextLike, lastfm: LastFmBundle): Promise<void> {
@@ -569,8 +570,9 @@ async function handleTop(ctx: CommandContextLike, lastfm: LastFmBundle): Promise
   );
 
   await ctx.reply.info(
-    ctx.t('lastfm.topTitle', { user: username, kind: kindLabel, period: ctx.t(PERIOD_KEYS[period]) }),
+    '',
     [{ name: kindLabel, value: formatRankedList(entries, ctx.t) }],
+    { title: ctx.t('lastfm.topTitle', { user: username, kind: kindLabel, period: ctx.t(PERIOD_KEYS[period]) }) },
   );
 }
 
@@ -606,7 +608,7 @@ async function handleCompare(ctx: CommandContextLike, lastfm: LastFmBundle): Pro
     });
   }
 
-  await ctx.reply.info(ctx.t('lastfm.compareTitle', { left: ownName, right: otherName }), fields);
+  await ctx.reply.info('', fields, { title: ctx.t('lastfm.compareTitle', { left: ownName, right: otherName }) });
 }
 
 type LastFmPlayList = 'loved' | 'top' | 'recent';
@@ -823,7 +825,7 @@ async function handleWhoKnows(ctx: CommandContextLike, lastfm: LastFmBundle): Pr
     fields.push({ name: ctx.t('lastfm.fieldCrown'), value: ctx.t('lastfm.crownThreshold', { min: CROWN_MIN_PLAYS }) });
   }
 
-  await ctx.reply.info(ctx.t('lastfm.whoknowsTitle', { artist: escapeMarkdown(artistName) }), fields);
+  await ctx.reply.info('', fields, { title: ctx.t('lastfm.whoknowsTitle', { artist: escapeMarkdown(artistName) }) });
 }
 
 async function handleCrowns(ctx: CommandContextLike, lastfm: LastFmBundle): Promise<void> {
@@ -846,9 +848,9 @@ async function handleCrowns(ctx: CommandContextLike, lastfm: LastFmBundle): Prom
   }
 
   const lines = crowns.map((crown, index) => `${index + 1}. ${escapeMarkdown(crown.artist)} ${formatCount(crown.playcount, ctx.t)}`);
-  await ctx.reply.info(ctx.t('lastfm.crownsTitle', { user: name, count }), [
+  await ctx.reply.info('', [
     { name: ctx.t('lastfm.fieldArtists'), value: lines.join('\n').slice(0, 1000) },
-  ]);
+  ], { title: ctx.t('lastfm.crownsTitle', { user: name, count }) });
 }
 
 async function collectGuildUserIds(ctx: CommandContextLike): Promise<string[]> {

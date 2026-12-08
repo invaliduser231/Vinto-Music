@@ -35,8 +35,8 @@ test('settings command shows 24/7 status with the active voice channel tag', asy
     },
     t: createTranslator('en'),
     reply: {
-      async info(title: string, fields: Array<{ name: string; value: string; inline?: boolean }>) {
-        replyTitle = title;
+      async info(_text: string, fields: Array<{ name: string; value: string; inline?: boolean }>, options?: { title?: string | null }) {
+        replyTitle = options?.title ?? '';
         replyFields = fields;
       },
     },

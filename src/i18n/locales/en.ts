@@ -35,7 +35,6 @@ export const en = {
 
   'errors.guildOnly': 'This command only works inside a community.',
   'errors.actionRunning': 'That command is still running. Joining a voice channel can take a few seconds.',
-  'errors.unexpected': 'Something went wrong while running that command.',
   'errors.unknown': 'Unknown error',
   'errors.restUnavailable': 'REST adapter is not available.',
   'errors.noActivePlayer': 'No active player in this channel.',
@@ -83,7 +82,7 @@ export const en = {
   'radio.tuning': 'Tuning into {track}.',
   'radio.queued': 'Queued station: {track}.',
 
-  'play.usage': 'Usage: {prefix}play <query>. Start the query with yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: or mc: to search one source.',
+  'play.usage': '`{prefix}play <query>`',
   'play.duplicate': 'Track already exists in queue (dedupe enabled).',
   'play.noTracksAdded': 'No tracks were added.',
   'play.playlistNoneQueued': 'No additional tracks were queued.',
@@ -95,7 +94,6 @@ export const en = {
   'play.status.deferredInterrupted': 'Stopped live stream. Starting playback and resolving track metadata...',
   'play.status.deferredPlaylist': 'Started playlist playback. Resolving track metadata...',
   'play.status.deferredPlaylistInterrupted': 'Stopped live stream and started playlist playback. Resolving track metadata...',
-  'play.status.added': 'Added to queue: {track}',
   'play.status.addedPlaylist': {
     one: 'Added {count} track from playlist.',
     other: 'Added {count} tracks from playlist.',
@@ -107,19 +105,19 @@ export const en = {
   },
 
   'playnext.usage': 'Usage: {prefix}playnext <query>',
-  'playnext.queuedNext': 'Queued next: {track}',
+  'playnext.queuedNext': 'Next up: {track}',
   'playnext.queuedPlaylist': {
     one: 'Queued {count} playlist track at the front.',
     other: 'Queued {count} playlist tracks at the front.',
   },
 
-  'search.usage': 'Usage: {prefix}search <query>. Start the query with yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: or mc: to search one source.',
+  'search.usage': '`{prefix}search <query>`',
   'search.noResults': 'No search results found.',
   'search.results': 'Results',
   'search.pick': 'Pick',
   'search.pickHint': 'React with 1-{max} within {seconds}s.',
 
-  'pick.noSelection': 'No active search selection. Use `{prefix}search <query>` first.',
+  'pick.noSelection': 'There is no search to pick from.',
   'pick.outOfRange': 'Index out of range. Choose 1-{max}.',
 
   'skip.skipped': 'Skipped current track.',
@@ -966,4 +964,12 @@ export const en = {
   'search.searching': 'Searching: **{query}**',
   'search.title': 'Search results for {query}',
   'lyrics.field': 'Lyrics',
+  'play.queuedShort': 'Queued {track}',
+  'play.position': 'Position {position}',
+  'play.positionEta': 'Position {position}, plays {time}',
+  'search.sourceHint': 'Start with yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: or mc: to search one source.',
+  'pick.searchFirst': 'Run `{prefix}search <query>` first.',
+  'errors.unexpectedCommand': '{command} failed on our side. It is logged.',
+  'errors.unexpectedHint': 'If it keeps happening, tell us in the {support}.',
+  'support.community': 'support community',
 } as const;

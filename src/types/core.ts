@@ -35,7 +35,7 @@ export interface EmbedAuthor {
 
 export interface EmbedPayload {
   color: number;
-  timestamp: string;
+  timestamp?: string;
   title?: string;
   url?: string;
   description?: string;
@@ -77,6 +77,7 @@ export interface MessagePayload {
 }
 
 export interface ResponderEmbedOptions {
+  title?: string | null;
   minimalMode?: boolean;
   silent?: boolean;
   footer?: string | null;

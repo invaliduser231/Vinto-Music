@@ -37,7 +37,6 @@ export const es: Catalog = {
 
   'errors.guildOnly': 'Este comando solo funciona dentro de una comunidad.',
   'errors.actionRunning': 'Ese comando todavía se está ejecutando. Entrar a un canal de voz puede tardar unos segundos.',
-  'errors.unexpected': 'Algo salió mal al ejecutar ese comando.',
   'errors.unknown': 'Error desconocido',
   'errors.restUnavailable': 'El adaptador REST no está disponible.',
   'errors.noActivePlayer': 'No hay un reproductor activo en este canal.',
@@ -85,7 +84,7 @@ export const es: Catalog = {
   'radio.tuning': 'Sintonizando {track}.',
   'radio.queued': 'Estación en la cola: {track}.',
 
-  'play.usage': 'Uso: {prefix}play <búsqueda>. Empieza la búsqueda con yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: o mc: para buscar en una sola fuente.',
+  'play.usage': '`{prefix}play <búsqueda>`',
   'play.duplicate': 'La canción ya está en la cola (filtro de duplicados activo).',
   'play.noTracksAdded': 'No se agregó ninguna canción.',
   'play.playlistNoneQueued': 'No se agregaron más canciones a la cola.',
@@ -97,7 +96,6 @@ export const es: Catalog = {
   'play.status.deferredInterrupted': 'Transmisión en vivo detenida. Iniciando la reproducción y cargando los datos de la canción...',
   'play.status.deferredPlaylist': 'Playlist en reproducción. Cargando los datos de las canciones...',
   'play.status.deferredPlaylistInterrupted': 'Transmisión en vivo detenida y playlist en reproducción. Cargando los datos de las canciones...',
-  'play.status.added': 'Agregado a la cola: {track}',
   'play.status.addedPlaylist': {
     one: 'Se agregó {count} canción de la playlist.',
     other: 'Se agregaron {count} canciones de la playlist.',
@@ -109,19 +107,19 @@ export const es: Catalog = {
   },
 
   'playnext.usage': 'Uso: {prefix}playnext <búsqueda>',
-  'playnext.queuedNext': 'Sigue en la cola: {track}',
+  'playnext.queuedNext': 'A continuación: {track}',
   'playnext.queuedPlaylist': {
     one: '{count} canción de la playlist al inicio de la cola.',
     other: '{count} canciones de la playlist al inicio de la cola.',
   },
 
-  'search.usage': 'Uso: {prefix}search <búsqueda>. Empieza la búsqueda con yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: o mc: para buscar en una sola fuente.',
+  'search.usage': '`{prefix}search <búsqueda>`',
   'search.noResults': 'No se encontraron resultados.',
   'search.results': 'Resultados',
   'search.pick': 'Elegir',
   'search.pickHint': 'Reacciona con 1-{max} en {seconds}s.',
 
-  'pick.noSelection': 'No hay una búsqueda activa. Usa primero `{prefix}search <búsqueda>`.',
+  'pick.noSelection': 'No hay ninguna búsqueda para elegir.',
   'pick.outOfRange': 'Número fuera de rango. Elige 1-{max}.',
 
   'skip.skipped': 'Canción actual saltada.',
@@ -968,4 +966,12 @@ export const es: Catalog = {
   'search.searching': 'Buscando resultados: **{query}**',
   'search.title': 'Resultados de {query}',
   'lyrics.field': 'Letra',
+  'play.queuedShort': 'En la cola: {track}',
+  'play.position': 'Posición {position}',
+  'play.positionEta': 'Posición {position}, suena {time}',
+  'search.sourceHint': 'Empieza con yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: o mc: para buscar en una sola fuente.',
+  'pick.searchFirst': 'Usa primero `{prefix}search <búsqueda>`.',
+  'errors.unexpectedCommand': '{command} falló por nuestra parte. El error quedó registrado.',
+  'errors.unexpectedHint': 'Si sigue pasando, avísanos en la {support}.',
+  'support.community': 'comunidad de soporte',
 };

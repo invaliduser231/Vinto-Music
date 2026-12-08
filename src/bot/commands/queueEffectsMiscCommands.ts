@@ -361,7 +361,6 @@ function buildLyricsPagePayload(
         { name: ctx.t('common.source'), value: String(source), inline: true },
         { name: ctx.t('lyrics.field'), value: String(pageText) },
       ],
-      timestamp: new Date().toISOString(),
     }],
     allowed_mentions: {
       parse: [],
@@ -895,12 +894,12 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
       const session = getSessionOrThrow(ctx);
 
       const state = session.player.getAudioEffectsState();
-      await ctx.reply.info(ctx.t('effects.title'), [
+      await ctx.reply.info('', [
         { name: ctx.t('effects.filter'), value: state.filterPreset, inline: true },
         { name: ctx.t('effects.eq'), value: state.eqPreset, inline: true },
         { name: ctx.t('effects.tempo'), value: `${state.tempoRatio.toFixed(2)}x`, inline: true },
         { name: ctx.t('effects.pitch'), value: String(state.pitchSemitones), inline: true },
-      ]);
+      ], { title: ctx.t('effects.title') });
     },
   }));
 

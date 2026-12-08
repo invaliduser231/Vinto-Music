@@ -153,9 +153,9 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
       const presetName = String(ctx.args[0] ?? '').trim().toLowerCase();
       if (!presetName) {
-        await ctx.reply.info(ctx.t('mood.title'), [
+        await ctx.reply.info('', [
           { name: ctx.t('common.available'), value: Object.keys(MOOD_PRESETS).join(', ') },
-        ]);
+        ], { title: ctx.t('mood.title') });
         return;
       }
 
@@ -221,12 +221,12 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
       const action = String(ctx.args[0] ?? 'show').toLowerCase();
 
       if (action === 'show') {
-        await ctx.reply.info(ctx.t('queueguard.title'), [
+        await ctx.reply.info('', [
           { name: ctx.t('common.enabled'), value: queueGuard.enabled ? ctx.t('common.on') : ctx.t('common.off'), inline: true },
           { name: ctx.t('queueguard.maxPerWindow'), value: String(queueGuard.maxPerRequesterWindow), inline: true },
           { name: ctx.t('queueguard.windowSize'), value: String(queueGuard.windowSize), inline: true },
           { name: ctx.t('queueguard.maxArtistStreak'), value: String(queueGuard.maxArtistStreak), inline: true },
-        ]);
+        ], { title: ctx.t('queueguard.title') });
         return;
       }
 
@@ -262,7 +262,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
         const lines = templates.map((entry, idx) => `${idx + 1}. ${entry.name} (${entry.tracks.length} tracks)`);
         const pages = chunkLines(lines, 1000);
         if (pages.length === 1) {
-          await ctx.reply.info(ctx.t('template.listTitle'), [{ name: ctx.t('template.field'), value: pages[0] ?? '-' }]);
+          await ctx.reply.info('', [{ name: ctx.t('template.field'), value: pages[0] ?? '-' }], { title: ctx.t('template.listTitle') });
           return;
         }
 
@@ -312,7 +312,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
         const lines = tpl.tracks.map((track, idx) => `${idx + 1}. ${trackLabel(track)}`);
         const pages = chunkLines(lines, 1000);
         if (pages.length === 1) {
-          await ctx.reply.info(ctx.t('template.showTitle', { name: tpl.name }), [{ name: ctx.t('common.tracks'), value: pages[0] ?? '-' }]);
+          await ctx.reply.info('', [{ name: ctx.t('common.tracks'), value: pages[0] ?? '-' }], { title: ctx.t('template.showTitle', { name: tpl.name }) });
           return;
         }
 
@@ -372,7 +372,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
       const lines = top.map((entry, idx) => `${idx + 1}. ${entry.title} (${entry.plays})`);
       const pages = chunkLines(lines, 1000);
       if (pages.length === 1) {
-        await ctx.reply.info(ctx.t('charts.title', { days }), [{ name: ctx.t('common.tracks'), value: pages[0] ?? '-' }]);
+        await ctx.reply.info('', [{ name: ctx.t('common.tracks'), value: pages[0] ?? '-' }], { title: ctx.t('charts.title', { days }) });
         return;
       }
 
@@ -398,10 +398,10 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
       if (action === 'show') {
         const cfg = await library.getGuildFeatureConfig(ctx.guildId);
         const state = await library.getRecapState(ctx.guildId);
-        await ctx.reply.info(ctx.t('recap.statusTitle'), [
+        await ctx.reply.info('', [
           { name: ctx.t('recap.channel'), value: cfg.recapChannelId ? `<#${cfg.recapChannelId}>` : ctx.t('common.disabledLower') },
           { name: ctx.t('recap.lastSent'), value: state.lastWeeklyRecapAt ? String(state.lastWeeklyRecapAt) : ctx.t('recap.never') },
-        ]);
+        ], { title: ctx.t('recap.statusTitle') });
         return;
       }
 
@@ -415,11 +415,11 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
           recap.topRequesters.slice(0, 5).map((entry, idx) => `${idx + 1}. <@${entry.userId}> (${entry.plays})`),
           1000
         )[0] || ctx.t('common.noData');
-        await ctx.reply.info(ctx.t('recap.previewTitle'), [
+        await ctx.reply.info('', [
           { name: ctx.t('recap.totalPlays'), value: String(recap.playCount), inline: true },
           { name: ctx.t('recap.topTracks'), value: tracks },
           { name: ctx.t('recap.topRequesters'), value: req },
-        ]);
+        ], { title: ctx.t('recap.previewTitle') });
         return;
       }
 
@@ -459,9 +459,9 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
           await ctx.reply.warning(ctx.t('voiceprofile.none'));
           return;
         }
-        await ctx.reply.info(ctx.t('voiceprofile.title', { channel: `<#${targetChannel}>` }), [
+        await ctx.reply.info('', [
           { name: ctx.t('voiceprofile.mood'), value: profile.moodPreset ?? ctx.t('common.noneLower'), inline: true },
-        ]);
+        ], { title: ctx.t('voiceprofile.title', { channel: `<#${targetChannel}>` }) });
         return;
       }
 
@@ -500,12 +500,12 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
       if (!userId) throw new ValidationError(ctx.t('errors.userIdUnresolved'));
       const profile = await library.getUserProfile(userId, ctx.guildId);
       const stats = profile.guildStats ?? { plays: 0, skips: 0, favorites: 0, score: 0 };
-      await ctx.reply.info(ctx.t('reputation.title', { user: `<@${userId}>` }), [
+      await ctx.reply.info('', [
         { name: ctx.t('reputation.score'), value: String(stats.score ?? 0), inline: true },
         { name: ctx.t('reputation.plays'), value: String(stats.plays ?? 0), inline: true },
         { name: ctx.t('reputation.skips'), value: String(stats.skips ?? 0), inline: true },
         { name: ctx.t('reputation.favorites'), value: String(stats.favorites ?? 0), inline: true },
-      ]);
+      ], { title: ctx.t('reputation.title', { user: `<@${userId}>` }) });
     },
   }));
 
@@ -519,9 +519,9 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
       const userId = parseUserId(ctx.args[0], ctx.authorId);
       if (!userId) throw new ValidationError(ctx.t('errors.userIdUnresolved'));
       const profile = await library.getUserProfile(userId, ctx.guildId);
-      await ctx.reply.info(ctx.t('taste.title', { user: `<@${userId}>` }), [
+      await ctx.reply.info('', [
         { name: ctx.t('taste.topTerms'), value: formatTaste(ctx.t, profile.taste) },
-      ]);
+      ], { title: ctx.t('taste.title', { user: `<@${userId}>` }) });
     },
   }));
 
@@ -612,12 +612,12 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
       }
 
       if (action === 'status') {
-        await ctx.reply.info(ctx.t('party.statusTitle'), [
+        await ctx.reply.info('', [
           { name: ctx.t('party.teamA'), value: ctx.t('party.points', { count: state.scores.a }), inline: true },
           { name: ctx.t('party.teamB'), value: ctx.t('party.points', { count: state.scores.b }), inline: true },
           { name: ctx.t('party.membersA'), value: `${state.teams.a}`, inline: true },
           { name: ctx.t('party.membersB'), value: `${state.teams.b}`, inline: true },
-        ]);
+        ], { title: ctx.t('party.statusTitle') });
         return;
       }
 
@@ -666,12 +666,12 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
           tracks: resolved,
           createdAt: Date.now(),
         });
-        await ctx.reply.info(ctx.t('import.previewTitle'), [
+        await ctx.reply.info('', [
           { name: ctx.t('import.template'), value: templateName, inline: true },
           { name: ctx.t('import.resolved'), value: String(resolved.length), inline: true },
           { name: ctx.t('import.conflicts'), value: String(conflictCount), inline: true },
           { name: ctx.t('import.next'), value: ctx.t('import.nextHint', { prefix: ctx.prefix }) },
-        ]);
+        ], { title: ctx.t('import.previewTitle') });
         return;
       }
 
