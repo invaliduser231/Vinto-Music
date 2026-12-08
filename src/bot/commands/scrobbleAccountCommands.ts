@@ -1,6 +1,6 @@
 import { ValidationError } from '../../core/errors.ts';
 import { createCommand } from './commandHelpers.ts';
-import { buildInfoPayload } from './responseUtils.ts';
+import { buildInfoPayload, buildStatusPayload } from './responseUtils.ts';
 import { relativeTimestamp } from '../fluxerMarkdown.ts';
 import { LastFmApiError } from '../../integrations/lastfm/LastFmClient.ts';
 import {
@@ -144,9 +144,7 @@ async function handleListenBrainzConnect(ctx: CommandContextLike, rawToken: stri
 
   if (ctx.guildId) {
     if (rawToken) {
-      const messageId = String(ctx.message?.id ?? '').trim();
-      if (messageId) await ctx.rest?.deleteMessage?.(ctx.channelId, messageId)?.catch(() => null);
-      await ctx.reply.warning(ctx.t('listenbrainz.tokenInChannel'));
+      await warnAboutTokenInChannel(ctx, userId);
       return;
     }
 
@@ -181,6 +179,24 @@ async function handleListenBrainzConnect(ctx: CommandContextLike, rawToken: stri
 
   await listenbrainz.accounts.link(userId, userName, token);
   await ctx.reply.success(ctx.t('scrobble.connected', { service: LISTENBRAINZ_LABEL, user: userName }));
+}
+
+async function warnAboutTokenInChannel(ctx: CommandContextLike, userId: string): Promise<void> {
+  const text = ctx.t('listenbrainz.tokenInChannel');
+  const messageId = String(ctx.message?.id ?? '').trim();
+  const deleted = Boolean(messageId && ctx.rest?.deleteMessage)
+    && await Promise.resolve(ctx.rest!.deleteMessage!(ctx.channelId, messageId)).then(() => true, () => false);
+  if (!deleted || !ctx.rest?.sendMessage) {
+    await ctx.reply.warning(text);
+    return;
+  }
+
+  const payload = buildStatusPayload(ctx, 'warning', text);
+  await ctx.rest.sendMessage(ctx.channelId, {
+    ...payload,
+    content: [`<@${userId}>`, payload.content].filter(Boolean).join('\n'),
+    allowed_mentions: { parse: [], users: [userId], roles: [], replied_user: false },
+  }).catch(() => null);
 }
 
 async function sendListenBrainzDm(ctx: CommandContextLike, userId: string): Promise<boolean> {

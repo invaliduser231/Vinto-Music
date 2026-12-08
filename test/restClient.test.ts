@@ -496,6 +496,53 @@ test('route bucket counts rejected requests and paces concurrent bursts', async 
   }
 });
 
+test('sendMessage resends without the reference when the reply target was deleted', async () => {
+  const originalFetch = global.fetch;
+  const bodies: Array<Record<string, unknown>> = [];
+
+  global.fetch = async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    bodies.push(body);
+    if (body.message_reference) {
+      return jsonResponse({ code: 'UNKNOWN_MESSAGE', message: 'Unknown message' }, { status: 404 });
+    }
+    return jsonResponse({ id: 'message-2' }, { status: 200 });
+  };
+
+  try {
+    const rest = new RestClient({ token: 'test-token', base: 'https://api.fluxer.app/v1', maxRetries: 1 });
+    const sent = await rest.sendMessage('channel-1', {
+      content: 'Added to queue',
+      message_reference: { message_id: 'gone' },
+    }) as { id: string };
+
+    assert.equal(sent.id, 'message-2');
+    assert.equal(bodies.length, 2);
+    assert.equal(bodies[1]?.message_reference, undefined);
+    assert.notEqual(bodies[1]?.nonce, bodies[0]?.nonce);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('sendMessage does not retry an unknown channel or a send without a reference', async () => {
+  const originalFetch = global.fetch;
+  let calls = 0;
+
+  global.fetch = async () => {
+    calls += 1;
+    return jsonResponse({ code: 'UNKNOWN_CHANNEL', message: 'Unknown channel' }, { status: 404 });
+  };
+
+  try {
+    const rest = new RestClient({ token: 'test-token', base: 'https://api.fluxer.app/v1', maxRetries: 1 });
+    await assert.rejects(() => rest.sendMessage('channel-1', { content: 'x', message_reference: { message_id: 'm' } }));
+    assert.equal(calls, 1);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('sendMessage blocks every mention unless the caller sets allowed_mentions', async () => {
   const originalFetch = global.fetch;
   const bodies: Array<Record<string, unknown>> = [];

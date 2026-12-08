@@ -260,6 +260,18 @@ function hasMessageNonce(body: MessagePayload): boolean {
   return body.nonce != null && String(body.nonce) !== '';
 }
 
+function isMissingReplyTargetError(error: unknown, body: MessagePayload): boolean {
+  if (!(error instanceof RestError) || error.status !== 404 || !body.message_reference) return false;
+  const code = isRecord(error.details) ? String(error.details.code ?? '').toUpperCase() : '';
+  return code === 'UNKNOWN_MESSAGE' || (!code && error.message.toUpperCase().includes('UNKNOWN_MESSAGE'));
+}
+
+function withoutReplyReference(body: MessagePayload): MessagePayload {
+  const next: MessagePayload = { ...body, nonce: buildMessageNonce() };
+  delete next.message_reference;
+  return next;
+}
+
 function defaultAllowedMentions(): AllowedMentions {
   return { parse: [], users: [], roles: [], replied_user: false };
 }
@@ -695,7 +707,16 @@ export class RestClient {
 
   async sendMessage(channelId: string, payload: MessagePayload | string) {
     const body = normalizeMessagePayload(payload);
+    try {
+      return await this._postMessage(channelId, body);
+    } catch (err) {
+      if (!isMissingReplyTargetError(err, body)) throw err;
+      this.logger?.debug?.('Reply target no longer exists, sending without a reference', { channelId });
+      return this._postMessage(channelId, withoutReplyReference(body));
+    }
+  }
 
+  async _postMessage(channelId: string, body: MessagePayload) {
     try {
       return await this.request('POST', `/channels/${channelId}/messages`, {
         body,
@@ -749,22 +770,31 @@ export class RestClient {
         nonce: rawPayload.nonce ?? buildMessageNonce(),
         allowed_mentions: rawPayload.allowed_mentions ?? defaultAllowedMentions(),
       };
-    const form = new FormData();
-    form.set('payload_json', JSON.stringify({
-      ...body,
-      attachments: [{
-        id: 0,
-        filename: file.filename,
-        ...(file.contentType ? { content_type: file.contentType } : {}),
-        ...(file.description ? { description: file.description } : {}),
-      }],
-    }));
-    form.set('files[0]', new Blob([new Uint8Array(file.data)], { type: file.contentType }), file.filename);
+    const post = (messageBody: MessagePayload) => {
+      const form = new FormData();
+      form.set('payload_json', JSON.stringify({
+        ...messageBody,
+        attachments: [{
+          id: 0,
+          filename: file.filename,
+          ...(file.contentType ? { content_type: file.contentType } : {}),
+          ...(file.description ? { description: file.description } : {}),
+        }],
+      }));
+      form.set('files[0]', new Blob([new Uint8Array(file.data)], { type: file.contentType }), file.filename);
+      return this.request('POST', path, {
+        body: form,
+        retryUnsafe: hasMessageNonce(messageBody),
+      });
+    };
 
-    return this.request('POST', path, {
-      body: form,
-      retryUnsafe: hasMessageNonce(body),
-    });
+    try {
+      return await post(body);
+    } catch (err) {
+      if (!isMissingReplyTargetError(err, body)) throw err;
+      this.logger?.debug?.('Reply target no longer exists, sending without a reference', { channelId });
+      return post(withoutReplyReference(body));
+    }
   }
 
   async editMessage(channelId: string, messageId: string, payload: MessagePayload | string) {

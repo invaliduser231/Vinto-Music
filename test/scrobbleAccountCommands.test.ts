@@ -148,13 +148,32 @@ async function run(name: string, context: unknown) {
 
 test('a listenbrainz token posted in a channel is deleted and never stored', async () => {
   const listenbrainz = createListenBrainz();
-  const { context, replies, deleted } = createContext({ args: ['connect', TOKEN], listenbrainz });
+  const { context, replies, deleted, directMessages } = createContext({ args: ['connect', TOKEN], listenbrainz });
 
   await run('listenbrainz', context);
 
   assert.deepEqual(deleted, ['text-1:message-1']);
   assert.equal(listenbrainz.validated.length, 0);
   assert.equal(listenbrainz.accounts.linked.size, 0);
+  assert.equal(replies.length, 0);
+  assert.equal(directMessages.length, 1);
+  const warning = directMessages[0]?.payload as { message_reference?: unknown; content?: string; allowed_mentions?: { users?: string[] } };
+  assert.equal(directMessages[0]?.channelId, 'text-1');
+  assert.equal(warning.message_reference, undefined);
+  assert.match(String(warning.content), new RegExp(`<@${AUTHOR_ID}>`));
+  assert.deepEqual(warning.allowed_mentions?.users, [AUTHOR_ID]);
+});
+
+test('a listenbrainz token that could not be deleted gets a normal reply', async () => {
+  const listenbrainz = createListenBrainz();
+  const { context, replies, directMessages } = createContext({ args: ['connect', TOKEN], listenbrainz });
+  context.rest.deleteMessage = async () => {
+    throw new Error('missing permissions');
+  };
+
+  await run('listenbrainz', context);
+
+  assert.equal(directMessages.length, 0);
   assert.equal(replies[0]?.kind, 'warning');
 });
 
