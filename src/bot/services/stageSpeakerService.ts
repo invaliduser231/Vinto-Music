@@ -38,6 +38,7 @@ interface StageSpeakerServiceOptions {
   botUserId?: string | null;
   onNeedsSpeaker?: (guildId: string, channelId: string) => Promise<void> | void;
   onStageChannel?: (guildId: string, channelId: string, active: boolean) => void;
+  beforePromote?: (guildId: string, channelId: string) => Promise<boolean>;
   logger?: LoggerLike | undefined;
 }
 
@@ -65,6 +66,7 @@ export class StageSpeakerService {
   botUserId: string | null;
   onNeedsSpeaker: StageSpeakerServiceOptions['onNeedsSpeaker'];
   onStageChannel: StageSpeakerServiceOptions['onStageChannel'];
+  beforePromote: StageSpeakerServiceOptions['beforePromote'];
   logger: LoggerLike | undefined;
 
   private handled: Set<string>;
@@ -81,6 +83,7 @@ export class StageSpeakerService {
     this.botUserId = options.botUserId ? String(options.botUserId) : null;
     this.onNeedsSpeaker = options.onNeedsSpeaker;
     this.onStageChannel = options.onStageChannel;
+    this.beforePromote = options.beforePromote;
     this.logger = options.logger ?? undefined;
     this.handled = new Set();
     this.latest = new Map();
@@ -300,6 +303,13 @@ export class StageSpeakerService {
     const key = keyOf(guildId, channelId);
     if (this.handled.has(key)) return;
     this.handled.add(key);
+
+    if (await this.beforePromote?.(guildId, channelId).catch(() => false)) {
+      if (await this._waitForSpeakerEcho(key)) {
+        this.logger?.info?.('Started the stage and became speaker', { guildId, channelId });
+        return;
+      }
+    }
 
     try {
       await this.rest.modifyCurrentVoiceState(guildId, { channel_id: channelId, suppress: false });

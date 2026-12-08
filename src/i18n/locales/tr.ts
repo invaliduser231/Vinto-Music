@@ -725,6 +725,7 @@ export const tr: Catalog = {
   'stage.needsSpeaker': '{channel} kanalına dinleyici olarak katıldım. Bir sahne moderatörü beni konuşmaya davet edebilir ya da kendi kendime çalmaya başlayabilmem için bana Sahneyi Yönet iznini verebilir.',
   'stage.notSpeaker': 'Bu sahnede kimse beni zamanında konuşmacı yapmadı, bu yüzden ayrıldım. Bana Sahneyi Yönet iznini ver ya da katıldıktan hemen sonra beni konuşmaya davet et.',
   'stage.audienceNoControl': '{channel} kanalında dinleyicisin. Sahnede müziği yalnızca konuşmacılar ve sahne moderatörleri yönetebilir.',
+  'stage.radioTopic': 'Vinto ile müzik',
   'vote.unavailable': 'Oy durumu şu anda alınamıyor, bu yüzden ayrıcalık uygulanmıyor.',
   'vote.perk.playlistTracks': 'Çalma listesi içe aktarma sınırı',
   'vote.perk.searchResults': 'Arama sonuçları',

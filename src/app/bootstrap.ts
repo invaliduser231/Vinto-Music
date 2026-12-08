@@ -17,6 +17,7 @@ import { MusicLibraryStore } from '../bot/services/musicLibraryStore.ts';
 import { PermissionService } from '../bot/services/permissionService.ts';
 import { VoteService } from '../bot/services/voteService.ts';
 import { VoteReminderService } from '../bot/services/voteReminderService.ts';
+import { StageRadioService } from '../bot/services/stageRadioService.ts';
 import { StageSpeakerService } from '../bot/services/stageSpeakerService.ts';
 import { createTranslator, resolveLocale } from '../i18n/index.ts';
 import { MongoVoterStore } from '../bot/services/voterStore.ts';
@@ -592,21 +593,50 @@ export async function startApp() {
       logger: logger.child('vote-reminder'),
     })
     : null;
+  const guildTranslator = async (guildId: string) => {
+    const guildConfig = await guildConfigs.get(guildId).catch(() => null);
+    return createTranslator(resolveLocale({
+      guildLocale: guildConfig?.settings?.language ?? null,
+      fallbackLocale: config.defaultLanguage,
+    }));
+  };
+  const stageSessionFor = (guildId: string, channelId: string) => sessions.listByGuild(guildId).find((entry) => (
+    entry.connection?.channelId === channelId || entry.targetVoiceChannelId === channelId
+  ));
+  const stageRadio = new StageRadioService({
+    rest,
+    logger: logger.child('stage-radio'),
+    isEnabled: async (guildId) => (await guildConfigs.get(guildId).catch(() => null))?.settings?.stageRadioEnabled !== false,
+    canModerate: (guildId, channelId) => permissions.canBotModerateStage(guildId, channelId),
+    initialTopic: async (guildId, channelId) => {
+      const player = stageSessionFor(guildId, channelId)?.player;
+      const pending = Array.isArray(player?.pendingTracks) ? player.pendingTracks : [];
+      const title = (player?.currentTrack as { title?: unknown } | null | undefined)?.title
+        ?? (pending[0] as { title?: unknown } | undefined)?.title;
+      return String(title ?? '').trim() || (await guildTranslator(guildId))('stage.radioTopic');
+    },
+  });
+  stageRadio.register(gateway);
+  sessions.on('trackStart', (payload: { session?: { guildId?: string | null; connection?: { channelId?: string | null } | null } | null; track?: { title?: unknown } | null } | undefined) => {
+    const guildId = String(payload?.session?.guildId ?? '');
+    const channelId = String(payload?.session?.connection?.channelId ?? '');
+    if (guildId && channelId) stageRadio.updateTopic(guildId, channelId, payload?.track?.title);
+  });
+
   const stageSpeaker = new StageSpeakerService({
     rest,
     logger: logger.child('stage'),
-    onStageChannel: (guildId, channelId, active) => voiceStateStore.setStageChannel(guildId, channelId, active),
+    beforePromote: (guildId, channelId) => stageRadio.ensureLive(guildId, channelId),
+    onStageChannel: (guildId, channelId, active) => {
+      voiceStateStore.setStageChannel(guildId, channelId, active);
+      gateway.subscribeStageAudience(guildId, active ? channelId : null);
+      if (!active) stageRadio.forget(guildId, channelId);
+    },
     onNeedsSpeaker: async (guildId, channelId) => {
-      const session = sessions.listByGuild(guildId).find((entry) => (
-        entry.connection?.channelId === channelId || entry.targetVoiceChannelId === channelId
-      ));
+      const session = stageSessionFor(guildId, channelId);
       const textChannelId = session?.settings?.musicLogChannelId ?? session?.textChannelId ?? null;
       if (!textChannelId) return;
-      const guildConfig = await guildConfigs.get(guildId).catch(() => null);
-      const t = createTranslator(resolveLocale({
-        guildLocale: guildConfig?.settings?.language ?? null,
-        fallbackLocale: config.defaultLanguage,
-      }));
+      const t = await guildTranslator(guildId);
       await rest.sendMessage(textChannelId, {
         content: t('stage.needsSpeaker', { channel: `<#${channelId}>` }),
         allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },

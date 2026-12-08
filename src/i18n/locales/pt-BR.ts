@@ -725,6 +725,7 @@ export const ptBR: Catalog = {
   'stage.needsSpeaker': 'Entrei em {channel} como ouvinte. Um moderador do palco pode me convidar para falar ou me dar a permissão Moderar palco para eu começar sozinho.',
   'stage.notSpeaker': 'Ninguém me tornou orador neste palco a tempo, então saí. Me dê a permissão Moderar palco ou me convide para falar logo depois que eu entrar.',
   'stage.audienceNoControl': 'Você está na plateia de {channel}. Em um palco, só oradores e moderadores do palco controlam a música.',
+  'stage.radioTopic': 'Música com o Vinto',
   'vote.unavailable': 'O status de voto não está disponível agora, então nenhuma vantagem se aplica.',
   'vote.perk.playlistTracks': 'Limite de importação de playlist',
   'vote.perk.searchResults': 'Resultados de busca',

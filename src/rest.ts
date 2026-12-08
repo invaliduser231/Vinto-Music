@@ -450,6 +450,18 @@ export class RestClient {
     });
   }
 
+  async getStageInstance(channelId: string) {
+    return this.request('GET', `/stage-instances/${channelId}`);
+  }
+
+  async createStageInstance(body: { channel_id: string; topic: string }) {
+    return this.request('POST', '/stage-instances', { body, retryUnsafe: false });
+  }
+
+  async modifyStageInstance(channelId: string, body: { topic: string }) {
+    return this.request('PATCH', `/stage-instances/${channelId}`, { body });
+  }
+
   async getVoiceState(guildId: string, userId: string) {
     return this.request('GET', `/guilds/${guildId}/voice-states/${userId}`);
   }
