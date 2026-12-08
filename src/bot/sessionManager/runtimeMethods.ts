@@ -490,9 +490,15 @@ export const runtimeMethods: RuntimeMethods & ThisType<SessionManager> = {
     session.targetVoiceChannelId = voiceChannelId;
     if (session.sessionId === nextSessionId) return session;
 
-    this.sessions.delete(session.sessionId!);
+    const previousSessionId = session.sessionId!;
+    this.sessions.delete(previousSessionId);
     session.sessionId = nextSessionId;
     this.sessions.set(session.sessionId, session);
+    const listeners = this.playerSessionListeners.get(previousSessionId);
+    if (listeners) {
+      this.playerSessionListeners.delete(previousSessionId);
+      this.playerSessionListeners.set(nextSessionId, listeners);
+    }
     return session;
   },
 

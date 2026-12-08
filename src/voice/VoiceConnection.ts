@@ -6,6 +6,7 @@ import {
   LocalAudioTrack,
   Room,
   RoomEvent,
+  type RoomOptions,
   TrackKind,
   TrackPublishOptions,
   TrackSource,
@@ -186,6 +187,12 @@ export class VoiceConnection {
   earrapeProfileStore: EarrapeProfileStoreLike | null;
   onAudioPumpFatalError: (() => void) | null;
   onReconnected: (() => void) | null;
+  onMoved: ((channelId: string, previousChannelId: string | null) => void) | null;
+  _grantListener: ((data: GatewayEventPayload) => void) | null;
+  _grantSwap: Promise<void> | null;
+  _pendingGrant: VoiceServerUpdate | null;
+  _activeGrantToken: string | null;
+  _rejoinAfterGrantSwap: string | null;
   onReconnectFailed: ((lastError: unknown, channelId: string) => void) | null;
   autoReconnectEnabled: boolean;
   _hasConnectedBefore: boolean;
@@ -241,6 +248,12 @@ export class VoiceConnection {
     this.participantAudioStates = new Map();
     this.onAudioPumpFatalError = null;
     this.onReconnected = null;
+    this.onMoved = null;
+    this._grantListener = null;
+    this._grantSwap = null;
+    this._pendingGrant = null;
+    this._activeGrantToken = null;
+    this._rejoinAfterGrantSwap = null;
     this.onReconnectFailed = null;
     this.autoReconnectEnabled = options.autoReconnectEnabled !== false;
     this._hasConnectedBefore = false;
@@ -423,6 +436,7 @@ export class VoiceConnection {
   }
 
   async _connect(channelId: string) {
+    this._stopListeningForGrants();
     const p2pRefusal = p2pJoinRefusal(this.p2pChannelState?.(channelId));
     if (p2pRefusal) {
       this.logger?.warn?.('Skipped a voice join into a peer-to-peer channel', {
@@ -476,10 +490,8 @@ export class VoiceConnection {
     this.gateway.on('VOICE_SERVER_UPDATE', onLaterGrant);
 
     try {
-      await room.connect(roomUrl, token, {
-        autoSubscribe: this.earrapeProtectionEnabled,
-        dynacast: false,
-      });
+      await room.connect(roomUrl, token, this._roomOptions(update));
+      this._activeGrantToken = token;
       this.channelId = channelId;
       const speaker = this.awaitSpeaker ? await this.awaitSpeaker(channelId) : true;
       if (!speaker) throw new Error(STAGE_SPEAKER_TIMEOUT_MESSAGE);
@@ -494,6 +506,7 @@ export class VoiceConnection {
       this.gateway.off('VOICE_SERVER_UPDATE', onLaterGrant);
     }
 
+    this._listenForGrants();
     const wasConnectedBefore = this._hasConnectedBefore;
     this._hasConnectedBefore = true;
 
@@ -540,6 +553,9 @@ export class VoiceConnection {
 
   async disconnect() {
     this._cancelAutoReconnect();
+    this._stopListeningForGrants();
+    this._pendingGrant = null;
+    this._rejoinAfterGrantSwap = null;
     this._clearSelfMuteTimer();
     this._stopAudioPump();
     this._stopRemoteAudioMonitoring();
@@ -569,6 +585,15 @@ export class VoiceConnection {
     for (let waited = 0; promoted && !laterGrants.length && waited < 3_000; waited += 50) await new Promise((resolve) => setTimeout(resolve, 50));
     if (initial.shard == null && !laterGrants.length) return;
     const grant = laterGrants.at(-1) ?? await this._waitForVoiceServer(channelId);
+    await this._swapRoom(grant);
+    this.logger?.info?.('Moved to the main stage room', { guildId: this.guildId, channelId });
+  }
+
+  _roomOptions(_grant: VoiceServerUpdate): RoomOptions {
+    return { autoSubscribe: this.earrapeProtectionEnabled, dynacast: false };
+  }
+
+  async _swapRoom(grant: VoiceServerUpdate, beforeTeardown: (() => Promise<void>) | null = null) {
     if (!grant.endpoint || !grant.token) throw new Error('Voice server response is missing endpoint or token.');
 
     const previous = this.room;
@@ -578,7 +603,8 @@ export class VoiceConnection {
     this.room = room;
     this._attachRoomListeners(room);
     try {
-      await room.connect(toVoiceRoomUrl(grant.endpoint), grant.token, { autoSubscribe: this.earrapeProtectionEnabled, dynacast: false });
+      await room.connect(toVoiceRoomUrl(grant.endpoint), grant.token, this._roomOptions(grant));
+      await beforeTeardown?.();
     } finally {
       await previous?.disconnect?.().catch(() => null);
       this._detachRoomFfiListener(previous);
@@ -587,7 +613,110 @@ export class VoiceConnection {
       previous?.removeAllListeners?.();
     }
     this.connectionId = grant.connection_id ?? this.connectionId;
-    this.logger?.info?.('Moved to the main stage room', { guildId: this.guildId, channelId });
+    this._activeGrantToken = grant.token;
+  }
+
+  _listenForGrants() {
+    this._stopListeningForGrants();
+    const listener = (data: GatewayEventPayload) => this._onGrant(data);
+    this._grantListener = listener;
+    this.gateway.on('VOICE_SERVER_UPDATE', listener);
+  }
+
+  _stopListeningForGrants() {
+    if (!this._grantListener) return;
+    this.gateway.off('VOICE_SERVER_UPDATE', this._grantListener);
+    this._grantListener = null;
+  }
+
+  _onGrant(data: VoiceServerUpdate) {
+    if (data?.guild_id !== this.guildId) return;
+    const connectionId = String(data.connection_id ?? '').trim();
+    if (!connectionId || connectionId !== this.connectionId) return;
+    if (!this.room || this._reconnectInProgress) return;
+    if (this.connectingPromise && this.connectingPromise !== this._grantSwap) return;
+    if (data.token && data.token === this._activeGrantToken) return;
+
+    this._pendingGrant = data;
+    if (this._grantSwap) return;
+    const swap: Promise<void> = this._followGrants().finally(() => {
+      if (this.connectingPromise === swap) this.connectingPromise = null;
+      this._grantSwap = null;
+      const rejoin = this._rejoinAfterGrantSwap;
+      this._rejoinAfterGrantSwap = null;
+      if (rejoin && this.autoReconnectEnabled) void this._runAutoReconnect(rejoin);
+    });
+    this._grantSwap = swap;
+    this.connectingPromise = swap;
+  }
+
+  async _followGrants() {
+    while (this._pendingGrant) {
+      const grant = this._pendingGrant;
+      this._pendingGrant = null;
+      await this._followGrant(grant);
+    }
+  }
+
+  followMove(channelId: string) {
+    const next = String(channelId ?? '').trim();
+    const previous = this.channelId;
+    if (!next || next === previous) return;
+    this.channelId = next;
+    try {
+      this.onMoved?.(next, previous);
+    } catch (err) {
+      this.logger?.warn?.('Voice move handler threw', {
+        guildId: this.guildId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async _followGrant(grant: VoiceServerUpdate) {
+    const previousChannelId = this.channelId;
+    const channelId = String(grant.channel_id ?? '').trim() || previousChannelId;
+    if (!grant.endpoint || !grant.token) {
+      this.logger?.warn?.('Ignored a voice grant without a LiveKit endpoint', { guildId: this.guildId, channelId });
+      return;
+    }
+    if (channelId) this.followMove(channelId);
+
+    let previousTrack: LocalAudioTrack | null = null;
+    try {
+      await this._swapRoom(grant, async () => {
+        previousTrack = await this._moveAudioTrack();
+      });
+      await (previousTrack as LocalAudioTrack | null)?.close(false).catch(() => null);
+      await this._ensureAudioTrack();
+      this._syncVoiceDeafState();
+      this.logger?.info?.('Followed a new voice grant', {
+        guildId: this.guildId,
+        channelId,
+        previousChannelId,
+        moved: channelId !== previousChannelId,
+      });
+    } catch (err) {
+      this.logger?.warn?.('Following a new voice grant failed, rejoining', {
+        guildId: this.guildId,
+        channelId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      this._pendingGrant = null;
+      if (channelId) this._rejoinAfterGrantSwap = channelId;
+    }
+  }
+
+  async _moveAudioTrack(): Promise<LocalAudioTrack | null> {
+    const source = this.audioSource;
+    const participant = this.room?.localParticipant;
+    if (!source || !participant) return null;
+    const previousTrack = this.audioTrack;
+    this.audioTrack = LocalAudioTrack.createAudioTrack('music', source);
+    this.audioTrackSid = null;
+    const publication = await participant.publishTrack(this.audioTrack, this._trackPublishOptions());
+    this.audioTrackSid = String(publication?.sid ?? '') || null;
+    return previousTrack;
   }
 
   _createRoom(): Room {
@@ -650,6 +779,7 @@ export class VoiceConnection {
     this._reconnectToken += 1;
     const token = this._reconnectToken;
     this._reconnectInProgress = true;
+    this._stopListeningForGrants();
 
     this._stopAudioPump();
     this._stopRemoteAudioMonitoring();
@@ -1391,7 +1521,13 @@ export class VoiceConnection {
     this.audioSource = new AudioSource(SAMPLE_RATE, CHANNELS, MAX_QUEUE_MS);
     this.audioTrack = LocalAudioTrack.createAudioTrack('music', this.audioSource);
 
-    const options = new TrackPublishOptions({
+    const publication = await participant.publishTrack(this.audioTrack, this._trackPublishOptions());
+    this.audioTrackSid = String(publication?.sid ?? '') || null;
+    this._logAudioFeatures(publication);
+  }
+
+  _trackPublishOptions(): TrackPublishOptions {
+    return new TrackPublishOptions({
       source: TrackSource.SOURCE_MICROPHONE,
       dtx: false,
       red: false,
@@ -1399,10 +1535,6 @@ export class VoiceConnection {
         maxBitrate: BigInt(this.voiceMaxBitrate),
       },
     });
-
-    const publication = await participant.publishTrack(this.audioTrack, options);
-    this.audioTrackSid = String(publication?.sid ?? '') || null;
-    this._logAudioFeatures(publication);
   }
 
   _logAudioFeatures(publication: unknown) {

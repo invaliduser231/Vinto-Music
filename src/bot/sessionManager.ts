@@ -562,13 +562,58 @@ export class SessionManager extends EventEmitter {
       const channelId = toChannelId(session.connection?.channelId);
       if (!channelId) continue;
       if (isBot) {
-        if (change.channelId !== channelId) continue;
+        if (change.channelId && change.channelId !== channelId && this._isOwnVoiceConnection(session, change.connectionId)) {
+          session.connection.followMove?.(change.channelId);
+        } else if (change.channelId !== channelId) {
+          continue;
+        }
         this._applyAutoPause(session, change.mute);
         continue;
       }
       if (change.channelId !== channelId && change.previousChannelId !== channelId) continue;
       this._applyAutoPause(session);
     }
+  }
+
+  _isOwnVoiceConnection(session: Session, connectionId: string | null | undefined): boolean {
+    const id = String(connectionId ?? '').trim();
+    return Boolean(id && session.connection?.connectionId === id);
+  }
+
+  _followVoiceMove(session: Session, channelId: string, previousChannelId: string | null): void {
+    if (!this._hasSessionInstance(session)) return;
+    const guildId = session.guildId;
+    const occupied = this.listByGuild(guildId).some((other) => other !== session && (
+      toChannelId(other.connection?.channelId) === channelId || toChannelId(other.targetVoiceChannelId) === channelId
+    ));
+    if (occupied) {
+      this.logger?.warn?.('Bot was moved into a channel that already has a session, closing the moved one', {
+        guildId,
+        channelId,
+        previousChannelId,
+      });
+      this.destroy(guildId, 'moved_into_busy_channel', { sessionId: session.sessionId! }).catch(() => null);
+      return;
+    }
+
+    this.logger?.info?.('Bot was moved to another voice channel, following', {
+      guildId,
+      channelId,
+      previousChannelId,
+      stayInVoice: session.settings?.stayInVoiceEnabled === true,
+    });
+    this.adoptVoiceChannel(session, channelId);
+    if (previousChannelId) {
+      this.library?.deleteSessionSnapshot?.(guildId, previousChannelId)?.catch?.(() => null);
+    }
+    this.markSnapshotDirty(session, true);
+    this.syncPersistentVoiceState(guildId).catch((err) => {
+      this.logger?.debug?.('Failed to sync persistent voice state after a voice move', {
+        guildId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+    this._applyAutoPause(session);
   }
 
   _applyAutoPause(session: Session, botMuted: boolean | null = null): void {
@@ -848,6 +893,10 @@ export class SessionManager extends EventEmitter {
     player.on('trackEnd', playerListeners.trackEnd);
     player.on('trackError', playerListeners.trackError);
     player.on('queueEmpty', playerListeners.queueEmpty);
+
+    connection.onMoved = (movedChannelId: string, previousChannelId: string | null) => {
+      this._followVoiceMove(session, movedChannelId, previousChannelId);
+    };
 
     connection.onReconnectFailed = (lastError: unknown, failedChannelId: string) => {
       if (!this._hasSessionInstance(session)) return;

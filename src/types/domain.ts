@@ -179,6 +179,9 @@ export interface VoiceConnectionLike {
   pauseAudio?: () => unknown;
   resumeAudio?: () => unknown;
   setSelfMute?: (muted: boolean) => void;
+  connectionId?: string | null;
+  followMove?: (channelId: string) => void;
+  onMoved?: ((channelId: string, previousChannelId: string | null) => void) | null;
   setEarrapeProtectionEnabled?: (enabled: unknown) => void;
   setBotUserId?: (botUserId: unknown) => void;
   setEarrapeDetectionHandler?: (handler: ((event: unknown) => Promise<unknown> | unknown) | null | undefined) => void;
