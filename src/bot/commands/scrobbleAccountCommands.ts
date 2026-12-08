@@ -148,10 +148,12 @@ async function handleListenBrainzConnect(ctx: CommandContextLike, rawToken: stri
       return;
     }
 
-    const sent = await sendListenBrainzDm(ctx, userId);
-    await (sent
-      ? ctx.reply.success(ctx.t('listenbrainz.dmSent'))
-      : ctx.reply.warning(ctx.t('listenbrainz.dmFailed')));
+    const outcome = await sendListenBrainzDm(ctx, userId);
+    if (outcome === 'sent') {
+      await ctx.reply.success(ctx.t('listenbrainz.dmSent'));
+      return;
+    }
+    await ctx.reply.warning(ctx.t(outcome === 'blocked' ? 'listenbrainz.dmBlocked' : 'listenbrainz.dmFailed'));
     return;
   }
 
@@ -199,13 +201,22 @@ async function warnAboutTokenInChannel(ctx: CommandContextLike, userId: string):
   }).catch(() => null);
 }
 
-async function sendListenBrainzDm(ctx: CommandContextLike, userId: string): Promise<boolean> {
-  if (!ctx.rest?.createDmChannel || !ctx.rest.sendMessage) return false;
+type DmOutcome = 'sent' | 'blocked' | 'failed';
+
+function isDmBlockedError(err: unknown): boolean {
+  const status = (err as { status?: unknown } | null)?.status;
+  const details = (err as { details?: { code?: unknown } | null } | null)?.details;
+  const code = String((err as { code?: unknown } | null)?.code ?? details?.code ?? '').toUpperCase();
+  return status === 400 && code === 'CANNOT_SEND_MESSAGES_TO_USER';
+}
+
+async function sendListenBrainzDm(ctx: CommandContextLike, userId: string): Promise<DmOutcome> {
+  if (!ctx.rest?.createDmChannel || !ctx.rest.sendMessage) return 'failed';
 
   try {
     const channel = await ctx.rest.createDmChannel(userId) as { id?: unknown } | null;
     const channelId = String(channel?.id ?? '').trim();
-    if (!channelId) return false;
+    if (!channelId) return 'failed';
 
     await ctx.rest.sendMessage(channelId, buildInfoPayload(
       ctx,
@@ -216,9 +227,9 @@ async function sendListenBrainzDm(ctx: CommandContextLike, userId: string): Prom
         { name: ctx.t('listenbrainz.connectStep2Dm'), value: ctx.t('listenbrainz.connectStep2DmValue') },
       ],
     ));
-    return true;
-  } catch {
-    return false;
+    return 'sent';
+  } catch (err: unknown) {
+    return isDmBlockedError(err) ? 'blocked' : 'failed';
   }
 }
 

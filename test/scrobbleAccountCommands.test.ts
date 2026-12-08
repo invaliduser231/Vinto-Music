@@ -7,6 +7,7 @@ import { createTranslator } from '../src/i18n/index.ts';
 import { ValidationError } from '../src/core/errors.ts';
 import { LastFmApiError } from '../src/integrations/lastfm/LastFmClient.ts';
 import { parseDirectMessageToken } from '../src/bot/commandRouterUtils.ts';
+import { RestError } from '../src/rest.ts';
 
 const GUILD_ID = '1474874137937518680';
 const AUTHOR_ID = '100000000000000001';
@@ -231,6 +232,33 @@ test('a blocked direct message points to the dashboard instead', async () => {
   assert.equal(directMessages.length, 0);
   assert.equal(replies[0]?.kind, 'warning');
   assert.match(replies[0]?.text ?? '', /dashboard/);
+});
+
+test('direct messages blocked by privacy settings get a privacy hint', async () => {
+  const listenbrainz = createListenBrainz();
+  const { context, replies } = createContext({ args: ['connect'], listenbrainz });
+  context.rest.sendMessage = async () => {
+    throw new RestError('blocked', { status: 400, details: { code: 'CANNOT_SEND_MESSAGES_TO_USER' } });
+  };
+
+  await run('listenbrainz', context);
+
+  assert.equal(replies[0]?.kind, 'warning');
+  assert.equal(replies[0]?.text, createTranslator('en')('listenbrainz.dmBlocked'));
+  assert.match(replies[0]?.text ?? '', /privacy settings/);
+});
+
+test('other direct message failures do not blame privacy settings', async () => {
+  const listenbrainz = createListenBrainz();
+  const { context, replies } = createContext({ args: ['connect'], listenbrainz });
+  context.rest.sendMessage = async () => {
+    throw new RestError('server error', { status: 500 });
+  };
+
+  await run('listenbrainz', context);
+
+  assert.equal(replies[0]?.text, createTranslator('en')('listenbrainz.dmFailed'));
+  assert.doesNotMatch(replies[0]?.text ?? '', /privacy/);
 });
 
 test('a bare token sent by direct message is read as a connect command', () => {
