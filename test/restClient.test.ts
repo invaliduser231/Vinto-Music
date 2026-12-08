@@ -496,6 +496,34 @@ test('route bucket counts rejected requests and paces concurrent bursts', async 
   }
 });
 
+test('sendMessage blocks every mention unless the caller sets allowed_mentions', async () => {
+  const originalFetch = global.fetch;
+  const bodies: Array<Record<string, unknown>> = [];
+
+  global.fetch = async (_url, init) => {
+    bodies.push(JSON.parse(String(init?.body)));
+    return jsonResponse({ id: 'message-1' }, { status: 200 });
+  };
+
+  try {
+    const rest = new RestClient({ token: 'test-token', base: 'https://api.fluxer.app/v1', maxRetries: 1 });
+
+    await rest.sendMessage('channel-1', 'Now playing @everyone anthem');
+    await rest.sendMessage('channel-1', { content: '@here remix' });
+    await rest.sendMessage('channel-1', {
+      content: '<@user-1> picked this',
+      allowed_mentions: { parse: [], users: ['user-1'], roles: [], replied_user: false },
+    });
+
+    const blocked = { parse: [], users: [], roles: [], replied_user: false };
+    assert.deepEqual(bodies[0]?.allowed_mentions, blocked);
+    assert.deepEqual(bodies[1]?.allowed_mentions, blocked);
+    assert.deepEqual(bodies[2]?.allowed_mentions, { parse: [], users: ['user-1'], roles: [], replied_user: false });
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 
 
 

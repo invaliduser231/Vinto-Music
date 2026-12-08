@@ -270,6 +270,7 @@ function createMessagePayload(
           kind ? { kind } : {},
         )
         : text,
+      allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
     }
     : {
       content: text || undefined,

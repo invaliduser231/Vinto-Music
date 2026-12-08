@@ -1,5 +1,5 @@
 import { sleep } from './utils/retry.ts';
-import type { Dict, LoggerLike, MessagePayload } from './types/core.ts';
+import type { AllowedMentions, Dict, LoggerLike, MessagePayload } from './types/core.ts';
 
 interface RestErrorOptions {
   status?: number | null;
@@ -260,9 +260,13 @@ function hasMessageNonce(body: MessagePayload): boolean {
   return body.nonce != null && String(body.nonce) !== '';
 }
 
+function defaultAllowedMentions(): AllowedMentions {
+  return { parse: [], users: [], roles: [], replied_user: false };
+}
+
 function normalizeMessagePayload(payload: MessagePayload | string): MessagePayload {
   if (typeof payload === 'string') {
-    return { content: payload, nonce: buildMessageNonce() };
+    return { content: payload, nonce: buildMessageNonce(), allowed_mentions: defaultAllowedMentions() };
   }
 
   const body: MessagePayload = { ...(payload ?? {}) };
@@ -272,6 +276,9 @@ function normalizeMessagePayload(payload: MessagePayload | string): MessagePaylo
 
   if (!body.nonce) {
     body.nonce = buildMessageNonce();
+  }
+  if (body.allowed_mentions === undefined) {
+    body.allowed_mentions = defaultAllowedMentions();
   }
 
   return body;
@@ -737,7 +744,11 @@ export class RestClient {
     const rawPayload: MessagePayload = typeof payload === 'string' ? { content: payload } : { ...(payload ?? {}) };
     const body: MessagePayload = (rawPayload.content || Array.isArray(rawPayload.embeds))
       ? normalizeMessagePayload(rawPayload)
-      : { ...rawPayload, nonce: rawPayload.nonce ?? buildMessageNonce() };
+      : {
+        ...rawPayload,
+        nonce: rawPayload.nonce ?? buildMessageNonce(),
+        allowed_mentions: rawPayload.allowed_mentions ?? defaultAllowedMentions(),
+      };
     const form = new FormData();
     form.set('payload_json', JSON.stringify({
       ...body,
