@@ -58,16 +58,11 @@ import {
 import { isPrimaryShard } from '../core/sharding.ts';
 import { resolveMediaBase } from '../integrations/fluxerInstance.ts';
 import { DashboardMemberDirectory } from '../dashboard/memberDirectory.ts';
+import { PresenceController, type PresenceStats } from './presence.ts';
 import type { SessionManagerOptions } from '../types/domain.ts';
 const PRESENCE_ROTATION_INTERVAL_MS = 10 * 60 * 1000;
+const NODELINK_PRESENCE_PROBE_MS = 60 * 1000;
 const RSS_EXIT_CONSECUTIVE_BREACHES = 3;
-const PRESENCE_SLOGANS = [
-  (guildCount: number) => `${guildCount} guilds tuned in`,
-  () => 'always on beat',
-  () => 'queueing the next banger',
-  (guildCount: number) => `spinning for ${guildCount} guilds`,
-  () => 'music around the clock',
-];
 
 type DnsWithDefaultOrder = typeof dns & {
   setDefaultResultOrder?: (order: string) => void;
@@ -78,32 +73,8 @@ type CommandRouterCtorOptions = ConstructorParameters<typeof CommandRouter>[0];
 type PermissionServiceCtorOptions = ConstructorParameters<typeof PermissionService>[0];
 type MongoServiceCtorOptions = ConstructorParameters<typeof MongoService>[0];
 
-type GatewayPresence = {
-  status: 'online';
-  mobile: boolean;
-  afk: boolean;
-  custom_status: { text: string };
-};
-
 function toMegabytes(bytes: number): number {
   return Math.round(Number(bytes ?? 0) / 1024 / 1024);
-}
-
-function buildGatewayPresence(statusText: string | null | undefined): GatewayPresence {
-  return {
-    status: 'online',
-    mobile: false,
-    afk: false,
-    custom_status: {
-      text: String(statusText ?? '').trim() || 'online',
-    },
-  };
-}
-
-function createPresenceText(guildCount: number | null, rotationIndex: number): string {
-  const safeGuildCount = Number.isFinite(guildCount) && Number(guildCount) >= 0 ? Number(guildCount) : 0;
-  const pick = PRESENCE_SLOGANS[rotationIndex % PRESENCE_SLOGANS.length] ?? PRESENCE_SLOGANS[0];
-  return pick?.(safeGuildCount) ?? `${safeGuildCount} guilds tuned in`;
 }
 
 export async function startApp() {
@@ -316,41 +287,30 @@ export async function startApp() {
   const connectivityRest = rest as ConnectivityRest;
   const gatewayUrl = await resolveGatewayUrl({ config, rest: connectivityRest, logger });
   const initialGuildCount = isPrimaryShard(config) ? await fetchGlobalGuildCount(rest).catch(() => null) : null;
-  let presenceRotationIndex = 0;
   let presenceUpdateHandle: NodeJS.Timeout | null = null;
+  let nodeLinkPresenceHandle: NodeJS.Timeout | null = null;
   let fluxerlistStatsHandle: NodeJS.Timeout | null = null;
+  let presenceBotName: string | null = null;
   const gatewayPresenceEnabled = Boolean(config.gatewayPresenceEnabled);
-  let lastPresenceText = Number.isFinite(initialGuildCount)
-    ? createPresenceText(initialGuildCount, presenceRotationIndex)
-    : 'always on beat';
-  if (Number.isFinite(initialGuildCount)) {
-    presenceRotationIndex = (presenceRotationIndex + 1) % PRESENCE_SLOGANS.length;
-  }
-  const applyRotatingPresence = async (reason: string, guildCountOverride: number | null = null): Promise<boolean> => {
-    if (!gatewayPresenceEnabled) return false;
-
-    const guildCount = Number.isFinite(guildCountOverride)
-      ? guildCountOverride
-      : await currentGuildCount();
-    if (!Number.isFinite(guildCount)) return false;
-
-    const nextText = createPresenceText(guildCount, presenceRotationIndex);
-    presenceRotationIndex = (presenceRotationIndex + 1) % PRESENCE_SLOGANS.length;
-    if (!nextText || nextText === lastPresenceText) return false;
-
-    const presence = buildGatewayPresence(nextText);
-    const updated = gateway.updatePresence(presence);
-    if (!updated) return false;
-
-    lastPresenceText = nextText;
-    if (reason === 'interval') {
-      logger.debug('Gateway presence updated', { reason, guildCount, text: nextText });
-    } else {
-      logger.info('Gateway presence updated', { reason, guildCount, text: nextText });
-    }
-    return true;
+  const collectPresenceStats = async (): Promise<PresenceStats> => {
+    const totals = await shardRegistry.totals().catch(() => null);
+    const guildCount = totals ? totals.guildCount : await fetchGlobalGuildCount(rest).catch(() => null);
+    const sessionCount = config.shardCount > 1 ? (totals?.playingCount ?? null) : sessions.sessions.size;
+    return { guildCount, sessionCount };
   };
-  const initialPresence = gatewayPresenceEnabled ? buildGatewayPresence(lastPresenceText) : null;
+  const presence = new PresenceController({
+    send: (next) => gateway.updatePresence(next),
+    collect: collectPresenceStats,
+    botName: () => presenceBotName,
+    logger: logger.child('presence'),
+  });
+  const applyRotatingPresence = async (reason: string, statsOverride: PresenceStats | null = null): Promise<boolean> => {
+    if (!gatewayPresenceEnabled) return false;
+    return presence.rotate(reason, statsOverride);
+  };
+  const initialPresence = gatewayPresenceEnabled
+    ? presence.initialPresence({ guildCount: initialGuildCount, sessionCount: 0 })
+    : null;
   const gateway = new Gateway({
     url: gatewayUrl,
     token: config.token,
@@ -391,12 +351,6 @@ export async function startApp() {
       : null),
     logger: logger.child('shard-registry'),
   });
-  const currentGuildCount = async (): Promise<number | null> => {
-    const totals = await shardRegistry.totals().catch(() => null);
-    if (totals) return totals.guildCount;
-    return fetchGlobalGuildCount(rest).catch(() => null);
-  };
-
   const sessionManagerOptions: SessionManagerOptions = {
     gateway,
     config,
@@ -564,6 +518,7 @@ export async function startApp() {
 
   const lyrics = new LyricsService(logger.child('lyrics'));
   const me = await verifyApiConnectivity({ config, rest: connectivityRest, logger });
+  presenceBotName = String(me?.username ?? '').trim() || presenceBotName;
   guildStateCache.setBotUserId(me?.id ?? null);
   const permissionOptions = {
     state: guildStateCache,
@@ -770,7 +725,11 @@ export async function startApp() {
   gateway.on('READY', (payload) => {
     setBotUserId(payload?.user?.id, 'gateway_ready');
     const readyGuildCount = Array.isArray(payload?.guilds) ? payload.guilds.length : null;
-    applyRotatingPresence('ready', config.shardCount > 1 ? null : readyGuildCount).catch(() => null);
+    presenceBotName = String(payload?.user?.username ?? '').trim() || presenceBotName;
+    applyRotatingPresence(
+      'ready',
+      config.shardCount > 1 ? null : { guildCount: readyGuildCount, sessionCount: sessions.sessions.size },
+    ).catch(() => null);
     if (!fluxerlistStartupPushDone) {
       fluxerlistStartupPushDone = true;
       pushFluxerListStatsSafe('startup').catch(() => null);
@@ -1068,6 +1027,15 @@ export async function startApp() {
     }, PRESENCE_ROTATION_INTERVAL_MS);
     presenceUpdateHandle.unref?.();
   }
+  if (gatewayPresenceEnabled && monitoringNodeLinkClient) {
+    nodeLinkPresenceHandle = setInterval(() => {
+      monitoringNodeLinkClient.getInfo()
+        .then(() => true, () => false)
+        .then((reachable) => presence.noteNodeLinkProbe(reachable))
+        .catch(() => null);
+    }, NODELINK_PRESENCE_PROBE_MS);
+    nodeLinkPresenceHandle.unref?.();
+  }
   if (config.fluxerlistStatsEnabled && config.fluxerlistApiKey && isPrimaryShard(config)) {
     fluxerlistStatsHandle = setInterval(() => {
       pushFluxerListStatsSafe('interval').catch(() => null);
@@ -1137,6 +1105,10 @@ export async function startApp() {
     if (presenceUpdateHandle) {
       clearInterval(presenceUpdateHandle);
       presenceUpdateHandle = null;
+    }
+    if (nodeLinkPresenceHandle) {
+      clearInterval(nodeLinkPresenceHandle);
+      nodeLinkPresenceHandle = null;
     }
     if (fluxerlistStatsHandle) {
       clearInterval(fluxerlistStatsHandle);

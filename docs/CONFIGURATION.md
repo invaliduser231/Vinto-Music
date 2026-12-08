@@ -33,7 +33,7 @@ Most runtime environment variables are parsed in `src/config.ts`. [`deploy/.env.
 | `FLUXER_CDN_BASE` | from instance discovery | Media host for avatars and guild icons on the dashboard. When unset, the bot and the dashboard read `endpoints.media` from `/.well-known/fluxer` next to the API base once and fall back to `https://fluxerusercontent.com` if that fails. Set it to override the discovered host. Read at runtime, so it works with the prebuilt images. `NEXT_PUBLIC_FLUXER_CDN_BASE` is still honoured as a build-time fallback. |
 | `SHARD_COUNT` | `1` | Number of bot processes sharing the guilds. Every process needs the same value. See [Sharding](#sharding). |
 | `SHARD_ID` | `0` | Position of this process, counting from zero, and lower than `SHARD_COUNT`. |
-| `GATEWAY_PRESENCE_ENABLED` | `0` | Send initial and rotating gateway presence updates. Keep disabled if Fluxer closes the socket after `READY` with close code `4013`. |
+| `GATEWAY_PRESENCE_ENABLED` | `0` | Send initial and rotating gateway presence updates. The custom status rotates every 10 minutes between guild count, `@<bot name> help` and the active session count. While two NodeLink probes in a row (one per minute) fail, the status is `idle`. At most 5 presence updates go out per 20 seconds. Keep disabled if Fluxer closes the socket after `READY` with close code `4013`. |
 | `DNS_RESULT_ORDER` | `ipv4first` | `ipv4first` or `verbatim`. |
 | `AUTO_GATEWAY_URL` | `1` | Resolve gateway URL from REST `/gateway` or `/gateway/bot` when possible. |
 | `GATEWAY_ONLY_MODE` | `0` | Skip startup REST connectivity check and use configured gateway directly. |
