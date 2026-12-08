@@ -1,6 +1,7 @@
 import { SEARCH_PICK_EMOJIS, applyReplyOptionsToPayload, summarizeTrack } from './commandRouterUtils.ts';
 import { createTranslator, type Locale } from '../i18n/index.ts';
 import { escapeMarkdown } from './fluxerMarkdown.ts';
+import { buildStatusPayload } from './commands/responseUtils.ts';
 import { guildBelongsToShard, shardAssignmentFromConfig } from '../core/sharding.ts';
 import type { MessagePayload, ReplyOptions, ResponderEmbedOptions } from '../types/core.ts';
 
@@ -23,6 +24,7 @@ type SessionLike = {
   settings?: {
     musicLogChannelId?: string | null;
     dedupeEnabled?: boolean;
+    minimalMode?: boolean;
   };
   connection?: {
     channelId?: string | null;
@@ -47,12 +49,16 @@ type ReactionRequestOptions = { sessionId?: string };
 
 type RouterLike = {
   config: {
+    enableEmbeds?: boolean;
     searchPickTimeoutMs?: number;
     shardId?: number;
     shardCount?: number;
   };
   rest: {
     addReactionToMessage?: (channelId: string, messageId: string, emoji: string, options?: ReactionRequestOptions) => Promise<unknown>;
+    removeOwnReaction?: (channelId: string, messageId: string, emoji: string, options?: ReactionRequestOptions) => Promise<unknown>;
+    removeAllReactions?: (channelId: string, messageId: string) => Promise<unknown>;
+    editMessage?: (channelId: string, messageId: string, payload: MessagePayload) => Promise<unknown>;
     listCurrentUserGuilds?: (options?: { limit?: number; after?: string | null }) => Promise<unknown>;
     sendMessage: (channelId: string, payload: MessagePayload) => Promise<unknown>;
   };
@@ -99,6 +105,52 @@ export function gatewayReactionOptions(router: { gateway?: Record<string, unknow
   return typeof sessionId === 'string' && sessionId ? { sessionId } : {};
 }
 
+export const PAGINATION_IDLE_MS = 30 * 60 * 1000;
+export const PAGINATION_EMOJIS = ['\u2B05\uFE0F', '\u27A1\uFE0F'];
+
+type ReactionCleanupRouter = Pick<RouterLike, 'rest' | 'gateway'>;
+
+export async function clearReactionControls(router: ReactionCleanupRouter, channelId: string, messageId: string, emojis: string[]) {
+  const rest = router.rest;
+  if (rest?.removeAllReactions) {
+    const cleared = await rest.removeAllReactions(channelId, messageId).then(() => true, () => false);
+    if (cleared) return;
+  }
+  if (!rest?.removeOwnReaction) return;
+  for (const emoji of emojis) {
+    await rest.removeOwnReaction(channelId, messageId, emoji, gatewayReactionOptions(router)).catch(() => null);
+  }
+}
+
+export function searchPickEmojis(count: number): string[] {
+  return SEARCH_PICK_EMOJIS.slice(0, Math.max(0, Math.min(count, SEARCH_PICK_EMOJIS.length)));
+}
+
+function scheduleHelpPaginationExpiry(router: RouterLike, messageId: string, delayMs: number) {
+  const timer = setTimeout(() => {
+    const state = router.helpPaginations.get(messageId);
+    if (!state) return;
+    const idleMs = Date.now() - state.updatedAt;
+    if (idleMs < PAGINATION_IDLE_MS) {
+      scheduleHelpPaginationExpiry(router, messageId, PAGINATION_IDLE_MS - idleMs);
+      return;
+    }
+    router.helpPaginations.delete(messageId);
+    void clearReactionControls(router, state.channelId, messageId, PAGINATION_EMOJIS);
+  }, delayMs);
+  timer.unref?.();
+}
+
+function scheduleSearchSelectionExpiry(router: RouterLike, messageId: string, delayMs: number) {
+  const timer = setTimeout(() => {
+    const state = router.searchReactionSelections.get(messageId);
+    if (!state || (state.expiresAt ?? 0) > Date.now()) return;
+    router.searchReactionSelections.delete(messageId);
+    void clearReactionControls(router, state.channelId, messageId, searchPickEmojis(state.tracks.length));
+  }, delayMs);
+  timer.unref?.();
+}
+
 export async function registerHelpPagination(router: RouterLike, channelId: string, messageId: string, pages: MessagePayload[], index: number = 0) {
   if (!channelId || !messageId || !Array.isArray(pages) || pages.length <= 1) return;
   router.helpPaginations.set(String(messageId), {
@@ -108,6 +160,7 @@ export async function registerHelpPagination(router: RouterLike, channelId: stri
     index,
     updatedAt: Date.now(),
   });
+  scheduleHelpPaginationExpiry(router, String(messageId), PAGINATION_IDLE_MS);
 
   if (!router.rest?.addReactionToMessage) return;
   await router.rest.addReactionToMessage(channelId, messageId, '\u2B05\uFE0F', gatewayReactionOptions(router)).catch(() => null);
@@ -233,6 +286,7 @@ export async function registerSearchReactionSelection(router: RouterLike, {
     tracks: items,
     expiresAt: Date.now() + ttlMs,
   });
+  scheduleSearchSelectionExpiry(router, safeMessageId, ttlMs);
 
   if (!router.rest?.addReactionToMessage) return;
   const max = Math.min(items.length, SEARCH_PICK_EMOJIS.length);
@@ -289,8 +343,21 @@ export async function applySearchReactionSelection(router: RouterLike, state: Se
     if (!player.playing && player.play) {
       await player.play();
     }
-    await safeReply(router, state.channelId, 'success', pickT('play.status.added', { track: summarizeTrack(added[0] as { title?: string; duration?: string; requestedBy?: string | null }) }));
+    const addedText = pickT('play.status.added', { track: summarizeTrack(added[0] as { title?: string; duration?: string; requestedBy?: string | null }) });
+    if (await editSearchMessage(router, state, session, addedText)) return;
+    await safeReply(router, state.channelId, 'success', addedText);
   });
+}
+
+async function editSearchMessage(router: RouterLike, state: SearchSelectionState, session: SessionLike, text: string): Promise<boolean> {
+  if (!router.rest?.editMessage || !state.messageId) return false;
+  const payload = buildStatusPayload({
+    config: {
+      ...(router.config.enableEmbeds === false ? { enableEmbeds: false } : {}),
+      ...(session.settings?.minimalMode === true ? { minimalMode: true } : {}),
+    },
+  }, 'success', text);
+  return router.rest.editMessage(state.channelId, state.messageId, payload).then(() => true, () => false);
 }
 
 export async function safeReply(

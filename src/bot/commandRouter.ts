@@ -12,7 +12,6 @@ import { CommandRegistry } from './commandRegistry.ts';
 import { registerCommands } from './commands/index.ts';
 import { CommandRateLimiter } from './services/commandRateLimiter.ts';
 import {
-  SEARCH_PICK_EMOJIS,
   buildCommandReplyOptions,
   isDirectBotMention,
   isLeftEmoji,
@@ -29,7 +28,11 @@ import { NowPlayingThreads } from './nowPlayingThreads.ts';
 import type { PlayLogStore } from './services/playLogStore.ts';
 import {
   applySearchReactionSelection,
+  clearReactionControls,
   gatewayReactionOptions,
+  PAGINATION_EMOJIS,
+  PAGINATION_IDLE_MS,
+  searchPickEmojis,
   registerHelpPagination,
   registerSearchReactionSelection,
   runWeeklyRecapSweep,
@@ -80,6 +83,8 @@ type RouterRest = {
   editMessage: (channelId: string, messageId: string, payload: MessagePayload) => Promise<unknown>;
   addReactionToMessage?: (channelId: string, messageId: string, emoji: string, options?: { sessionId?: string }) => Promise<unknown>;
   removeUserReactionFromMessage?: (channelId: string, messageId: string, emoji: string, userId: string, options?: { sessionId?: string }) => Promise<unknown>;
+  removeOwnReaction?: (channelId: string, messageId: string, emoji: string, options?: { sessionId?: string }) => Promise<unknown>;
+  removeAllReactions?: (channelId: string, messageId: string) => Promise<unknown>;
   sendMessage: (channelId: string, payload: MessagePayload) => Promise<unknown>;
   deleteMessage?: (channelId: string, messageId: string) => Promise<unknown>;
   sendFile?: (
@@ -538,6 +543,7 @@ export class CommandRouter {
     if (searchState) {
       if (Date.now() > searchState.expiresAt) {
         this.searchReactionSelections.delete(String(messageId));
+        await clearReactionControls(this, searchState.channelId, searchState.messageId, searchPickEmojis(searchState.tracks.length));
         return;
       }
 
@@ -550,9 +556,8 @@ export class CommandRouter {
         return;
       }
 
-      const reactionEmoji = SEARCH_PICK_EMOJIS[pickedIndex - 1] ?? emoji;
-      await this.rest.removeUserReactionFromMessage?.(String(channelId), String(messageId), reactionEmoji, String(userId), gatewayReactionOptions(this)).catch(() => null);
       this.searchReactionSelections.delete(String(messageId));
+      await clearReactionControls(this, searchState.channelId, searchState.messageId, searchPickEmojis(searchState.tracks.length));
       await this._applySearchReactionSelection(searchState, pickedIndex, userId);
       return;
     }
@@ -1314,13 +1319,15 @@ export class CommandRouter {
     const cleanup = () => {
       const now = Date.now();
       for (const [key, state] of this.helpPaginations.entries()) {
-        if ((now - state.updatedAt) > (30 * 60 * 1000)) {
+        if ((now - state.updatedAt) > PAGINATION_IDLE_MS) {
           this.helpPaginations.delete(key);
+          void clearReactionControls(this, state.channelId, state.messageId, PAGINATION_EMOJIS);
         }
       }
       for (const [key, state] of this.searchReactionSelections.entries()) {
         if (now > state.expiresAt) {
           this.searchReactionSelections.delete(key);
+          void clearReactionControls(this, state.channelId, state.messageId, searchPickEmojis(state.tracks.length));
         }
       }
       for (const [key, sentAt] of this.commandChannelNotices.entries()) {

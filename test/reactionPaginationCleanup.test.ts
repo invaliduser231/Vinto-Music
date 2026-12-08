@@ -95,11 +95,11 @@ test('pagination reactions are removed after page navigation', async () => {
   assert.equal(edited.length, 1);
 });
 
-test('search reaction picks also remove the user reaction', async () => {
-  const removed: Array<{ channelId: string; messageId: string; emoji: string; userId: string }> = [];
+test('search reaction picks clear every reaction on the result message', async () => {
+  const cleared: string[] = [];
   const router = createRouter({
-    async removeUserReactionFromMessage(channelId: string, messageId: string, emoji: string, userId: string) {
-      removed.push({ channelId, messageId, emoji, userId });
+    async removeAllReactions(channelId: string, messageId: string) {
+      cleared.push(`${channelId}:${messageId}`);
       return null;
     },
   });
@@ -130,13 +130,94 @@ test('search reaction picks also remove the user reaction', async () => {
     cleanupRouter(router);
   }
 
-  assert.deepEqual(removed, [{
-    channelId: 'channel-1',
-    messageId: 'message-2',
-    emoji: '1️⃣',
-    userId: 'user-1',
-  }]);
+  assert.deepEqual(cleared, ['channel-1:message-2']);
   assert.deepEqual(picked, { pickedIndex: 1, userId: 'user-1' });
+  assert.equal(router.searchReactionSelections.has('message-2'), false);
+});
+
+test('without manage messages only the bot reactions are removed', async () => {
+  const own: string[] = [];
+  const router = createRouter({
+    async removeAllReactions() {
+      throw Object.assign(new Error('missing permissions'), { status: 403 });
+    },
+    async removeOwnReaction(_channelId: string, _messageId: string, emoji: string) {
+      own.push(emoji);
+      return null;
+    },
+  });
+  router._applySearchReactionSelection = async () => {};
+
+  try {
+    router.searchReactionSelections.set('message-3', {
+      guildId: 'guild-1',
+      channelId: 'channel-1',
+      messageId: 'message-3',
+      userId: 'user-1',
+      tracks: [{ title: 'Track 1' }, { title: 'Track 2' }, { title: 'Track 3' }],
+      expiresAt: Date.now() + 10_000,
+    });
+
+    await router.handleReactionAdd({
+      guild_id: 'guild-1',
+      channel_id: 'channel-1',
+      message_id: 'message-3',
+      user_id: 'user-1',
+      emoji: { name: '2️⃣' },
+    });
+  } finally {
+    cleanupRouter(router);
+  }
+
+  assert.deepEqual(own, ['1️⃣', '2️⃣', '3️⃣']);
+});
+
+test('expired search picks and idle pagers lose their reactions', async () => {
+  const cleared: string[] = [];
+  const router = createRouter({
+    async removeAllReactions(_channelId: string, messageId: string) {
+      cleared.push(messageId);
+      return null;
+    },
+  });
+
+  try {
+    await router._registerSearchReactionSelection({
+      guildId: 'guild-1',
+      channelId: 'channel-1',
+      messageId: 'search-1',
+      userId: 'user-1',
+      tracks: [{ title: 'Track 1' }],
+      timeoutMs: 5_000,
+    });
+    const searchState = router.searchReactionSelections.get('search-1');
+    assert.ok(searchState);
+    searchState.expiresAt = Date.now() - 1;
+
+    await router.handleReactionAdd({
+      guild_id: 'guild-1',
+      channel_id: 'channel-1',
+      message_id: 'search-1',
+      user_id: 'user-1',
+      emoji: { name: '1️⃣' },
+    });
+
+    router.helpPaginations.set('pager-1', {
+      channelId: 'channel-1',
+      messageId: 'pager-1',
+      pages: [{ content: 'a' }, { content: 'b' }],
+      index: 0,
+      updatedAt: 0,
+    });
+    cleanupRouter(router);
+    router._startBackgroundTasks();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  } finally {
+    cleanupRouter(router);
+  }
+
+  assert.deepEqual(cleared, ['search-1', 'pager-1']);
+  assert.equal(router.helpPaginations.has('pager-1'), false);
 });
 
 test('pager and search reactions carry the gateway session id and own echoes stay ignored', async () => {

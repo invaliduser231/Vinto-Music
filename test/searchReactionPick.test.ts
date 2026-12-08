@@ -83,3 +83,35 @@ test('picking a search result by reaction queues it and starts playback', async 
   assert.equal(replies[0]?.type, 'success');
   assert.ok(!replies[0]?.text.startsWith('Added to queue'), replies[0]?.text);
 });
+
+test('a search pick turns the result message into the added message', async () => {
+  const player = new FakePlayer();
+  const { router, replies } = createRouter(player);
+  const edits: Array<{ channelId: string; messageId: string; payload: Record<string, unknown> }> = [];
+  Object.assign(router.rest, {
+    async editMessage(channelId: string, messageId: string, payload: Record<string, unknown>) {
+      edits.push({ channelId, messageId, payload });
+      return { id: messageId };
+    },
+  });
+
+  await applySearchReactionSelection(
+    router as unknown as Parameters<typeof applySearchReactionSelection>[0],
+    {
+      guildId: 'guild-1',
+      channelId: 'text-1',
+      messageId: 'message-1',
+      userId: 'user-1',
+      tracks: [{ title: 'First', duration: '3:00' }],
+      expiresAt: Date.now() + 60_000,
+    } as unknown as Parameters<typeof applySearchReactionSelection>[1],
+    1,
+    'user-1',
+  );
+
+  assert.equal(replies.length, 0);
+  assert.equal(edits.length, 1);
+  assert.equal(edits[0]?.channelId, 'text-1');
+  assert.equal(edits[0]?.messageId, 'message-1');
+  assert.match(JSON.stringify(edits[0]?.payload), /First/);
+});
