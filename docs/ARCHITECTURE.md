@@ -213,6 +213,7 @@ Autoplay lives in the command router. Each voice profile can override `autoplayE
   - `/metrics`
 - Last.fm exposes `lastfm_scrobbles_total`, `lastfm_scrobble_failures_total`, `lastfm_now_playing_total` and `lastfm_accounts_linked`. The first three carry a `service` label (`lastfm`, `librefm`, `listenbrainz`).
 - With `ERROR_CHANNEL_ID` set, `src/monitoring/errorChannel.ts` wraps the Sentry reporter and also posts each captured error to that Fluxer channel. Configured secrets and credential patterns are redacted, identical errors are posted once per 5 minutes, and at most 10 posts go out per 5 minutes.
+- With `STATUS_CHANNEL_ID` set, the primary shard keeps a status card in that channel up to date every minute (`src/monitoring/statusChannel.ts`) and posts outage and resolved messages for gateway, audio node and database. A component counts as down after two failed checks, and the card is found again after a restart by its title.
 - Shutdown handles active sessions, monitoring server, MongoDB, and Sentry flushing.
 
 ## Practical Self-Hosting Implication

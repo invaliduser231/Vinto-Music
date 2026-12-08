@@ -324,6 +324,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
 
     sentryDsn: env.SENTRY_DSN?.trim() || null,
     errorChannelId: /^\d{6,}$/.test(env.ERROR_CHANNEL_ID?.trim() ?? '') ? env.ERROR_CHANNEL_ID!.trim() : null,
+    statusChannelId: /^\d{6,}$/.test(env.STATUS_CHANNEL_ID?.trim() ?? '') ? env.STATUS_CHANNEL_ID!.trim() : null,
     sentryEnvironment: (env.SENTRY_ENVIRONMENT?.trim() || env.NODE_ENV?.trim() || 'production'),
   };
 

@@ -20,6 +20,8 @@ import { VoteReminderService } from '../bot/services/voteReminderService.ts';
 import { StageRadioService } from '../bot/services/stageRadioService.ts';
 import { PlayLogStore } from '../bot/services/playLogStore.ts';
 import { PlayLogRecorder } from '../bot/services/playLogRecorder.ts';
+import { StatusChannelService } from '../monitoring/statusChannel.ts';
+import { cpus, loadavg } from 'node:os';
 import { StageSpeakerService } from '../bot/services/stageSpeakerService.ts';
 import { createTranslator, resolveLocale } from '../i18n/index.ts';
 import { MongoVoterStore } from '../bot/services/voterStore.ts';
@@ -1042,9 +1044,46 @@ export async function startApp() {
     fluxerlistStatsHandle.unref?.();
   }
 
+  const statusChannel = config.statusChannelId && isPrimaryShard(config)
+    ? new StatusChannelService({
+      rest,
+      channelId: config.statusChannelId,
+      botUserId: () => resolvedBotUserId,
+      logger: logger.child('status-channel'),
+      collect: async () => {
+        const [records, totals, nodelinkUp, databaseUp] = await Promise.all([
+          shardRegistry.list().catch(() => null),
+          shardRegistry.totals().catch(() => null),
+          monitoringNodeLinkClient ? monitoringNodeLinkClient.getInfo().then(() => true, () => false) : Promise.resolve(true),
+          mongo.ping().then(() => true, () => false),
+        ]);
+        const shardsUp = records
+          ? new Set(records.filter((record) => record.shardCount === config.shardCount).map((record) => record.shardId)).size
+          : (gatewayConnected ? 1 : 0);
+        return {
+          checks: {
+            gateway: gatewayConnected && (records == null || shardsUp >= config.shardCount),
+            nodelink: nodelinkUp,
+            database: databaseUp,
+          },
+          guilds: totals?.guildCount ?? guildStateCache.guildCount(),
+          playing: totals?.playingCount ?? null,
+          listeners: totals?.listenerCount ?? null,
+          shardsUp,
+          shardCount: config.shardCount,
+          gatewayPingMs: gateway.getHeartbeatLatencyMs(),
+          loadAverage: loadavg()[0] ?? null,
+          cpuCount: cpus().length || null,
+        };
+      },
+    })
+    : null;
+  statusChannel?.start();
+
   const shutdown = async (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
+    statusChannel?.stop();
 
     logger.warn('Shutdown requested', { signal });
 

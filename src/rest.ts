@@ -450,6 +450,10 @@ export class RestClient {
     });
   }
 
+  async listChannelMessages(channelId: string, options: { limit?: number } = {}) {
+    return this.request('GET', `/channels/${channelId}/messages`, { query: { limit: options.limit ?? 50 } });
+  }
+
   async getStageInstance(channelId: string) {
     return this.request('GET', `/stage-instances/${channelId}`);
   }
