@@ -10,7 +10,7 @@ export async function GET() {
   }
 
   try {
-    const guilds = await fetchUserGuilds(config, session.accessToken);
+    const guilds = await fetchUserGuilds(config, session.accessToken, session.userId);
     return Response.json({ guilds });
   } catch {
     return Response.json({ error: 'guilds unavailable' }, { status: 502 });

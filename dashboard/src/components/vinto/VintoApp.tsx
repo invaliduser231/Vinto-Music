@@ -95,6 +95,11 @@ export function VintoApp() {
     const botGuildSet = new Set(botGuildIds);
     return guilds.filter((guild) => botGuildSet.has(guild.id));
   }, [guilds, oauthEnabled, mockEnabled, botGuildsLoaded, botGuildIds]);
+  const addableGuilds = useMemo(() => {
+    if (!oauthEnabled || mockEnabled || !botGuildsLoaded) return [];
+    const botGuildSet = new Set(botGuildIds);
+    return guilds.filter((guild) => guild.canManage && guild.inviteUrl && !botGuildSet.has(guild.id));
+  }, [guilds, oauthEnabled, mockEnabled, botGuildsLoaded, botGuildIds]);
   const voiceDiscovery = useUserVoiceDiscovery(
     oauthGuildIds,
     !mockEnabled && oauthEnabled && Boolean(user),
@@ -518,6 +523,7 @@ export function VintoApp() {
         {oauthEnabled ? (
           <GuildSidebar
             guilds={visibleGuilds}
+            addableGuilds={addableGuilds}
             activeGuildId={devSettings.guildId}
             onSelectGuild={selectGuild}
           />
@@ -580,6 +586,7 @@ export function VintoApp() {
       {oauthEnabled ? (
         <GuildSidebar
           guilds={visibleGuilds}
+          addableGuilds={addableGuilds}
           activeGuildId={devSettings.guildId}
           onSelectGuild={selectGuild}
         />

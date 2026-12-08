@@ -179,6 +179,33 @@ a.vinto-guild-item {
   background: var(--vinto-pink);
 }
 
+.vinto-guild-addable .vinto-guild-icon {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+.vinto-guild-addable:hover .vinto-guild-icon,
+.vinto-guild-addable:focus-visible .vinto-guild-icon {
+  opacity: 1;
+  filter: none;
+}
+
+.vinto-guild-add-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--vinto-pink);
+  color: #000;
+  border: 2px solid var(--bg-surface);
+  pointer-events: none;
+}
+
 .vinto-guild-separator {
   width: 32px;
   height: 2px;

@@ -21,7 +21,16 @@ export type OAuthGuild = {
   name: string;
   icon: string | null;
   iconUrl: string | null;
+  canManage?: boolean;
+  inviteUrl?: string | null;
 };
+
+export const VINTO_BOT_PERMISSIONS = '36029106285308992';
+
+const ADMINISTRATOR = 1n << 3n;
+const MANAGE_GUILD = 1n << 5n;
+const GUILD_PAGE_SIZE = 100;
+const GUILD_PAGE_LIMIT = 20;
 
 export function buildAuthorizeUrl(config: OAuthConfig, state: string): string {
   const params = new URLSearchParams({
@@ -138,13 +147,40 @@ export async function fetchOAuthUser(config: OAuthConfig, accessToken: string): 
   return { id, username: displayName(payload, id), avatarUrl };
 }
 
-export async function fetchUserGuilds(config: OAuthConfig, accessToken: string): Promise<OAuthGuild[]> {
+export function canManageGuild(
+  entry: { owner_id?: unknown; permissions?: unknown },
+  userId?: string | null,
+): boolean {
+  const safeUserId = String(userId ?? '').trim();
+  if (safeUserId && String(entry.owner_id ?? '').trim() === safeUserId) return true;
+  const raw = String(entry.permissions ?? '').trim();
+  if (!/^\d+$/.test(raw)) return false;
+  const bits = BigInt(raw);
+  return (bits & ADMINISTRATOR) !== 0n || (bits & MANAGE_GUILD) !== 0n;
+}
+
+export function buildBotInviteUrl(config: OAuthConfig, guildId: string): string {
+  const params = new URLSearchParams({
+    client_id: config.clientId,
+    scope: 'bot',
+    permissions: VINTO_BOT_PERMISSIONS,
+    guild_id: guildId,
+    disable_guild_select: 'true',
+  });
+  return `${config.authorizeUrl}?${params.toString()}`;
+}
+
+export async function fetchUserGuilds(
+  config: OAuthConfig,
+  accessToken: string,
+  userId?: string | null,
+): Promise<OAuthGuild[]> {
   const cdnBase = await getFluxerMediaBase(config.apiBase);
   const guilds: OAuthGuild[] = [];
   let after: string | undefined;
 
-  for (let page = 0; page < 20; page += 1) {
-    const query = new URLSearchParams({ limit: '200' });
+  for (let page = 0; page < GUILD_PAGE_LIMIT; page += 1) {
+    const query = new URLSearchParams({ limit: String(GUILD_PAGE_SIZE) });
     if (after) query.set('after', after);
 
     const response = await fetch(`${config.apiBase}/users/@me/guilds?${query.toString()}`, {
@@ -154,7 +190,13 @@ export async function fetchUserGuilds(config: OAuthConfig, accessToken: string):
       throw new Error(`guilds failed: ${response.status}`);
     }
 
-    const payload = await response.json() as Array<{ id?: string; name?: string; icon?: string | null }>;
+    const payload = await response.json() as Array<{
+      id?: string;
+      name?: string;
+      icon?: string | null;
+      owner_id?: string;
+      permissions?: string | number;
+    }>;
     if (!Array.isArray(payload) || payload.length === 0) break;
 
     for (const entry of payload) {
@@ -164,15 +206,18 @@ export async function fetchUserGuilds(config: OAuthConfig, accessToken: string):
         : String(iconRaw).trim() || null;
       const id = String(entry.id ?? '').trim();
       if (!id) continue;
+      const canManage = canManageGuild(entry, userId);
       guilds.push({
         id,
         name: String(entry.name ?? '').trim() || id,
         icon,
         iconUrl: buildGuildIconUrl(id, icon, { size: 96, cdnBase }),
+        canManage,
+        inviteUrl: canManage ? buildBotInviteUrl(config, id) : null,
       });
     }
 
-    if (payload.length < 200) break;
+    if (payload.length < GUILD_PAGE_SIZE) break;
     const lastId = String(payload[payload.length - 1]?.id ?? '').trim();
     if (!lastId) break;
     after = lastId;

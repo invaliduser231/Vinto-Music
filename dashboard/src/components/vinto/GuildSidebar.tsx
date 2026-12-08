@@ -6,10 +6,12 @@ import type { OAuthGuild } from '@/lib/fluxer-oauth';
 
 export function GuildSidebar({
   guilds,
+  addableGuilds = [],
   activeGuildId,
   onSelectGuild,
 }: {
   guilds: OAuthGuild[];
+  addableGuilds?: OAuthGuild[];
   activeGuildId: string;
   onSelectGuild: (guildId: string) => void;
 }) {
@@ -30,6 +32,24 @@ export function GuildSidebar({
         </button>
       ))}
       <div className="vinto-guild-separator" />
+      {addableGuilds.map((guild) => (
+        guild.inviteUrl ? (
+          <a
+            key={guild.id}
+            href={guild.inviteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="vinto-guild-item vinto-guild-addable"
+            title={`Add Vinto to ${guild.name}`}
+            aria-label={`Add Vinto to ${guild.name}`}
+          >
+            <GuildSidebarIcon guild={guild} />
+            <span className="vinto-guild-add-badge" aria-hidden="true">
+              <Plus size={10} weight="bold" />
+            </span>
+          </a>
+        ) : null
+      ))}
       <a
         href="https://invite.vinto.music"
         target="_blank"
