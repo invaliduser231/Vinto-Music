@@ -864,8 +864,8 @@ export const en = {
   'lastfm.loved': 'Loved **{track}**.',
   'lastfm.unloved': 'Unloved **{track}**.',
   'lastfm.nowPlayingFooter': {
-    one: 'Scrobbling for {count} listener',
-    other: 'Scrobbling for {count} listeners',
+    one: 'scrobbling for {count}',
+    other: 'scrobbling for {count}',
   },
   'lastfm.milestoneScrobbles': '{user} passed {count} scrobbles.',
   'lastfm.milestoneStreak': '{user} is on a {count} day streak.',
@@ -937,7 +937,6 @@ export const en = {
   'events.nowPlayingTitleIn': 'Now playing in {channel}',
   'card.upNext': 'Up next',
   'card.live': 'Live',
-  'card.moreInQueue': '+{count} more',
   'card.requestedBy': 'Requested by {user}',
   'card.autoplay': 'Autoplay',
   'access.changeCardStyle': 'change the now playing card',
@@ -972,4 +971,6 @@ export const en = {
   'errors.unexpectedCommand': '{command} failed on our side. It is logged.',
   'errors.unexpectedHint': 'If it keeps happening, tell us in the {support}.',
   'support.community': 'support community',
+  'card.requestedByIn': 'Requested by {user} in {channel}',
+  'card.autoplayIn': 'Autoplay in {channel}',
 } as const;

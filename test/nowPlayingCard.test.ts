@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { loadImage } from '@napi-rs/canvas';
+
 import {
+  buildCardDetails,
   buildNowPlayingCardFile,
   cleanDisplayArtist,
   cleanDisplayTitle,
@@ -10,8 +13,12 @@ import {
 } from '../src/bot/cards/cardService.ts';
 import { canRenderCardText, renderNowPlayingCard } from '../src/bot/cards/nowPlayingCard.ts';
 import { CommandRouter } from '../src/bot/commandRouter.ts';
+import { createTranslator } from '../src/i18n/index.ts';
 
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
+function isWebp(data: Uint8Array): boolean {
+  const text = Buffer.from(data).toString('latin1');
+  return text.slice(0, 4) === 'RIFF' && text.slice(8, 12) === 'WEBP';
+}
 
 test('display titles drop video noise and a repeated artist prefix', () => {
   assert.equal(
@@ -42,24 +49,41 @@ test('text the bundled font cannot draw is detected', () => {
   assert.equal(canRenderCardText('夜に駆ける'), false);
 });
 
-test('the card renders a png without a cover', async () => {
-  const png = await renderNowPlayingCard({
+test('the card renders a webp at twice the size Fluxer shows it', async () => {
+  const image = await renderNowPlayingCard({
     title: 'Glatteis',
     artist: 'Nina Chuba',
     durationSec: 170,
     positionSec: 30,
-    sourceLabel: 'Deezer',
-    upNext: 'Ok Kid - Alleine',
-    queueLength: 3,
+    upNext: 'Alleine, Ok Kid',
   });
-  assert.ok(png);
-  assert.deepEqual([...png!.subarray(0, 4)], PNG_SIGNATURE);
+  assert.ok(image);
+  assert.ok(isWebp(image!));
+  const decoded = await loadImage(image!);
+  assert.equal(decoded.width, 1100);
+  assert.equal(decoded.height, 440);
+  assert.ok(image!.byteLength < 150_000);
+});
+
+test('a live card renders without a progress bar', async () => {
+  const image = await renderNowPlayingCard({ title: 'Radio One', isLive: true });
+  assert.ok(image && isWebp(image));
 });
 
 test('buildNowPlayingCardFile skips titles the font cannot draw', async () => {
   assert.equal(await buildNowPlayingCardFile({ title: '夜に駆ける', artist: 'YOASOBI' }, {}), null);
   const file = await buildNowPlayingCardFile({ title: 'Song', artist: 'Artist', duration: '3:00' }, {});
-  assert.equal(file?.contentType, 'image/png');
+  assert.equal(file?.contentType, 'image/webp');
+  assert.equal(file?.filename, 'now-playing.webp');
+});
+
+test('the card details line names requester, channel, source and scrobblers', () => {
+  const t = createTranslator('en');
+  assert.equal(
+    buildCardDetails(t, { requestedBy: '1', voiceChannelId: '2', source: 'deezer', extra: ['scrobbling for 2'] }),
+    'Requested by <@1> in <#2>, Deezer, scrobbling for 2',
+  );
+  assert.equal(buildCardDetails(t, { source: 'unknown-source' }), 'Autoplay');
 });
 
 function createRouter(sendFile: ((...args: unknown[]) => Promise<unknown>) | null) {

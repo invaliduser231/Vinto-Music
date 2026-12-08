@@ -7,7 +7,7 @@ import { buildFinalNowPlayingPayload, type NowPlayingMessageRecord } from './now
 import { findFallbackAutoplayTrack, type AutoplayTrackLike } from './autoplayFallback.ts';
 import { buildEmbed, makeResponder, sourceColor, SUPPRESS_NOTIFICATIONS_FLAG } from './messageFormatter.ts';
 import { escapeMarkdown, maskedLink, subtext } from './fluxerMarkdown.ts';
-import { buildNowPlayingCardFile, isCardEnabled, type CardTrack } from './cards/cardService.ts';
+import { buildCardDetails, buildNowPlayingCardFile, isCardEnabled, type CardTrack } from './cards/cardService.ts';
 import { buildTrackAuthor } from './commands/helpers/formatting.ts';
 import { SUPPORT_SERVER_URL } from './commands/helpers/constants.ts';
 import { CommandRegistry } from './commandRegistry.ts';
@@ -1341,21 +1341,19 @@ export class CommandRouter {
     const pending = Array.isArray(session?.player?.pendingTracks) ? session.player.pendingTracks : [];
     const card = await buildNowPlayingCardFile(track as CardTrack, {
       upNext: (pending[0] as CardTrack | undefined) ?? null,
-      queueLength: pending.length,
       labels: {
         upNext: eventT('card.upNext'),
         live: eventT('card.live'),
-        moreInQueue: eventT('card.moreInQueue', { count: '{count}' }),
       },
     });
     if (!card) return false;
 
-    const voiceChannelId = String(session?.connection?.channelId ?? '').trim();
-    const details = [
-      requestedBy ? eventT('card.requestedBy', { user: `<@${requestedBy}>` }) : eventT('card.autoplay'),
-      voiceChannelId ? `<#${voiceChannelId}>` : null,
-      scrobblerFooter,
-    ].filter(Boolean).join(', ');
+    const details = buildCardDetails(eventT, {
+      requestedBy,
+      voiceChannelId: String(session?.connection?.channelId ?? '').trim(),
+      source: track?.source,
+      extra: [scrobblerFooter],
+    });
 
     const cardPayload: MessagePayload = {
       content: subtext(details),

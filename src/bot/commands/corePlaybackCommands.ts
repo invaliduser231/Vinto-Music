@@ -41,7 +41,7 @@ import {
 } from './commandHelpers.ts';
 import { buildEmbed, sourceColor } from '../messageFormatter.ts';
 import { escapeMarkdown, maskedLink, subtext } from '../fluxerMarkdown.ts';
-import { buildNowPlayingCardFile, isCardEnabled, type CardTrack } from '../cards/cardService.ts';
+import { buildCardDetails, buildNowPlayingCardFile, isCardEnabled, type CardTrack } from '../cards/cardService.ts';
 import type { Translator } from '../../i18n/index.ts';
 import { buildExportFilename, buildQueueCsv } from './helpers/csvExport.ts';
 import {
@@ -78,21 +78,18 @@ async function sendNowPlayingCard(
   const card = await buildNowPlayingCardFile(current as CardTrack, {
     positionSec: progressSec,
     upNext: (pending[0] as CardTrack | undefined) ?? null,
-    queueLength: pending.length,
     labels: {
       upNext: ctx.t('card.upNext'),
       live: ctx.t('card.live'),
-      moreInQueue: ctx.t('card.moreInQueue', { count: '{count}' }),
     },
   });
   if (!card) return false;
 
-  const requestedBy = String(current.requestedBy ?? '').trim();
-  const details = [
-    requestedBy ? ctx.t('card.requestedBy', { user: `<@${requestedBy}>` }) : null,
-    `${ctx.t('now.loop')} ${String(session.player.loopMode ?? 'off')}`,
-    `${ctx.t('common.volume')} ${session.player.volumePercent ?? 100}%`,
-  ].filter(Boolean).join(', ');
+  const details = buildCardDetails(ctx.t, {
+    requestedBy: String(current.requestedBy ?? '').trim(),
+    voiceChannelId: String(session.connection?.channelId ?? '').trim(),
+    source: current.source,
+  });
 
   const sent = await ctx.rest.sendFile(ctx.channelId, {
     ...card,

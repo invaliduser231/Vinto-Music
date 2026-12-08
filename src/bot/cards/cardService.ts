@@ -1,6 +1,7 @@
 import { safeFetch } from '../../utils/safeHttp.ts';
 import { parseDurationToSeconds } from '../commands/helpers/formatting.ts';
 import { knownSourceLabel, sourceColor } from '../messageFormatter.ts';
+import type { Translator } from '../../i18n/index.ts';
 import { renderNowPlayingCard, type CardLabels } from './nowPlayingCard.ts';
 
 export type CardTrack = {
@@ -82,12 +83,33 @@ async function loadCover(url: string): Promise<Uint8Array | null> {
   return data;
 }
 
+export function buildCardDetails(
+  t: Translator,
+  options: {
+    requestedBy?: string | null;
+    voiceChannelId?: string | null;
+    source?: unknown;
+    extra?: Array<string | null | undefined>;
+  },
+): string {
+  const user = String(options.requestedBy ?? '').trim();
+  const channel = String(options.voiceChannelId ?? '').trim();
+  const who = user
+    ? (channel
+      ? t('card.requestedByIn', { user: `<@${user}>`, channel: `<#${channel}>` })
+      : t('card.requestedBy', { user: `<@${user}>` }))
+    : (channel ? t('card.autoplayIn', { channel: `<#${channel}>` }) : t('card.autoplay'));
+  return [who, knownSourceLabel(String(options.source ?? '')), ...(options.extra ?? [])]
+    .map((part) => String(part ?? '').trim())
+    .filter(Boolean)
+    .join(', ');
+}
+
 export async function buildNowPlayingCardFile(
   track: CardTrack,
   options: {
     positionSec?: number;
     upNext?: CardTrack | null;
-    queueLength?: number;
     labels?: Partial<CardLabels>;
   },
 ): Promise<CardFile | null> {
@@ -101,29 +123,27 @@ export async function buildNowPlayingCardFile(
   const thumbnailUrl = String(track.thumbnailUrl ?? '').trim();
   const cover = /^https?:\/\//i.test(thumbnailUrl) ? await loadCover(thumbnailUrl) : null;
   const upNext = options.upNext
-    ? [cleanDisplayArtist(options.upNext.artist), cleanDisplayTitle(options.upNext.title, options.upNext.artist)]
+    ? [cleanDisplayTitle(options.upNext.title, options.upNext.artist), cleanDisplayArtist(options.upNext.artist)]
       .filter(Boolean)
-      .join(' - ')
+      .join(', ')
     : null;
   const source = String(track.source ?? '').trim();
 
-  const png = await renderNowPlayingCard({
+  const image = await renderNowPlayingCard({
     title,
     artist: artist || null,
     durationSec: durationSec ?? null,
     positionSec: options.positionSec ?? 0,
     isLive: track.isLive === true,
-    sourceLabel: knownSourceLabel(source),
     accentColor: sourceColor(source),
     upNext,
-    queueLength: options.queueLength ?? 0,
     cover,
     coverIsLetterboxed: isLetterboxedThumbnail(thumbnailUrl),
     ...(options.labels ? { labels: options.labels } : {}),
   }).catch(() => null);
 
-  if (!png) return null;
-  return { filename: 'now-playing.png', contentType: 'image/png', data: new Uint8Array(png) };
+  if (!image) return null;
+  return { filename: 'now-playing.webp', contentType: 'image/webp', data: new Uint8Array(image) };
 }
 
 export function _clearCoverCache(): void {

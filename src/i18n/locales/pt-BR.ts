@@ -866,8 +866,8 @@ export const ptBR: Catalog = {
   'lastfm.loved': '**{track}** marcada como favorita.',
   'lastfm.unloved': 'Marca removida de **{track}**.',
   'lastfm.nowPlayingFooter': {
-    one: 'Enviando para {count} ouvinte',
-    other: 'Enviando para {count} ouvintes',
+    one: 'enviando para {count}',
+    other: 'enviando para {count}',
   },
   'lastfm.milestoneScrobbles': '{user} passou de {count} envios.',
   'lastfm.milestoneStreak': '{user} está em {count} dias seguidos.',
@@ -939,7 +939,6 @@ export const ptBR: Catalog = {
   'events.nowPlayingTitleIn': 'Tocando agora em {channel}',
   'card.upNext': 'A seguir',
   'card.live': 'Ao vivo',
-  'card.moreInQueue': '+{count} na fila',
   'card.requestedBy': 'Pedido por {user}',
   'card.autoplay': 'Autoplay',
   'access.changeCardStyle': 'alterar o cartão de tocando agora',
@@ -974,4 +973,6 @@ export const ptBR: Catalog = {
   'errors.unexpectedCommand': '{command} falhou do nosso lado. O erro foi registrado.',
   'errors.unexpectedHint': 'Se continuar acontecendo, avise a gente na {support}.',
   'support.community': 'comunidade de suporte',
+  'card.requestedByIn': 'Pedido por {user} em {channel}',
+  'card.autoplayIn': 'Autoplay em {channel}',
 };

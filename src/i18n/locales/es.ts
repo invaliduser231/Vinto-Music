@@ -866,8 +866,8 @@ export const es: Catalog = {
   'lastfm.loved': 'Te gusta **{track}**.',
   'lastfm.unloved': 'Ya no te gusta **{track}**.',
   'lastfm.nowPlayingFooter': {
-    one: 'Scrobbling para {count} oyente',
-    other: 'Scrobbling para {count} oyentes',
+    one: 'scrobbling para {count}',
+    other: 'scrobbling para {count}',
   },
   'lastfm.milestoneScrobbles': '{user} superó los {count} scrobbles.',
   'lastfm.milestoneStreak': '{user} lleva una racha de {count} días.',
@@ -939,7 +939,6 @@ export const es: Catalog = {
   'events.nowPlayingTitleIn': 'Sonando ahora en {channel}',
   'card.upNext': 'A continuación',
   'card.live': 'En vivo',
-  'card.moreInQueue': '+{count} más',
   'card.requestedBy': 'Pedido por {user}',
   'card.autoplay': 'Automático',
   'access.changeCardStyle': 'cambiar la tarjeta de reproducción',
@@ -974,4 +973,6 @@ export const es: Catalog = {
   'errors.unexpectedCommand': '{command} falló por nuestra parte. El error quedó registrado.',
   'errors.unexpectedHint': 'Si sigue pasando, avísanos en la {support}.',
   'support.community': 'comunidad de soporte',
+  'card.requestedByIn': 'Pedido por {user} en {channel}',
+  'card.autoplayIn': 'Reproducción automática en {channel}',
 };

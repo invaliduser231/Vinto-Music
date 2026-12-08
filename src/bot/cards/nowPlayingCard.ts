@@ -9,10 +9,8 @@ export interface NowPlayingCardInput {
   durationSec?: number | null;
   positionSec?: number | null;
   isLive?: boolean;
-  sourceLabel?: string | null;
   accentColor?: number | null;
   upNext?: string | null;
-  queueLength?: number;
   cover?: Uint8Array | null;
   coverIsLetterboxed?: boolean;
   labels?: Partial<CardLabels>;
@@ -21,17 +19,31 @@ export interface NowPlayingCardInput {
 export interface CardLabels {
   upNext: string;
   live: string;
-  moreInQueue: string;
 }
 
 const DEFAULT_LABELS: CardLabels = {
   upNext: 'Up next',
   live: 'Live',
-  moreInQueue: '+{count} more',
 };
 
-const WIDTH = 1200;
-const HEIGHT = 400;
+export const CARD_WIDTH = 1100;
+export const CARD_HEIGHT = 440;
+const WIDTH = CARD_WIDTH;
+const HEIGHT = CARD_HEIGHT;
+const COVER_X = 32;
+const COVER_Y = 32;
+const COVER_SIZE = 376;
+const COVER_RADIUS = 16;
+const TEXT_X = 448;
+const TEXT_WIDTH = WIDTH - TEXT_X - 40;
+const TITLE_TOP = 40;
+const TITLE_SIZE = 60;
+const TITLE_LINE = 70;
+const ARTIST_SIZE = 36;
+const SMALL_SIZE = 28;
+const PROGRESS_BOTTOM = 408;
+const BAR_HEIGHT = 12;
+const CARD_QUALITY = 88;
 const FONT_FAMILY = 'Vinto Inter';
 const FONT_FILES: Array<[string, string]> = [
   ['Inter-Regular.ttf', FONT_FAMILY],
@@ -222,54 +234,53 @@ type Layout = {
   accent: number;
 };
 
-function drawTextBlock(layout: Layout, x: number, maxWidth: number, colors: { primary: string; secondary: string; muted: string }): void {
+function drawTextBlock(layout: Layout, progressCenter: number): void {
   const { ctx, input, labels } = layout;
 
-  ctx.textBaseline = 'alphabetic';
-  ctx.font = font(700, 50);
-  const titleLines = wrapLines(ctx, input.title, maxWidth, 2);
+  ctx.textBaseline = 'top';
+  ctx.font = font(700, TITLE_SIZE);
+  const titleLines = wrapLines(ctx, input.title, TEXT_WIDTH, 2);
   const artist = String(input.artist ?? '').trim();
   const upNext = String(input.upNext ?? '').trim();
 
-  let y = titleLines.length > 1 ? 104 : 128;
-  ctx.fillStyle = colors.primary;
+  let y = TITLE_TOP;
+  ctx.fillStyle = '#ffffff';
   for (const line of titleLines) {
-    ctx.fillText(line, x, y);
-    y += 60;
+    ctx.fillText(line, TEXT_X, y);
+    y += TITLE_LINE;
   }
 
   if (artist) {
-    ctx.font = font(500, 32);
-    ctx.fillStyle = colors.secondary;
-    ctx.fillText(ellipsize(ctx, artist, maxWidth), x, y - 6);
-    y += 44;
+    ctx.font = font(500, ARTIST_SIZE);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.fillText(ellipsize(ctx, artist, TEXT_WIDTH), TEXT_X, y - (TITLE_LINE - TITLE_SIZE) + 8);
   }
 
   if (upNext) {
-    ctx.font = font(500, 24);
-    ctx.fillStyle = colors.muted;
-    const extra = Math.max(0, (input.queueLength ?? 1) - 1);
-    const suffix = extra > 0 ? `  ${labels.moreInQueue.replace('{count}', String(extra))}` : '';
-    ctx.fillText(ellipsize(ctx, `${labels.upNext}: ${upNext}${suffix}`, maxWidth), x, y);
+    ctx.font = font(500, SMALL_SIZE);
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+    ctx.fillText(ellipsize(ctx, `${labels.upNext}: ${upNext}`, TEXT_WIDTH), TEXT_X, progressCenter - 48);
   }
 }
 
-function drawProgress(layout: Layout, x: number, y: number, width: number, colors: { track: string; fill: string; text: string; knob: string }): void {
+function drawProgress(layout: Layout, y: number): void {
   const { ctx, input, labels } = layout;
   const duration = Math.max(0, Number(input.durationSec ?? 0));
   const position = Math.max(0, Math.min(duration || Infinity, Number(input.positionSec ?? 0)));
+  const textColor = 'rgba(255, 255, 255, 0.8)';
 
-  ctx.font = font(600, 22);
+  ctx.font = font(600, SMALL_SIZE);
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = colors.text;
+  ctx.fillStyle = textColor;
 
   if (input.isLive || duration <= 0) {
-    ctx.fillStyle = colors.fill;
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(x + 7, y, 7, 0, Math.PI * 2);
+    ctx.arc(TEXT_X + 7, y, 7, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = colors.text;
-    ctx.fillText(labels.live, x + 24, y + 1);
+    ctx.fillStyle = textColor;
+    ctx.fillText(labels.live, TEXT_X + 26, y + 1);
     return;
   }
 
@@ -277,87 +288,58 @@ function drawProgress(layout: Layout, x: number, y: number, width: number, color
   const right = formatClock(duration);
   const leftWidth = ctx.measureText(left).width;
   const rightWidth = ctx.measureText(right).width;
-  const barX = x + leftWidth + 20;
-  const barWidth = width - leftWidth - rightWidth - 40;
+  const barX = TEXT_X + leftWidth + 20;
+  const barWidth = TEXT_WIDTH - leftWidth - rightWidth - 40;
   const ratio = duration > 0 ? position / duration : 0;
 
-  ctx.fillText(left, x, y + 1);
-  ctx.fillText(right, x + width - rightWidth, y + 1);
+  ctx.fillText(left, TEXT_X, y + 1);
+  ctx.fillText(right, TEXT_X + TEXT_WIDTH - rightWidth, y + 1);
 
-  ctx.fillStyle = colors.track;
-  roundedRect(ctx, barX, y - 4, barWidth, 8, 4);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+  roundedRect(ctx, barX, y - BAR_HEIGHT / 2, barWidth, BAR_HEIGHT, BAR_HEIGHT / 2);
   ctx.fill();
 
-  ctx.fillStyle = colors.fill;
-  roundedRect(ctx, barX, y - 4, Math.max(8, barWidth * ratio), 8, 4);
+  ctx.fillStyle = '#ffffff';
+  roundedRect(ctx, barX, y - BAR_HEIGHT / 2, Math.max(BAR_HEIGHT, barWidth * ratio), BAR_HEIGHT, BAR_HEIGHT / 2);
   ctx.fill();
-
-  ctx.fillStyle = colors.knob;
-  ctx.beginPath();
-  ctx.arc(barX + Math.max(4, barWidth * ratio), y, 10, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function drawSource(layout: Layout, rightX: number, y: number, color: string): void {
-  const { ctx, input } = layout;
-  const label = String(input.sourceLabel ?? '').trim();
-  if (!label) return;
-  ctx.font = font(500, 22);
-  ctx.textBaseline = 'middle';
-  const width = ctx.measureText(label).width;
-  ctx.fillStyle = color;
-  ctx.fillText(label, rightX - width, y);
 }
 
 function renderAmbient(layout: Layout): void {
   const { ctx, image, crop, accent } = layout;
 
   if (image && crop) {
+    const size = WIDTH + 240;
     ctx.save();
     ctx.filter = 'blur(48px) saturate(140%)';
-    ctx.drawImage(image, crop.sx, crop.sy, crop.size, crop.size, -120, -520, WIDTH + 240, WIDTH + 240);
+    ctx.drawImage(image, crop.sx, crop.sy, crop.size, crop.size, -120, (HEIGHT - size) / 2, size, size);
     ctx.restore();
   } else {
     ctx.fillStyle = rgb(mix(accent, 0x000000, 0.5));
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
   }
   const shade = ctx.createLinearGradient(0, 0, WIDTH, 0);
-  shade.addColorStop(0, 'rgba(8, 8, 12, 0.55)');
-  shade.addColorStop(1, 'rgba(8, 8, 12, 0.78)');
+  shade.addColorStop(0, 'rgba(8, 8, 12, 0.5)');
+  shade.addColorStop(1, 'rgba(8, 8, 12, 0.8)');
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-  const coverSize = 304;
-  const coverX = 48;
-  const coverY = 48;
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
   ctx.shadowBlur = 36;
   ctx.shadowOffsetY = 12;
-  roundedRect(ctx, coverX, coverY, coverSize, coverSize, 22);
+  roundedRect(ctx, COVER_X, COVER_Y, COVER_SIZE, COVER_SIZE, COVER_RADIUS);
   ctx.fillStyle = '#000';
   ctx.fill();
   ctx.restore();
   ctx.save();
-  roundedRect(ctx, coverX, coverY, coverSize, coverSize, 22);
+  roundedRect(ctx, COVER_X, COVER_Y, COVER_SIZE, COVER_SIZE, COVER_RADIUS);
   ctx.clip();
-  drawCover(ctx, image, crop, coverX, coverY, coverSize, accent);
+  drawCover(ctx, image, crop, COVER_X, COVER_Y, COVER_SIZE, accent);
   ctx.restore();
 
-  const textX = coverX + coverSize + 48;
-  const textWidth = WIDTH - textX - 56;
-  drawTextBlock(layout, textX, textWidth, {
-    primary: '#ffffff',
-    secondary: 'rgba(255, 255, 255, 0.78)',
-    muted: 'rgba(255, 255, 255, 0.55)',
-  });
-  drawProgress(layout, textX, 322, textWidth, {
-    track: 'rgba(255, 255, 255, 0.22)',
-    fill: '#ffffff',
-    text: 'rgba(255, 255, 255, 0.75)',
-    knob: '#ffffff',
-  });
-  drawSource(layout, WIDTH - 56, 52, 'rgba(255, 255, 255, 0.6)');
+  const progressCenter = PROGRESS_BOTTOM - SMALL_SIZE / 2;
+  drawTextBlock(layout, progressCenter);
+  drawProgress(layout, progressCenter);
 }
 
 export async function renderNowPlayingCard(input: NowPlayingCardInput): Promise<Buffer | null> {
@@ -372,9 +354,6 @@ export async function renderNowPlayingCard(input: NowPlayingCardInput): Promise<
 
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
-  ctx.save();
-  roundedRect(ctx, 0, 0, WIDTH, HEIGHT, 28);
-  ctx.clip();
 
   renderAmbient({
     ctx,
@@ -384,7 +363,6 @@ export async function renderNowPlayingCard(input: NowPlayingCardInput): Promise<
     crop,
     accent,
   });
-  ctx.restore();
 
-  return canvas.encode('png');
+  return canvas.encode('webp', CARD_QUALITY);
 }

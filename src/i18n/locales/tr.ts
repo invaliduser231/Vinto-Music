@@ -866,8 +866,8 @@ export const tr: Catalog = {
   'lastfm.loved': 'Beğenildi: **{track}**',
   'lastfm.unloved': 'Beğeni kaldırıldı: **{track}**',
   'lastfm.nowPlayingFooter': {
-    one: '{count} dinleyici için scrobble yapılıyor',
-    other: '{count} dinleyici için scrobble yapılıyor',
+    one: '{count} kişi için scrobble',
+    other: '{count} kişi için scrobble',
   },
   'lastfm.milestoneScrobbles': '{user} {count} scrobble sınırını geçti.',
   'lastfm.milestoneStreak': '{user} {count} gündür seriyi sürdürüyor.',
@@ -939,7 +939,6 @@ export const tr: Catalog = {
   'events.nowPlayingTitleIn': 'Şimdi çalıyor, kanal: {channel}',
   'card.upNext': 'Sıradaki',
   'card.live': 'Canlı',
-  'card.moreInQueue': '+{count} parça daha',
   'card.requestedBy': 'İsteyen: {user}',
   'card.autoplay': 'Otomatik çalma',
   'access.changeCardStyle': 'şimdi çalıyor kartını değiştirmek',
@@ -974,4 +973,6 @@ export const tr: Catalog = {
   'errors.unexpectedCommand': '{command} bizim tarafımızda başarısız oldu. Hata kaydedildi.',
   'errors.unexpectedHint': 'Tekrar olursa {support} üzerinden bize haber ver.',
   'support.community': 'destek topluluğu',
+  'card.requestedByIn': '{channel} kanalında {user} istedi',
+  'card.autoplayIn': '{channel} kanalında otomatik çalma',
 };
