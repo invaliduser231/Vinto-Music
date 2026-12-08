@@ -172,6 +172,7 @@ test('radio command resolves a built-in station preset and starts playback', asy
   assert.ok(playerCalls.includes('play'));
   assert.ok(calls.includes('snapshot'));
   assert.ok(calls.some((entry) => entry.includes('Tuning into')));
+  assert.ok(!calls.includes('typing'));
 });
 
 test('radio command accepts a numeric index from the visible station order', async () => {

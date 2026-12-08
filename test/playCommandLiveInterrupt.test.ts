@@ -184,6 +184,8 @@ test('play interrupts an active live radio stream and starts the new selection n
     'skip',
   ]);
   assert.ok(calls.some((entry) => entry.includes('Stopped live stream. Playing now:')));
+  assert.ok(calls.includes('sendMessage'));
+  assert.ok(!calls.includes('safeTyping'));
 });
 
 test('play keeps normal queue behavior when the current track is not live', async () => {

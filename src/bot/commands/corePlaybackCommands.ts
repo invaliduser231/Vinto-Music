@@ -830,7 +830,6 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
       await ctx.withGuildOpLock('radio', async () => {
         const progress = await createProgressReporter(ctx, ctx.t('radio.tuningIn', { station: targetLabel }), null, null, { replyReference: true });
-        await ctx.safeTyping();
 
         const preparedSession = await prepareSessionConnection(ctx);
         const connectPromise = connectPreparedSession(ctx, preparedSession);
@@ -928,7 +927,6 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
       await ctx.withGuildOpLock('play', async () => {
         const progress = await createProgressReporter(ctx, `Looking up: **${queryLabel}**`, null, null, { replyReference: true });
-        await ctx.safeTyping();
         const preparedSession = await prepareSessionConnection(ctx, explicitChannelId, { bindTextChannel: true });
         const shouldLoadPlaylistInBackground = !attachmentTracks.length && isLikelyPlaylistLoad(query);
         const nodeLinkStreaming = preparedSession.session.player.isNodeLinkStreamingEnabled?.() ?? false;
@@ -1186,7 +1184,6 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
       await ctx.withGuildOpLock('playnext', async () => {
         const progress = await createProgressReporter(ctx, `Queueing next: **${query}**`, null, null, { replyReference: true });
-        await ctx.safeTyping();
         const session = await ensureConnectedSession(ctx);
         await applyVoiceProfileIfConfigured(ctx, session);
         const queueGuard = await resolveQueueGuard(ctx);
@@ -1245,7 +1242,6 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
       enforcePlayCooldown(ctx);
       await ctx.withGuildOpLock('search', async () => {
         const progress = await createProgressReporter(ctx, `Searching: **${query}**`, null, null, { replyReference: true });
-        await ctx.safeTyping();
 
         const session = await ensureConnectedSession(ctx);
         const limit = Math.max(
