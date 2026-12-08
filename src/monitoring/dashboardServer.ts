@@ -31,6 +31,7 @@ import {
   parseMemberProfile,
   type DashboardMemberProfile,
 } from '../dashboard/memberProfile.ts';
+import type { DashboardMemberDirectory } from '../dashboard/memberDirectory.ts';
 import { getUserVoiceChannelId, findUserVoiceBinding } from '../dashboard/viewerAccess.ts';
 import { buildDashboardHubPayload, toggleUserFavorite } from '../dashboard/hub.ts';
 import type { GuildStateCache } from '../bot/services/guildStateCache.ts';
@@ -68,6 +69,7 @@ type DashboardServerOptions = {
   resolveChannelName?: (channelId: string) => Promise<string | null>;
   resolveGuildName?: (guildId: string) => Promise<string | null>;
   getGuildMember?: (guildId: string, userId: string) => Promise<unknown>;
+  memberDirectory?: Pick<DashboardMemberDirectory, 'resolve'> | null;
   getVoiceState?: (guildId: string, userId: string) => Promise<unknown>;
   listGuildRoles?: (guildId: string) => Promise<unknown>;
   listGuildChannels?: (guildId: string) => Promise<unknown>;
@@ -184,6 +186,7 @@ export class DashboardServer {
   channelNameCache: TtlCache<string>;
   guildNameCache: TtlCache<string>;
   getGuildMember: ((guildId: string, userId: string) => Promise<unknown>) | null;
+  memberDirectory: Pick<DashboardMemberDirectory, 'resolve'> | null;
   getVoiceState: ((guildId: string, userId: string) => Promise<unknown>) | null;
   listGuildRoles: ((guildId: string) => Promise<unknown>) | null;
   listGuildChannels: ((guildId: string) => Promise<unknown>) | null;
@@ -226,6 +229,7 @@ export class DashboardServer {
     this.channelNameCache = new Map();
     this.guildNameCache = new Map();
     this.getGuildMember = options.getGuildMember ?? null;
+    this.memberDirectory = options.memberDirectory ?? null;
     this.getVoiceState = options.getVoiceState ?? null;
     this.listGuildRoles = options.listGuildRoles ?? null;
     this.listGuildChannels = options.listGuildChannels ?? null;
@@ -579,6 +583,7 @@ export class DashboardServer {
     guildId: string,
     userIds: string[],
   ): Promise<Map<string, DashboardMemberProfile>> {
+    if (this.memberDirectory) return this.memberDirectory.resolve(guildId, userIds);
     const profiles = new Map<string, DashboardMemberProfile>();
     await Promise.all(userIds.map(async (userId) => {
       const profile = await this._resolveMemberProfile(guildId, userId);

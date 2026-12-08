@@ -10,6 +10,7 @@ const Op = {
   VOICE_STATE_UPDATE: 4,
   RESUME: 6,
   RECONNECT: 7,
+  REQUEST_GUILD_MEMBERS: 8,
   INVALID_SESSION: 9,
   HELLO: 10,
   HEARTBEAT_ACK: 11,
@@ -315,6 +316,18 @@ export class Gateway extends EventEmitter {
     this.initialPresence = presence;
     this._send(Op.PRESENCE_UPDATE, presence);
     return true;
+  }
+
+  requestGuildMembers(guildId: string, userIds: string[], nonce?: string | null) {
+    const safeGuildId = String(guildId ?? '').trim();
+    const ids = [...new Set(userIds.map((id) => String(id ?? '').trim()).filter(Boolean))];
+    if (!safeGuildId || ids.length === 0 || ids.length > 100) return false;
+    return this._send(Op.REQUEST_GUILD_MEMBERS, {
+      guild_id: safeGuildId,
+      user_ids: ids,
+      presences: false,
+      ...(nonce ? { nonce: String(nonce).slice(0, 32) } : {}),
+    });
   }
 
   _openSocket() {

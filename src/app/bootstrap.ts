@@ -57,6 +57,7 @@ import {
 } from './audioThreadWatchdog.ts';
 import { isPrimaryShard } from '../core/sharding.ts';
 import { resolveMediaBase } from '../integrations/fluxerInstance.ts';
+import { DashboardMemberDirectory } from '../dashboard/memberDirectory.ts';
 import type { SessionManagerOptions } from '../types/domain.ts';
 const PRESENCE_ROTATION_INTERVAL_MS = 10 * 60 * 1000;
 const RSS_EXIT_CONSECUTIVE_BREACHES = 3;
@@ -870,6 +871,20 @@ export async function startApp() {
   const dashboardMediaBase = config.dashboardApiEnabled
     ? await resolveMediaBase(config.apiBase, config.fluxerCdnBase, { logger: logger.child('instance') })
     : config.fluxerCdnBase;
+  const memberDirectory = config.dashboardApiEnabled
+    ? new DashboardMemberDirectory({
+      requestMembers: (guildId, userIds, nonce) => gateway.requestGuildMembers(guildId, userIds, nonce),
+      fetchMember: (guildId, userId) => rest.getGuildMember(guildId, userId),
+      cdnBase: dashboardMediaBase,
+      logger: logger.child('member-directory'),
+    })
+    : null;
+  if (memberDirectory) {
+    gateway.on('GUILD_MEMBERS_CHUNK', (payload) => memberDirectory.handleChunk(payload));
+    sessions.on('tracksAdded', (payload: { session?: { guildId?: string | null } | null; tracks?: unknown } | undefined) => {
+      memberDirectory.noteTracksAdded(payload?.session?.guildId, payload?.tracks);
+    });
+  }
   const dashboardServer = new DashboardServer({
     enabled: config.dashboardApiEnabled,
     listShards: () => shardRegistry.list(),
@@ -914,6 +929,7 @@ export async function startApp() {
       }
     },
     getGuildMember: (guildId, userId) => rest.getGuildMember(guildId, userId),
+    memberDirectory,
     getVoiceState: (guildId, userId) => rest.getVoiceState(guildId, userId),
     listGuildRoles: (guildId) => rest.listGuildRoles(guildId),
     listGuildChannels: (guildId) => rest.listGuildChannels(guildId),
@@ -1023,6 +1039,7 @@ export async function startApp() {
   }
 
   gateway.on('MESSAGE_CREATE', (message) => {
+    memberDirectory?.noteMessage(message);
     router.handleMessage(message).catch((err) => {
       logger.error('Unhandled MESSAGE_CREATE handler error', {
         error: err instanceof Error ? err.message : String(err),
