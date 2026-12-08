@@ -233,32 +233,73 @@ test('disconnectMemberFromVoice patches the member voice channel to null', async
   }
 });
 
-test('sendFile follows the presigned attachment upload contract', async () => {
+test('sendFile sends one multipart create message request', async () => {
   const originalFetch = global.fetch;
-  const calls: Array<{ method: string; url: string; body: unknown }> = [];
+  const calls: Array<{ method: string; url: string; headers: Record<string, string>; body: unknown }> = [];
 
   global.fetch = async (requestUrl, init) => {
-    const method = String(init?.method ?? 'GET');
-    const url = String(requestUrl);
-    const isJson = typeof init?.body === 'string';
-    calls.push({ method, url, body: isJson ? JSON.parse(String(init?.body)) : init?.body ?? null });
+    calls.push({
+      method: String(init?.method ?? 'GET'),
+      url: String(requestUrl),
+      headers: { ...(init?.headers as Record<string, string> | undefined) },
+      body: init?.body ?? null,
+    });
+    if (calls.length === 1) throw new Error('fetch failed');
+    return jsonResponse({ id: 'message-1' }, { status: 200 });
+  };
 
-    if (url.endsWith('/attachments')) {
-      return jsonResponse({
-        attachments: [{
-          id: 0,
-          filename: 'queue.csv',
-          upload_filename: 'tmp/abc-queue.csv',
-          file_size: 12,
-          content_type: 'text/csv',
-          upload_mode: 'singlepart',
-          upload_url: 'https://uploads.fluxer.app/presigned',
-        }],
-      }, { status: 200 });
+  try {
+    const rest = new RestClient({
+      token: 'test-token',
+      base: 'https://api.fluxer.app/v1',
+      maxRetries: 2,
+      retryBaseDelayMs: 1,
+    });
+
+    const sent = await rest.sendFile('channel-3', {
+      filename: 'queue.csv',
+      contentType: 'text/csv',
+      data: new TextEncoder().encode('title,artist'),
+      description: 'Queue export',
+    }, { content: 'Here you go' }) as { id: string };
+
+    assert.equal(sent.id, 'message-1');
+    assert.equal(calls.length, 2);
+    for (const call of calls) {
+      assert.equal(call.method, 'POST');
+      assert.equal(call.url, 'https://api.fluxer.app/v1/channels/channel-3/messages');
+      assert.equal(call.headers['Content-Type'], undefined);
+      assert.ok(call.body instanceof FormData);
     }
-    if (url === 'https://uploads.fluxer.app/presigned') {
-      return new Response(null, { status: 200 });
-    }
+
+    const form = calls[1]!.body as FormData;
+    const payload = JSON.parse(String(form.get('payload_json')));
+    assert.equal(payload.content, 'Here you go');
+    assert.equal(typeof payload.nonce, 'string');
+    assert.equal(payload.nonce, JSON.parse(String((calls[0]!.body as FormData).get('payload_json'))).nonce);
+    assert.deepEqual(payload.attachments, [{
+      id: 0,
+      filename: 'queue.csv',
+      content_type: 'text/csv',
+      description: 'Queue export',
+    }]);
+
+    const file = form.get('files[0]');
+    assert.ok(file instanceof File);
+    assert.equal(file.name, 'queue.csv');
+    assert.equal(file.type, 'text/csv');
+    assert.equal(await file.text(), 'title,artist');
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('sendFile rejects files over the bot attachment limit without a request', async () => {
+  const originalFetch = global.fetch;
+  let call = 0;
+
+  global.fetch = async () => {
+    call += 1;
     return jsonResponse({ id: 'message-1' }, { status: 200 });
   };
 
@@ -269,40 +310,15 @@ test('sendFile follows the presigned attachment upload contract', async () => {
       maxRetries: 1,
     });
 
-    await rest.sendFile('channel-3', {
-      filename: 'queue.csv',
-      contentType: 'text/csv',
-      data: new TextEncoder().encode('title,artist'),
-      description: 'Queue export',
-    }, { content: 'Here you go' });
-
-    assert.equal(calls.length, 3);
-
-    assert.equal(calls[0]!.method, 'POST');
-    assert.equal(calls[0]!.url, 'https://api.fluxer.app/v1/channels/channel-3/attachments');
-    assert.deepEqual(calls[0]!.body, {
-      attachments: [{
-        id: 0,
-        filename: 'queue.csv',
-        file_size: 12,
-        content_type: 'text/csv',
-      }],
-    });
-
-    assert.equal(calls[1]!.method, 'PUT');
-    assert.equal(calls[1]!.url, 'https://uploads.fluxer.app/presigned');
-
-    assert.equal(calls[2]!.method, 'POST');
-    assert.equal(calls[2]!.url, 'https://api.fluxer.app/v1/channels/channel-3/messages');
-    const messageBody = calls[2]!.body as { attachments: Array<Record<string, unknown>> };
-    assert.deepEqual(messageBody.attachments, [{
-      id: 0,
-      filename: 'queue.csv',
-      upload_filename: 'tmp/abc-queue.csv',
-      file_size: 12,
-      content_type: 'text/csv',
-      description: 'Queue export',
-    }]);
+    await assert.rejects(
+      () => rest.sendFile('channel-3', {
+        filename: 'big.png',
+        contentType: 'image/png',
+        data: new Uint8Array((25 * 1024 * 1024) + 1),
+      }),
+      (error) => error instanceof RestError && error.retryable === false
+    );
+    assert.equal(call, 0);
   } finally {
     global.fetch = originalFetch;
   }

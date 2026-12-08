@@ -104,6 +104,7 @@ function toQueryString(query: Record<string, string | number | boolean | null | 
 }
 
 const MAX_RETRY_AFTER_MS = 60_000;
+const MAX_ATTACHMENT_FILE_BYTES = 25 * 1024 * 1024;
 
 function parseRetryAfterMs(value: unknown): number | null {
   if (value == null) return null;
@@ -369,12 +370,14 @@ export class RestClient {
 
   async _requestOnce(method: string, path: string, url: string, options: RestRequestOptions, route: RateLimitRoute = resolveRateLimitRoute(method, path)) {
     const hasBody = options.body != null;
+    const isFormData = options.body instanceof FormData;
     const headers: Record<string, string> = {
       Authorization: this.authHeader,
       ...(options.headers ?? {}),
     };
     if (
       hasBody
+      && !isFormData
       && !Object.prototype.hasOwnProperty.call(headers, 'Content-Type')
       && !Object.prototype.hasOwnProperty.call(headers, 'content-type')
     ) {
@@ -389,7 +392,7 @@ export class RestClient {
         signal: AbortSignal.timeout(this.timeoutMs),
       };
       if (hasBody) {
-        requestInit.body = JSON.stringify(options.body);
+        requestInit.body = isFormData ? options.body as FormData : JSON.stringify(options.body);
       }
       response = await fetch(url, requestInit);
     } catch (err) {
@@ -688,94 +691,38 @@ export class RestClient {
     }
   }
 
-  async requestAttachmentUpload(channelId: string, file: {
-    filename: string;
-    size: number;
-    contentType: string;
-  }) {
-    const response = await this.request('POST', `/channels/${channelId}/attachments`, {
-      body: {
-        attachments: [{
-          id: 0,
-          filename: file.filename,
-          file_size: file.size,
-          content_type: file.contentType,
-        }],
-      },
-      retryUnsafe: false,
-    }) as { attachments?: Array<Record<string, unknown>> } | null;
-
-    const slot = response?.attachments?.[0];
-    if (!slot) {
-      throw new RestError('Attachment upload slot missing in response', { status: null });
-    }
-
-    const uploadUrl = String(slot.upload_url ?? '');
-    const uploadFilename = String(slot.upload_filename ?? '');
-    const uploadMode = String(slot.upload_mode ?? 'singlepart');
-
-    if (!uploadUrl || !uploadFilename) {
-      throw new RestError('Attachment upload slot is incomplete', { status: null });
-    }
-    if (uploadMode !== 'singlepart') {
-      throw new RestError(`Unsupported attachment upload mode: ${uploadMode}`, { status: null });
-    }
-
-    return {
-      uploadUrl,
-      uploadFilename,
-      id: Number.isInteger(slot.id) ? Number(slot.id) : 0,
-      filename: String(slot.filename ?? file.filename),
-      fileSize: Number.isFinite(Number(slot.file_size)) ? Number(slot.file_size) : file.size,
-      contentType: String(slot.content_type ?? file.contentType),
-    };
-  }
-
-  async uploadAttachmentData(uploadUrl: string, data: Uint8Array, contentType: string) {
-    const res = await fetch(uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': contentType },
-      body: data,
-      signal: AbortSignal.timeout(Math.max(this.timeoutMs, 30_000)),
-    });
-
-    if (!res.ok) {
-      throw new RestError(`Attachment upload failed: ${res.status} ${res.statusText}`, {
-        status: res.status,
-      });
-    }
-  }
-
   async sendFile(channelId: string, file: {
     filename: string;
     contentType: string;
     data: Uint8Array;
     description?: string | null;
   }, payload: MessagePayload | string = {}) {
-    const slot = await this.requestAttachmentUpload(channelId, {
-      filename: file.filename,
-      size: file.data.byteLength,
-      contentType: file.contentType,
-    });
-
-    await this.uploadAttachmentData(slot.uploadUrl, file.data, file.contentType);
+    const path = `/channels/${channelId}/messages`;
+    if (file.data.byteLength > MAX_ATTACHMENT_FILE_BYTES) {
+      throw new RestError(
+        `Attachment ${file.filename} is ${file.data.byteLength} bytes, over the ${MAX_ATTACHMENT_FILE_BYTES} byte limit`,
+        { method: 'POST', path, retryable: false },
+      );
+    }
 
     const rawPayload: MessagePayload = typeof payload === 'string' ? { content: payload } : { ...(payload ?? {}) };
     const body: MessagePayload = (rawPayload.content || Array.isArray(rawPayload.embeds))
       ? normalizeMessagePayload(rawPayload)
       : { ...rawPayload, nonce: rawPayload.nonce ?? buildMessageNonce() };
-    return this.request('POST', `/channels/${channelId}/messages`, {
-      body: {
-        ...body,
-        attachments: [{
-          id: slot.id,
-          filename: slot.filename,
-          upload_filename: slot.uploadFilename,
-          file_size: slot.fileSize,
-          content_type: slot.contentType,
-          ...(file.description ? { description: file.description } : {}),
-        }],
-      },
+    const form = new FormData();
+    form.set('payload_json', JSON.stringify({
+      ...body,
+      attachments: [{
+        id: 0,
+        filename: file.filename,
+        ...(file.contentType ? { content_type: file.contentType } : {}),
+        ...(file.description ? { description: file.description } : {}),
+      }],
+    }));
+    form.set('files[0]', new Blob([new Uint8Array(file.data)], { type: file.contentType }), file.filename);
+
+    return this.request('POST', path, {
+      body: form,
       retryUnsafe: hasMessageNonce(body),
     });
   }
