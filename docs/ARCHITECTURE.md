@@ -127,6 +127,12 @@ LiveKit ignores a track publication from an audience member, so `VoiceConnection
 
 A large audience is split over audience rooms that only allow subscribing. When the first grant points to one (`shard` set) or a new `VOICE_SERVER_UPDATE` arrives during the connect, `_adoptSpeakerGrant` connects to the main room with the new grant first and leaves the audience room afterwards, as Fluxer asks. A bot that already sits in the main room keeps its connection, because the voice server grants publishing in place. Fluxer marks a freshly promoted speaker as self muted, so every successful connect ends with a voice state update that carries the connection id and `self_mute: false`.
 
+Once the bot is on a stage it subscribes to the stage audience list with a Lazy Request (`stage_audience`, three windows of 100). `STAGE_AUDIENCE_LIST_UPDATE` keeps `VoiceStateStore` up to date, so commands from up to 300 audience members resolve without a REST lookup. `VoiceStateStore` also keeps every voice and stage channel with its bitrate from `GUILD_CREATE` and the channel events.
+
+On a stage only speakers and stage moderators control playback. `stageAccess.ts` checks the playback commands: a member whose voice state is suppressed and who is not a stage moderator gets a notice instead. Communities without a stage channel skip the check.
+
+`StageRadioService` runs before the speaker request. When the stage is not live, the setting is on and the bot is a stage moderator, it starts the stage with the current or next track as topic, which also makes the bot a speaker. It only updates topics of stages it started, at most every 6.5 seconds because Fluxer allows ten changes a minute, and stops once someone else changes the topic or ends the stage.
+
 Audience voice states only reach the member's own sessions, so the bot cannot see who listens. `VoiceStateStore` adds the `listener_count` from `STAGE_COUNTS_UPDATE` to the channel's listener count, which keeps idle handling and vote skip working. Because the counts only arrive when they change, the initial `stage_counts` from `GUILD_CREATE` seed them, and a stage the bot is on never counts as empty, so auto pause and idle handling leave it alone. Every command from a member the bot cannot see in a guild where it is on a stage resolves the channel through `GET /guilds/{id}/voice-states/{user_id}` first, which Fluxer limits to ten lookups a minute per guild unless the bot has `MUTE_MEMBERS` or `MOVE_MEMBERS`; audience members found this way are cached for a minute without being counted. Stage state is tracked per channel and connection id, since the bot can hold other voice sessions in the same guild. Per user features such as scrobbling only see speakers.
 
 ## Now Playing Cards
@@ -150,6 +156,7 @@ MongoDB collections used by the current code:
 - `user_librefm_accounts`, `user_listenbrainz_accounts` and their `*_scrobble_retries` collections: the same layout for Libre.fm and ListenBrainz, the ListenBrainz token takes the place of the session key
 - `bot_shards`: one heartbeat record per running process with its shard id, dashboard API address and guild and member counts, expired by a TTL index
 - `fluxerlist_voters`: one record per FluxerList voter, shared by all shards
+- `play_events`: one record per track that played at least 30 seconds, with guild, requester, listeners in the channel, title, artist and played time. Feeds `charts` and `wrapped`, expired by a TTL index after `PLAY_LOG_RETENTION_DAYS`
 - `user_vote_reminders`: one record per user who already got the vote reminder, the unique `userId` index makes sure every user sees it once across shards and restarts
 
 Notes:
@@ -192,7 +199,11 @@ Autoplay lives in the command router. Each voice profile can override `autoplayE
 
 ## Monitoring and Reliability
 
-- Gateway reconnects with exponential backoff and resumes sessions when possible.
+- Gateway reconnects with exponential backoff and resumes sessions when possible. Fluxer allows six session starts per bot shard in 60 seconds; a refused Identify comes as `RATE_LIMITED` with `retry_after`, and the next attempt waits at least that long.
+- Identify lists every dispatch event the bot never reads in `ignored_events`, so Fluxer does not send them.
+- `GUILD_HEALTH_UPDATE` marks slow communities. Commands there get one notice every ten minutes that things may take longer.
+- Only the primary shard asks `GET /users/@me/guilds` for the startup guild count. The weekly recap sweep uses the guilds the gateway reported for its shard.
+- With `npthread` on, the router starts one public thread per session for now playing messages and archives it when the session ends. Without thread permissions it stays in the text channel.
 - `VoiceConnection` rejoins on its own when LiveKit reports an unexpected room disconnect, using exponential backoff and rebuilding the audio track. A deliberate disconnect detaches the listener first, so teardown never triggers a rejoin. Once the attempts are exhausted the session manager destroys the session instead of leaving it stranded.
 - REST requests retry on retryable failures and respect route/global rate limits.
 - Mongo health is tracked with recurring ping checks.

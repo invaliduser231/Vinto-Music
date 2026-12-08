@@ -266,6 +266,9 @@ Available when `LIBREFM_ENABLED=1` or `LISTENBRAINZ_ENABLED=1`. Scrobbling follo
 - `dedupe`
 - `earrape [on|off]`
 - `normalize [on|off]` evens out loudness differences between tracks
+- `stageradio [on|off]` lets Vinto start a stage on its own and keep the current track as the stage topic, on by default
+- `npthread [on|off]` posts now playing messages in one thread per session
+- `channelbitrate [on|off]` streams at the bitrate set on the voice channel instead of `VOICE_MAX_BITRATE`
 - `autoplay [on|off]`
 
 ### Extended Features
@@ -274,7 +277,8 @@ Available when `LIBREFM_ENABLED=1` or `LISTENBRAINZ_ENABLED=1`. Scrobbling follo
 - `musicwebhook`
 - `queueguard`
 - `template`
-- `charts`
+- `charts [24h|week|month|year|all|days] [global]` (alias `top`) shows the top tracks and artists of the community or of all communities
+- `wrapped [@user] [week|month|year|all]` shows a personal recap: listening time, tracks heard and requested, top tracks, top artist, usual listening hour and DJ rank
 - `recap`
 - `voiceprofile`
 - `reputation`
@@ -290,6 +294,9 @@ Notes:
 - `247` is voice-channel-scoped, not guild-wide.
 - `earrape` is guild-scoped and switches bot voice join behavior: enabled means `self_deaf=false` so remote audio can be analyzed.
 - `normalize` is guild-scoped and off by default. It measures the level of the playing track and steers it towards about -14 dBFS RMS, lowering within half a second and raising over a few seconds, by at most 12 dB down and 9 dB up.
+- On a stage only speakers and stage moderators control playback. Audience members get a short notice instead, so nobody in the audience can take over an event.
+- `stageradio` needs a stage moderator role for Vinto (Moderate Stage, Administrator, or Manage Channels with Mute and Move Members). Vinto only starts stages that are not live and stops changing the topic once someone else edits it.
+- `charts` and `wrapped` read the play log, which starts counting with this version. `channelbitrate` applies to sessions that start after the change.
 - Owner-only commands use `BOT_OWNER_USER_ID`.
 
 ## Architecture

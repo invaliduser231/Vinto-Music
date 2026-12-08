@@ -283,6 +283,7 @@ floor of five minutes and the defaults stay well inside that budget.
 | `VOTE_REWARDS_ENABLED` | `0` | Raise per user limits for people who voted. Votes are kept permanently in the `fluxerlist_voters` collection. |
 | `VOTE_REFRESH_INTERVAL_MS` | `3600000` | How often shard 0 reads the voter list, at least `300000`. It stops at the first page with a known voter. Other shards read new voters from MongoDB every five minutes. The `vote` command checks a single user right away, at most once per user every ten minutes. |
 | `VOTE_URL` | empty | Link shown by the `vote` command. |
+| `PLAY_LOG_RETENTION_DAYS` | `400` | How long the play log behind `charts` and `wrapped` keeps a track, through a TTL index on `play_events`. One entry is roughly 250 bytes. |
 | `VOTE_REMINDER_AFTER_TRACKS` | `5` | After this many tracks a user requested and that played to the end, the bot posts a one time vote reminder for that user. Needs `VOTE_URL`. Voters and minimal mode are skipped. `0` turns it off. |
 
 ## Dashboard API
