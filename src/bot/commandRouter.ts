@@ -94,6 +94,9 @@ type SessionLookup = {
     stayInVoiceEnabled?: boolean;
     earrapeProtectionEnabled?: boolean;
     normalizeEnabled?: boolean;
+    stageRadioEnabled?: boolean;
+    nowPlayingThreadEnabled?: boolean;
+    channelBitrateEnabled?: boolean;
     minimalMode?: boolean;
     dedupeEnabled?: boolean;
     voteSkipRatio?: number;

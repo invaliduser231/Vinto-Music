@@ -107,6 +107,9 @@ function cloneConfig(config: GuildConfigDocument) {
       stayInVoiceEnabled: config.settings.stayInVoiceEnabled,
       earrapeProtectionEnabled: config.settings.earrapeProtectionEnabled,
       normalizeEnabled: config.settings.normalizeEnabled,
+      stageRadioEnabled: config.settings.stageRadioEnabled,
+      nowPlayingThreadEnabled: config.settings.nowPlayingThreadEnabled,
+      channelBitrateEnabled: config.settings.channelBitrateEnabled,
       minimalMode: config.settings.minimalMode,
       autoplayEnabled: config.settings.autoplayEnabled,
       volumePercent: config.settings.volumePercent,
@@ -136,6 +139,9 @@ type GuildConfigPatch = {
     stayInVoiceEnabled?: unknown;
     earrapeProtectionEnabled?: unknown;
     normalizeEnabled?: unknown;
+    stageRadioEnabled?: unknown;
+    nowPlayingThreadEnabled?: unknown;
+    channelBitrateEnabled?: unknown;
     minimalMode?: unknown;
     autoplayEnabled?: unknown;
     volumePercent?: unknown;
@@ -156,6 +162,9 @@ type GuildConfigDocLike = {
     stayInVoiceEnabled?: unknown;
     earrapeProtectionEnabled?: unknown;
     normalizeEnabled?: unknown;
+    stageRadioEnabled?: unknown;
+    nowPlayingThreadEnabled?: unknown;
+    channelBitrateEnabled?: unknown;
     minimalMode?: unknown;
     autoplayEnabled?: unknown;
     volumePercent?: unknown;
@@ -205,6 +214,9 @@ export class GuildConfigStore {
         stayInVoiceEnabled: Boolean(options.defaults?.settings?.stayInVoiceEnabled),
         earrapeProtectionEnabled: Boolean(options.defaults?.settings?.earrapeProtectionEnabled),
         normalizeEnabled: Boolean(options.defaults?.settings?.normalizeEnabled),
+        stageRadioEnabled: options.defaults?.settings?.stageRadioEnabled !== false,
+        nowPlayingThreadEnabled: Boolean(options.defaults?.settings?.nowPlayingThreadEnabled),
+        channelBitrateEnabled: Boolean(options.defaults?.settings?.channelBitrateEnabled),
         minimalMode: Boolean(options.defaults?.settings?.minimalMode),
         autoplayEnabled: Boolean(options.defaults?.settings?.autoplayEnabled),
         volumePercent: normalizeVolumePercent(options.defaults?.settings?.volumePercent, 100),
@@ -295,6 +307,9 @@ export class GuildConfigStore {
             stayInVoiceEnabled: next.settings.stayInVoiceEnabled,
             earrapeProtectionEnabled: next.settings.earrapeProtectionEnabled,
             normalizeEnabled: next.settings.normalizeEnabled,
+            stageRadioEnabled: next.settings.stageRadioEnabled,
+            nowPlayingThreadEnabled: next.settings.nowPlayingThreadEnabled,
+            channelBitrateEnabled: next.settings.channelBitrateEnabled,
             minimalMode: next.settings.minimalMode,
             autoplayEnabled: next.settings.autoplayEnabled,
             volumePercent: next.settings.volumePercent,
@@ -348,6 +363,18 @@ export class GuildConfigStore {
 
       if (settingsPatch.normalizeEnabled !== undefined) {
         next.settings.normalizeEnabled = toBool(settingsPatch.normalizeEnabled, next.settings.normalizeEnabled);
+      }
+
+      if (settingsPatch.stageRadioEnabled !== undefined) {
+        next.settings.stageRadioEnabled = toBool(settingsPatch.stageRadioEnabled, next.settings.stageRadioEnabled);
+      }
+
+      if (settingsPatch.nowPlayingThreadEnabled !== undefined) {
+        next.settings.nowPlayingThreadEnabled = toBool(settingsPatch.nowPlayingThreadEnabled, next.settings.nowPlayingThreadEnabled);
+      }
+
+      if (settingsPatch.channelBitrateEnabled !== undefined) {
+        next.settings.channelBitrateEnabled = toBool(settingsPatch.channelBitrateEnabled, next.settings.channelBitrateEnabled);
       }
 
       if (settingsPatch.minimalMode !== undefined) {
@@ -422,6 +449,9 @@ export class GuildConfigStore {
           this.defaults.settings.earrapeProtectionEnabled
         ),
         normalizeEnabled: toBool(settings.normalizeEnabled, this.defaults.settings.normalizeEnabled),
+        stageRadioEnabled: toBool(settings.stageRadioEnabled, this.defaults.settings.stageRadioEnabled),
+        nowPlayingThreadEnabled: toBool(settings.nowPlayingThreadEnabled, this.defaults.settings.nowPlayingThreadEnabled),
+        channelBitrateEnabled: toBool(settings.channelBitrateEnabled, this.defaults.settings.channelBitrateEnabled),
         minimalMode: toBool(settings.minimalMode, this.defaults.settings.minimalMode),
         autoplayEnabled: toBool(settings.autoplayEnabled, this.defaults.settings.autoplayEnabled),
         volumePercent: normalizeVolumePercent(settings.volumePercent, this.defaults.settings.volumePercent),
@@ -448,6 +478,9 @@ export class GuildConfigStore {
     if (as.stayInVoiceEnabled !== bs.stayInVoiceEnabled) return false;
     if (as.earrapeProtectionEnabled !== bs.earrapeProtectionEnabled) return false;
     if (as.normalizeEnabled !== bs.normalizeEnabled) return false;
+    if (as.stageRadioEnabled !== bs.stageRadioEnabled) return false;
+    if (as.nowPlayingThreadEnabled !== bs.nowPlayingThreadEnabled) return false;
+    if (as.channelBitrateEnabled !== bs.channelBitrateEnabled) return false;
     if (as.minimalMode !== bs.minimalMode) return false;
     if (as.autoplayEnabled !== bs.autoplayEnabled) return false;
     if (as.volumePercent !== bs.volumePercent) return false;
@@ -502,6 +535,9 @@ type GuildConfigSettings = {
   stayInVoiceEnabled: boolean;
   earrapeProtectionEnabled: boolean;
   normalizeEnabled: boolean;
+  stageRadioEnabled: boolean;
+  nowPlayingThreadEnabled: boolean;
+  channelBitrateEnabled: boolean;
   minimalMode: boolean;
   autoplayEnabled: boolean;
   volumePercent: number;

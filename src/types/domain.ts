@@ -59,6 +59,9 @@ export interface SessionSettings {
   stayInVoiceEnabled?: boolean;
   earrapeProtectionEnabled?: boolean;
   normalizeEnabled?: boolean;
+  stageRadioEnabled?: boolean;
+  nowPlayingThreadEnabled?: boolean;
+  channelBitrateEnabled?: boolean;
   minimalMode?: boolean;
   autoplayEnabled?: boolean;
   volumePercent?: number;
@@ -76,6 +79,9 @@ export interface GuildConfig {
     stayInVoiceEnabled?: boolean;
     earrapeProtectionEnabled?: boolean;
     normalizeEnabled?: boolean;
+    stageRadioEnabled?: boolean;
+    nowPlayingThreadEnabled?: boolean;
+    channelBitrateEnabled?: boolean;
     minimalMode?: boolean;
     autoplayEnabled?: boolean;
     volumePercent?: number;

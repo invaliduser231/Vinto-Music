@@ -167,6 +167,90 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
   }));
 
   registry.register(createCommand({
+    name: 'stageradio',
+    aliases: ['radiostage'],
+    description: 'Start stages on its own and show the current track as the stage topic.',
+    usage: 'stageradio [on|off]',
+    async execute(ctx: CommandContextLike) {
+      ensureGuild(ctx);
+      const guildConfig = await getGuildConfigOrThrow(ctx);
+      await ensureManageGuildAccess(ctx, 'access.changeStageRadio');
+      const current = guildConfig.settings.stageRadioEnabled !== false;
+
+      if (!ctx.args.length) {
+        await ctx.reply.info(ctx.t('config.stageRadioCurrent', { state: ctx.t(current ? 'common.on' : 'common.off') }));
+        return;
+      }
+
+      const value = parseOnOff(ctx.args[0], null);
+      if (value == null) {
+        throw new ValidationError(ctx.t('config.useOnOff'));
+      }
+
+      await updateGuildConfig(ctx, {
+        settings: { stageRadioEnabled: value },
+      });
+      await ctx.reply.success(ctx.t('config.stageRadioSet', { state: ctx.t(value ? 'common.on' : 'common.off') }));
+    },
+  }));
+
+  registry.register(createCommand({
+    name: 'npthread',
+    aliases: ['nowplayingthread'],
+    description: 'Post now playing messages in a thread per session.',
+    usage: 'npthread [on|off]',
+    async execute(ctx: CommandContextLike) {
+      ensureGuild(ctx);
+      const guildConfig = await getGuildConfigOrThrow(ctx);
+      await ensureManageGuildAccess(ctx, 'access.changeNpThread');
+      const current = guildConfig.settings.nowPlayingThreadEnabled === true;
+
+      if (!ctx.args.length) {
+        await ctx.reply.info(ctx.t('config.npThreadCurrent', { state: ctx.t(current ? 'common.on' : 'common.off') }));
+        return;
+      }
+
+      const value = parseOnOff(ctx.args[0], null);
+      if (value == null) {
+        throw new ValidationError(ctx.t('config.useOnOff'));
+      }
+
+      await updateGuildConfig(ctx, {
+        settings: { nowPlayingThreadEnabled: value },
+      });
+      await ctx.reply.success(ctx.t('config.npThreadSet', { state: ctx.t(value ? 'common.on' : 'common.off') }));
+    },
+  }));
+
+  registry.register(createCommand({
+    name: 'channelbitrate',
+    aliases: ['vcbitrate'],
+    description: 'Stream at the bitrate set on the voice channel.',
+    usage: 'channelbitrate [on|off]',
+    async execute(ctx: CommandContextLike) {
+      ensureGuild(ctx);
+      const guildConfig = await getGuildConfigOrThrow(ctx);
+      await ensureManageGuildAccess(ctx, 'access.changeChannelBitrate');
+      const current = guildConfig.settings.channelBitrateEnabled === true;
+
+      if (!ctx.args.length) {
+        await ctx.reply.info(ctx.t('config.channelBitrateCurrent', { state: ctx.t(current ? 'common.on' : 'common.off') }));
+        return;
+      }
+
+      const value = parseOnOff(ctx.args[0], null);
+      if (value == null) {
+        throw new ValidationError(ctx.t('config.useOnOff'));
+      }
+
+      await updateGuildConfig(ctx, {
+        settings: { channelBitrateEnabled: value },
+      });
+      await ctx.reply.success(ctx.t('config.channelBitrateSet', { state: ctx.t(value ? 'common.on' : 'common.off') }));
+    },
+  }));
+
+  registry.register(createCommand({
     name: 'minimalmode',
     aliases: ['minimal'],
     description: 'Toggle compact text replies instead of embeds.',
@@ -525,6 +609,21 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
         {
           name: ctx.t('config.normalize'),
           value: ctx.t(guildConfig.settings.normalizeEnabled === true ? 'common.on' : 'common.off'),
+          inline: true,
+        },
+        {
+          name: ctx.t('config.stageRadio'),
+          value: ctx.t(guildConfig.settings.stageRadioEnabled !== false ? 'common.on' : 'common.off'),
+          inline: true,
+        },
+        {
+          name: ctx.t('config.npThread'),
+          value: ctx.t(guildConfig.settings.nowPlayingThreadEnabled === true ? 'common.on' : 'common.off'),
+          inline: true,
+        },
+        {
+          name: ctx.t('config.channelBitrate'),
+          value: ctx.t(guildConfig.settings.channelBitrateEnabled === true ? 'common.on' : 'common.off'),
           inline: true,
         },
         { name: ctx.t('config.voteRatio'), value: String(guildConfig.settings.voteSkipRatio), inline: true },
