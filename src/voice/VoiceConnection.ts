@@ -11,6 +11,7 @@ import {
   TrackSource,
 } from '@livekit/rtc-node';
 import {
+  describeAudioFeatures,
   disposeHandle,
   describeConnectFailure,
   disposeParticipantHandles,
@@ -178,6 +179,7 @@ export class VoiceConnection {
   onReconnectFailed: ((lastError: unknown, channelId: string) => void) | null;
   autoReconnectEnabled: boolean;
   _hasConnectedBefore: boolean;
+  _audioFeaturesLogged: boolean;
   _needsVoiceStateReset: boolean;
   _reconnectToken: number;
   _reconnectInProgress: boolean;
@@ -228,6 +230,7 @@ export class VoiceConnection {
     this.onReconnectFailed = null;
     this.autoReconnectEnabled = options.autoReconnectEnabled !== false;
     this._hasConnectedBefore = false;
+    this._audioFeaturesLogged = false;
     this._needsVoiceStateReset = false;
     this._reconnectToken = 0;
     this._reconnectInProgress = false;
@@ -413,6 +416,7 @@ export class VoiceConnection {
     }
 
     this._needsVoiceStateReset = true;
+    this._audioFeaturesLogged = false;
     let update: VoiceServerUpdate;
     try {
       update = await withVoiceJoinSlot(this.gateway, () => this._sendJoinAndWait(channelId));
@@ -1345,6 +1349,20 @@ export class VoiceConnection {
 
     const publication = await participant.publishTrack(this.audioTrack, options);
     this.audioTrackSid = String(publication?.sid ?? '') || null;
+    this._logAudioFeatures(publication);
+  }
+
+  _logAudioFeatures(publication: unknown) {
+    if (this._audioFeaturesLogged) return;
+    this._audioFeaturesLogged = true;
+    const info = (publication as { info?: { audioFeatures?: unknown; mimeType?: unknown } } | null)?.info;
+    this.logger?.info?.('Published audio track', {
+      guildId: this.guildId,
+      channelId: this.channelId,
+      trackSid: this.audioTrackSid,
+      mimeType: info?.mimeType ?? null,
+      audioFeatures: describeAudioFeatures(info?.audioFeatures),
+    });
   }
 
   _stopAudioPump() {

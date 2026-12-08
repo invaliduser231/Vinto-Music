@@ -12,6 +12,21 @@ export function toVoiceRoomUrl(endpoint: string): string {
   return name === 'http' ? `ws://${rest}` : `wss://${rest}`;
 }
 
+const AUDIO_TRACK_FEATURE_NAMES = [
+  'TF_STEREO',
+  'TF_NO_DTX',
+  'TF_AUTO_GAIN_CONTROL',
+  'TF_ECHO_CANCELLATION',
+  'TF_NOISE_SUPPRESSION',
+  'TF_ENHANCED_NOISE_CANCELLATION',
+  'TF_PRECONNECT_BUFFER',
+];
+
+export function describeAudioFeatures(features: unknown): string[] {
+  if (!Array.isArray(features)) return [];
+  return features.map((feature) => AUDIO_TRACK_FEATURE_NAMES[Number(feature)] ?? String(feature));
+}
+
 export type FfiClientEmitterLike = {
   off?: (event: string, listener: (...args: unknown[]) => void) => unknown;
   removeListener?: (event: string, listener: (...args: unknown[]) => void) => unknown;
