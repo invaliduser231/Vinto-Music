@@ -117,7 +117,7 @@ Important behavior:
 - active sessions flush progress snapshots periodically while audio is running, so restart recovery resumes closer to the current position instead of the last command boundary
 - a voice watchdog (`src/bot/sessionManager/voiceWatchdog.ts`) runs every minute. It reconnects 24/7 sessions that are disconnected and not already reconnecting, and retries 24/7 restores that failed at startup, both with a backoff of 2, 4, 8, 16, and 32 minutes, then hourly
 - when the gateway reports the bot's own voice state as gone for the `connection_id` a session still holds, an admin removed it. A regular session ends with a notice. A 24/7 session rejoins, and after three removals within 15 minutes it ends as well
-- each `VoiceConnection` keeps the Fluxer `connection_id` from its `VOICE_SERVER_UPDATE` grant and matches grants by channel as well as guild. Voice state updates and leaves carry that id, so a session only ever changes or drops its own connection. A guild-wide leave without an id is only sent when no sibling session exists in the guild
+- each `VoiceConnection` keeps the Fluxer `connection_id` from its `VOICE_SERVER_UPDATE` grant and matches grants by channel as well as guild. Voice state updates and leaves carry that id, so a session only ever changes or drops its own connection. Without a known id no leave is sent, since Fluxer refuses a guild leave without one (`VOICE_MISSING_CONNECTION_ID`)
 
 ### Stage channels
 

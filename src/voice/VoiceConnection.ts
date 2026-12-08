@@ -94,7 +94,6 @@ type VoiceConnectionOptions = {
   onEarrapeDetected?: EarrapeDetectionHandler | null;
   earrapeProfileStore?: EarrapeProfileStoreLike | null;
   autoReconnectEnabled?: boolean;
-  hasSiblingConnections?: (() => boolean) | null;
   awaitSpeaker?: ((channelId: string) => Promise<boolean | 'promoted'>) | null;
 };
 
@@ -137,7 +136,6 @@ export class VoiceConnection {
   guildId: string;
   channelId: string | null;
   connectionId: string | null;
-  hasSiblingConnections: (() => boolean) | null;
   awaitSpeaker: ((channelId: string) => Promise<boolean | 'promoted'>) | null;
   logger: VoiceConnectionOptions['logger'];
   connectTimeoutMs: number;
@@ -192,7 +190,6 @@ export class VoiceConnection {
     this.connectingPromise = null;
     this.channelId = null;
     this.connectionId = null;
-    this.hasSiblingConnections = options.hasSiblingConnections ?? null;
     this.awaitSpeaker = options.awaitSpeaker ?? null;
     this.audioSource = null;
     this.audioTrack = null;
@@ -369,42 +366,38 @@ export class VoiceConnection {
     return true;
   }
 
-  _resetGatewayVoiceState() {
+  _resetGatewayVoiceState(): boolean {
     try {
-      this._releaseGatewayVoiceState();
+      return this._releaseGatewayVoiceState();
     } catch (err) {
       this.logger?.debug?.('Releasing the gateway voice state failed', {
         guildId: this.guildId,
         error: err instanceof Error ? err.message : String(err),
       });
+      return false;
     }
   }
 
-  _releaseGatewayVoiceState() {
+  _releaseGatewayVoiceState(): boolean {
     const connectionId = this.connectionId;
     this.connectionId = null;
 
-    if (connectionId) {
-      this.gateway.leaveVoice(this.guildId, connectionId);
-      return;
-    }
-
-    if (this.hasSiblingConnections?.() === true) {
-      this.logger?.debug?.('Skipped a guild-wide voice leave to keep sibling connections alive', {
+    if (!connectionId) {
+      this.logger?.debug?.('Skipped a voice leave because no connection id is known', {
         guildId: this.guildId,
         channelId: this.channelId,
       });
-      return;
+      return false;
     }
 
-    this.gateway.leaveVoice(this.guildId);
+    this.gateway.leaveVoice(this.guildId, connectionId);
+    return true;
   }
 
   async _connect(channelId: string) {
     const hadStaleRoom = await this._discardStaleRoom();
 
-    if (hadStaleRoom || this._needsVoiceStateReset) {
-      this._resetGatewayVoiceState();
+    if ((hadStaleRoom || this._needsVoiceStateReset) && this._resetGatewayVoiceState()) {
       await new Promise<void>((resolve) => setTimeout(resolve, VOICE_STATE_RESET_SETTLE_MS));
     }
 

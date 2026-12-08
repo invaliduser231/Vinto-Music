@@ -54,6 +54,7 @@ test('disconnect closes audio resources and clears room internals', async () => 
 
   connection.room = room as never;
   connection.channelId = 'voice-1';
+  connection.connectionId = 'conn-1';
   connection.audioSource = source as never;
   connection.audioTrack = track as never;
   connection.audioTrackSid = 'track-1';
@@ -117,6 +118,7 @@ test('_cleanupFailedConnect removes dangling ffi listener and pre-connect events
     ffiClient.on('ffi_event', onFfiEvent);
 
     connection.room = room as never;
+    connection.connectionId = 'conn-1';
     connection.audioSource = source as never;
     connection.audioTrack = track as never;
     connection.audioTrackSid = 'track-1';

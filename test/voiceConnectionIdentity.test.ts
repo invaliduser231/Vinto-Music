@@ -83,28 +83,14 @@ test('disconnect releases only its own connection', async () => {
   assert.equal(connection.connectionId, null);
 });
 
-test('without a known connection id a sibling session keeps the guild voice state', async () => {
+test('without a known connection id no leave is sent at all', async () => {
   const gateway = createGateway();
-  const connection = new VoiceConnection(gateway as never, 'guild-1', {
-    logger: null,
-    hasSiblingConnections: () => true,
-  });
+  const connection = new VoiceConnection(gateway as never, 'guild-1', { logger: null });
+  connection.channelId = 'voice-a';
 
   await connection.disconnect();
 
-  assert.deepEqual(gateway.leaves, []);
-});
-
-test('without a known connection id a lone session still leaves the guild', async () => {
-  const gateway = createGateway();
-  const connection = new VoiceConnection(gateway as never, 'guild-1', {
-    logger: null,
-    hasSiblingConnections: () => false,
-  });
-
-  await connection.disconnect();
-
-  assert.deepEqual(gateway.leaves, [{ guildId: 'guild-1', connectionId: null }]);
+  assert.deepEqual(gateway.leaves, [], 'fluxer refuses a guild leave without a connection id');
 });
 
 test('updating the deaf state reuses the existing connection instead of opening one', () => {

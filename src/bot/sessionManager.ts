@@ -649,7 +649,6 @@ export class SessionManager extends EventEmitter {
       botUserId: this.botUserId,
       earrapeProfileStore: this.earrapeProfiles,
       onEarrapeDetected: (event: EarrapeDetectionEvent) => this._handleEarrapeDetected(event),
-      hasSiblingConnections: () => this.listByGuild(guildId).some((entry) => entry.connection !== connection),
       awaitSpeaker: (channelId: string) => this.awaitStageSpeaker?.(guildId, channelId) ?? Promise.resolve(true),
     };
     const connection = new VoiceConnection(this.gateway, guildId, connectionOptions);

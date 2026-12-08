@@ -80,7 +80,7 @@ test('a gateway that reports no send result keeps the previous behaviour', async
   } as never);
 
   await assert.rejects(connection._connect('voice-1'), /Timeout waiting for VOICE_SERVER_UPDATE/);
-  assert.deepEqual(gateway.calls, ['join', 'leave']);
+  assert.deepEqual(gateway.calls, ['join']);
 });
 
 test('a voice server timeout is logged with the gateway state', async () => {
