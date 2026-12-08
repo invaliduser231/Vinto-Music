@@ -212,6 +212,7 @@ const AUTOPLAY_RESOLVE_CANDIDATES = 8;
 const COMMAND_CHANNEL_EXEMPT = new Set(['musicchannel', 'settings', 'prefix', 'language']);
 const COMMAND_CHANNEL_NOTICE_COOLDOWN_MS = 30_000;
 const COMMAND_CHANNEL_NOTICE_LIFETIME_MS = 10_000;
+const DEGRADED_NOTICE_INTERVAL_MS = 10 * 60_000;
 const AUTOPLAY_RESOLVE_TIMEOUT_MS = 3000;
 const DEFERRED_TRACK_START_MESSAGE_GRACE_MS = 1200;
 
@@ -266,6 +267,7 @@ export class CommandRouter {
   guildOpLocks: Map<string, number>;
   helpPaginations: Map<string, HelpPaginationState>;
   searchReactionSelections: Map<string, SearchReactionState>;
+  degradedNoticeAt: Map<string, number>;
   nowPlayingMessages: Map<string, { channelId: string; messageId: string; isCard?: boolean }>;
   restartingTrackUrls: Map<string, string>;
   commandChannelNotices: Map<string, number>;
@@ -299,6 +301,7 @@ export class CommandRouter {
     this.guildOpLocks = new Map();
     this.helpPaginations = new Map();
     this.searchReactionSelections = new Map();
+    this.degradedNoticeAt = new Map();
     this.nowPlayingMessages = new Map();
     this.restartingTrackUrls = new Map();
     this.commandChannelNotices = new Map();
@@ -425,6 +428,7 @@ export class CommandRouter {
       if (!command.execute || !commandName) {
         throw new ValidationError(context.t('errors.notExecutable', { command: String(command.name) }));
       }
+      this._noticeDegradedGuild(context);
       await command.execute(context);
       this.metrics?.commandsTotal?.inc?.(1, { command: commandName, outcome: 'success' });
     } catch (err) {
@@ -1315,6 +1319,16 @@ export class CommandRouter {
       tracks,
       timeoutMs,
     });
+  }
+
+  _noticeDegradedGuild(context: { guildId: string | null; t: (key: 'errors.guildDegraded') => string; reply: { warning: (text: string) => Promise<unknown> } }) {
+    const guildId = context.guildId;
+    const isDegraded = (this.gateway as { isGuildDegraded?: (guildId: string) => boolean }).isGuildDegraded;
+    if (!guildId || typeof isDegraded !== 'function' || !isDegraded.call(this.gateway, guildId)) return;
+    const now = Date.now();
+    if (now - (this.degradedNoticeAt.get(guildId) ?? 0) < DEGRADED_NOTICE_INTERVAL_MS) return;
+    this.degradedNoticeAt.set(guildId, now);
+    context.reply.warning(context.t('errors.guildDegraded')).catch(() => null);
   }
 
   async _applySearchReactionSelection(state: SearchReactionState, pickedIndex: number, userId: string) {

@@ -404,6 +404,7 @@ export const tr: Catalog = {
   'errors.voiceGatewayOffline': 'Fluxer ile bağlantım kısa bir süre koptu, bu yüzden katılamadım. Komutu tekrar çalıştır.',
   'errors.notExecutable': '"{command}" komutu çalıştırılamıyor.',
   'errors.rateLimit': 'Hız sınırına ulaşıldı ({scope}). {seconds} sn sonra tekrar dene.',
+  'errors.guildDegraded': 'Fluxer şu anda bu toplulukta gecikme bildiriyor, komutlar normalden uzun sürebilir.',
   'errors.mustBeInteger': '{field} bir tam sayı olmalı.',
   'errors.mustBePositiveInteger': '{field} pozitif bir tam sayı olmalı.',
 

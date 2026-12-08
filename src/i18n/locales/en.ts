@@ -402,6 +402,7 @@ export const en = {
   'errors.voiceGatewayOffline': 'I lost my connection to Fluxer for a moment, so I could not join. Run the command again.',
   'errors.notExecutable': 'Command "{command}" is not executable.',
   'errors.rateLimit': 'Rate limit hit ({scope}). Please retry in {seconds}s.',
+  'errors.guildDegraded': 'Fluxer reports delays in this community right now, so commands may take longer than usual.',
   'errors.mustBeInteger': '{field} must be an integer.',
   'errors.mustBePositiveInteger': '{field} must be a positive integer.',
 

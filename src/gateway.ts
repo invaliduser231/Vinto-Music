@@ -174,6 +174,7 @@ export class Gateway extends EventEmitter {
   shardCount: number;
   foreignGuildIds: Set<string>;
   ownGuildIds: Set<string>;
+  degradedGuildIds: Set<string>;
   identifyNotBefore: number;
   constructor(options: GatewayOptions) {
     super();
@@ -189,6 +190,7 @@ export class Gateway extends EventEmitter {
     this.logger = options.logger ?? null;
     this.foreignGuildIds = new Set();
     this.ownGuildIds = new Set();
+    this.degradedGuildIds = new Set();
     this.identifyNotBefore = 0;
 
     this.reconnectBaseDelayMs = options.reconnectBaseDelayMs ?? 1_000;
@@ -459,6 +461,7 @@ export class Gateway extends EventEmitter {
           const ready = d as ReadyPayload | null | undefined;
           this.sessionId = String(ready?.session_id ?? '') || null;
           this.reconnectAttempts = 0;
+          this.degradedGuildIds.clear();
           this._seedOwnGuilds(ready);
           this.logger?.info?.('Gateway ready', {
             user: String(ready?.user?.username ?? 'unknown'),
@@ -472,6 +475,10 @@ export class Gateway extends EventEmitter {
 
         if (eventName === 'RATE_LIMITED') {
           this._noteRateLimited(d);
+        }
+
+        if (eventName === 'GUILD_HEALTH_UPDATE') {
+          this._noteGuildHealth(d);
         }
 
         if (eventName && shouldDeliverDispatch(eventName, d, this._shardAssignment())) {
@@ -532,6 +539,21 @@ export class Gateway extends EventEmitter {
     if (!Number.isFinite(retryAfterMs)) return;
     this.identifyNotBefore = Math.max(this.identifyNotBefore, Date.now() + retryAfterMs);
     this.logger?.warn?.('Gateway session start rate limited', { retryAfterMs, shardId: this.shardId });
+  }
+
+  _noteGuildHealth(data: unknown) {
+    const payload = data as { guild_id?: unknown; degraded?: unknown } | null;
+    const guildId = String(payload?.guild_id ?? '').trim();
+    if (!guildId) return;
+    if (payload?.degraded === true) {
+      this.degradedGuildIds.add(guildId);
+    } else {
+      this.degradedGuildIds.delete(guildId);
+    }
+  }
+
+  isGuildDegraded(guildId: unknown) {
+    return this.degradedGuildIds.has(String(guildId ?? ''));
   }
 
   _noteForeignDispatch(eventName: string, data: unknown) {

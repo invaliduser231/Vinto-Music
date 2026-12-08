@@ -404,6 +404,7 @@ export const es: Catalog = {
   'errors.voiceGatewayOffline': 'Perdí la conexión con Fluxer un momento y no pude entrar. Vuelve a ejecutar el comando.',
   'errors.notExecutable': 'El comando "{command}" no se puede ejecutar.',
   'errors.rateLimit': 'Límite de uso alcanzado ({scope}). Inténtalo de nuevo en {seconds}s.',
+  'errors.guildDegraded': 'Fluxer informa retrasos en esta comunidad ahora mismo, así que los comandos pueden tardar más de lo normal.',
   'errors.mustBeInteger': '{field} tiene que ser un número entero.',
   'errors.mustBePositiveInteger': '{field} tiene que ser un número entero positivo.',
 

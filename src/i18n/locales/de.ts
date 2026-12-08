@@ -404,6 +404,7 @@ export const de: Catalog = {
   'errors.voiceGatewayOffline': 'Meine Verbindung zu Fluxer war kurz unterbrochen, deshalb konnte ich nicht beitreten. Führe den Befehl noch einmal aus.',
   'errors.notExecutable': 'Der Befehl „{command}" ist nicht ausführbar.',
   'errors.rateLimit': 'Ratenbegrenzung erreicht ({scope}). Bitte versuche es in {seconds}s erneut.',
+  'errors.guildDegraded': 'Fluxer meldet gerade Verzögerungen in dieser Community, Befehle können länger dauern als sonst.',
   'errors.mustBeInteger': '{field} muss eine ganze Zahl sein.',
   'errors.mustBePositiveInteger': '{field} muss eine positive ganze Zahl sein.',
 

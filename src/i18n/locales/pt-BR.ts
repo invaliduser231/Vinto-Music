@@ -404,6 +404,7 @@ export const ptBR: Catalog = {
   'errors.voiceGatewayOffline': 'Minha conexão com o Fluxer caiu por um instante, então não consegui entrar. Execute o comando novamente.',
   'errors.notExecutable': 'O comando "{command}" não é executável.',
   'errors.rateLimit': 'Limite de uso atingido ({scope}). Tente novamente em {seconds}s.',
+  'errors.guildDegraded': 'O Fluxer está com atrasos nesta comunidade agora, então os comandos podem demorar mais que o normal.',
   'errors.mustBeInteger': '{field} deve ser um número inteiro.',
   'errors.mustBePositiveInteger': '{field} deve ser um número inteiro positivo.',
 
