@@ -14,6 +14,9 @@ const SEARCH_SOURCES: Array<{ aliases: string[]; identifier: string; label: stri
   { aliases: ['td', 'tidal'], identifier: 'tdsearch', label: 'Tidal' },
   { aliases: ['bc', 'bandcamp'], identifier: 'bcsearch', label: 'Bandcamp' },
   { aliases: ['js', 'jiosaavn'], identifier: 'jssearch', label: 'JioSaavn' },
+  { aliases: ['adm', 'audiomack'], identifier: 'admsearch', label: 'Audiomack' },
+  { aliases: ['au', 'audius'], identifier: 'ausearch', label: 'Audius' },
+  { aliases: ['mc', 'mixcloud'], identifier: 'mcsearch', label: 'Mixcloud' },
 ];
 
 const ALIAS_LOOKUP = new Map(

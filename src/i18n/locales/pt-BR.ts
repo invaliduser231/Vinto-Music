@@ -83,7 +83,7 @@ export const ptBR: Catalog = {
   'radio.tuning': 'Sintonizando {track}.',
   'radio.queued': 'Estação na fila: {track}.',
 
-  'play.usage': 'Uso: {prefix}play <busca>. Comece a busca com yt:, sc:, dz:, sp:, am: ou td: para buscar em uma fonte só.',
+  'play.usage': 'Uso: {prefix}play <busca>. Comece a busca com yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: ou mc: para buscar em uma fonte só.',
   'play.duplicate': 'A faixa já está na fila (proteção contra duplicatas ativa).',
   'play.noTracksAdded': 'Nenhuma faixa foi adicionada.',
   'play.playlistNoneQueued': 'Nenhuma faixa adicional foi colocada na fila.',
@@ -113,7 +113,7 @@ export const ptBR: Catalog = {
     other: '{count} faixas da playlist colocadas no início da fila.',
   },
 
-  'search.usage': 'Uso: {prefix}search <busca>. Comece a busca com yt:, sc:, dz:, sp:, am: ou td: para buscar em uma fonte só.',
+  'search.usage': 'Uso: {prefix}search <busca>. Comece a busca com yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: ou mc: para buscar em uma fonte só.',
   'search.noResults': 'Nenhum resultado encontrado.',
   'search.results': 'Resultados',
   'search.pick': 'Escolha',

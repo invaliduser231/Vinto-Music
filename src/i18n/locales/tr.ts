@@ -83,7 +83,7 @@ export const tr: Catalog = {
   'radio.tuning': 'Açılıyor: {track}.',
   'radio.queued': 'İstasyon sıraya eklendi: {track}.',
 
-  'play.usage': 'Kullanım: {prefix}play <arama>. Tek bir kaynakta aramak için aramanın başına yt:, sc:, dz:, sp:, am: veya td: yaz.',
+  'play.usage': 'Kullanım: {prefix}play <arama>. Tek bir kaynakta aramak için aramanın başına yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: veya mc: yaz.',
   'play.duplicate': 'Bu parça zaten sırada (tekrar engelleme açık).',
   'play.noTracksAdded': 'Hiç parça eklenmedi.',
   'play.playlistNoneQueued': 'Sıraya başka parça eklenmedi.',
@@ -113,7 +113,7 @@ export const tr: Catalog = {
     other: 'Çalma listesinden {count} parça sıranın başına eklendi.',
   },
 
-  'search.usage': 'Kullanım: {prefix}search <arama>. Tek bir kaynakta aramak için aramanın başına yt:, sc:, dz:, sp:, am: veya td: yaz.',
+  'search.usage': 'Kullanım: {prefix}search <arama>. Tek bir kaynakta aramak için aramanın başına yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: veya mc: yaz.',
   'search.noResults': 'Arama sonucu bulunamadı.',
   'search.results': 'Sonuçlar',
   'search.pick': 'Seç',

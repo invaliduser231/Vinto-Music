@@ -81,7 +81,7 @@ export const en = {
   'radio.tuning': 'Tuning into {track}.',
   'radio.queued': 'Queued station: {track}.',
 
-  'play.usage': 'Usage: {prefix}play <query>. Start the query with yt:, sc:, dz:, sp:, am: or td: to search one source.',
+  'play.usage': 'Usage: {prefix}play <query>. Start the query with yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: or mc: to search one source.',
   'play.duplicate': 'Track already exists in queue (dedupe enabled).',
   'play.noTracksAdded': 'No tracks were added.',
   'play.playlistNoneQueued': 'No additional tracks were queued.',
@@ -111,7 +111,7 @@ export const en = {
     other: 'Queued {count} playlist tracks at the front.',
   },
 
-  'search.usage': 'Usage: {prefix}search <query>. Start the query with yt:, sc:, dz:, sp:, am: or td: to search one source.',
+  'search.usage': 'Usage: {prefix}search <query>. Start the query with yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: or mc: to search one source.',
   'search.noResults': 'No search results found.',
   'search.results': 'Results',
   'search.pick': 'Pick',

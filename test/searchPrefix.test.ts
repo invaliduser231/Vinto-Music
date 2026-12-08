@@ -8,6 +8,9 @@ test('parseSearchPrefix maps short and long aliases to NodeLink identifiers', ()
   assert.deepEqual(parseSearchPrefix('Deezer:Alleine'), { identifier: 'dzsearch', label: 'Deezer', query: 'Alleine' });
   assert.equal(parseSearchPrefix('ytm:song')?.identifier, 'ytmsearch');
   assert.equal(parseSearchPrefix('apple: song')?.identifier, 'amsearch');
+  assert.equal(parseSearchPrefix('adm: song')?.identifier, 'admsearch');
+  assert.equal(parseSearchPrefix('audius: song')?.identifier, 'ausearch');
+  assert.equal(parseSearchPrefix('mc: set')?.identifier, 'mcsearch');
 });
 
 test('parseSearchPrefix ignores unknown prefixes, urls and empty queries', () => {

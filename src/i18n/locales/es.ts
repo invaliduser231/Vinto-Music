@@ -83,7 +83,7 @@ export const es: Catalog = {
   'radio.tuning': 'Sintonizando {track}.',
   'radio.queued': 'Estación en la cola: {track}.',
 
-  'play.usage': 'Uso: {prefix}play <búsqueda>. Empieza la búsqueda con yt:, sc:, dz:, sp:, am: o td: para buscar en una sola fuente.',
+  'play.usage': 'Uso: {prefix}play <búsqueda>. Empieza la búsqueda con yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: o mc: para buscar en una sola fuente.',
   'play.duplicate': 'La canción ya está en la cola (filtro de duplicados activo).',
   'play.noTracksAdded': 'No se agregó ninguna canción.',
   'play.playlistNoneQueued': 'No se agregaron más canciones a la cola.',
@@ -113,7 +113,7 @@ export const es: Catalog = {
     other: '{count} canciones de la playlist al inicio de la cola.',
   },
 
-  'search.usage': 'Uso: {prefix}search <búsqueda>. Empieza la búsqueda con yt:, sc:, dz:, sp:, am: o td: para buscar en una sola fuente.',
+  'search.usage': 'Uso: {prefix}search <búsqueda>. Empieza la búsqueda con yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: o mc: para buscar en una sola fuente.',
   'search.noResults': 'No se encontraron resultados.',
   'search.results': 'Resultados',
   'search.pick': 'Elegir',

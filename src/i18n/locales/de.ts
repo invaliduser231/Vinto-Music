@@ -83,7 +83,7 @@ export const de: Catalog = {
   'radio.tuning': 'Schalte um auf {track}.',
   'radio.queued': 'Sender eingereiht: {track}.',
 
-  'play.usage': 'Verwendung: {prefix}play <Suche>. Mit yt:, sc:, dz:, sp:, am: oder td: vor der Suche suchst du nur in einer Quelle.',
+  'play.usage': 'Verwendung: {prefix}play <Suche>. Mit yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: oder mc: vor der Suche suchst du nur in einer Quelle.',
   'play.duplicate': 'Der Titel steht bereits in der Warteschlange (Duplikatschutz aktiv).',
   'play.noTracksAdded': 'Es wurden keine Titel hinzugefügt.',
   'play.playlistNoneQueued': 'Es wurden keine weiteren Titel eingereiht.',
@@ -113,7 +113,7 @@ export const de: Catalog = {
     other: '{count} Playlist-Titel ganz vorn eingereiht.',
   },
 
-  'search.usage': 'Verwendung: {prefix}search <Suche>. Mit yt:, sc:, dz:, sp:, am: oder td: vor der Suche suchst du nur in einer Quelle.',
+  'search.usage': 'Verwendung: {prefix}search <Suche>. Mit yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: oder mc: vor der Suche suchst du nur in einer Quelle.',
   'search.noResults': 'Keine Suchergebnisse gefunden.',
   'search.results': 'Ergebnisse',
   'search.pick': 'Auswahl',
