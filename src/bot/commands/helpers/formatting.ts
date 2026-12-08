@@ -1,5 +1,5 @@
 import { ValidationError } from '../../../core/errors.ts';
-import { buildEmbed, sourceLabel } from '../../messageFormatter.ts';
+import { buildEmbed, knownSourceLabel } from '../../messageFormatter.ts';
 import { escapeMarkdown, maskedLink, relativeFromNow, subtext } from '../../fluxerMarkdown.ts';
 import type { CommandDefinition, EmbedAuthor, MessagePayload } from '../../../types/core.ts';
 import type { TranslationKey, Translator } from '../../../i18n/index.ts';
@@ -191,15 +191,33 @@ export function formatEta(remainingSeconds: number | null | undefined): string {
 }
 
 export function buildTrackAuthor(track: TrackLike): EmbedAuthor | null {
-  const label = sourceLabel(track?.source);
   const artist = String(track?.artist ?? '').trim();
-  const name = artist ? `${label}: ${escapeMarkdown(artist)}` : label;
-  if (!name) return null;
+  if (!artist) return null;
 
-  const author: EmbedAuthor = { name };
+  const author: EmbedAuthor = { name: escapeMarkdown(artist) };
   const url = String(track?.url ?? '').trim();
   if (/^https?:\/\//i.test(url)) author.url = url;
   return author;
+}
+
+export function buildNowPlayingDetails(
+  t: Translator,
+  track: TrackLike,
+  options: { voiceChannelId?: string | null; scrobbling?: string | null } = {},
+): string {
+  const user = String(track?.requestedBy ?? '').trim();
+  const channel = String(options.voiceChannelId ?? '').trim();
+  const who = user
+    ? (channel
+      ? t('np.requestedByIn', { user: `<@${user}>`, channel: `<#${channel}>` })
+      : t('np.requestedBy', { user: `<@${user}>` }))
+    : (channel ? t('np.autoplayIn', { channel: `<#${channel}>` }) : t('np.autoplay'));
+  const duration = track?.isLive ? t('card.live').toLocaleLowerCase() : String(track?.duration ?? '').trim();
+  const source = knownSourceLabel(track?.source);
+  return [source, duration, who, options.scrobbling]
+    .map((part) => String(part ?? '').trim())
+    .filter(Boolean)
+    .join(', ');
 }
 
 export function parseDurationToSeconds(value: unknown) {
@@ -262,13 +280,14 @@ export function buildProgressBar(
   positionSec: number,
   totalSec: number,
   size: number = 16,
-  options: { isLive?: boolean; t?: Translator } = { isLive: false }
+  options: { isLive?: boolean; t?: Translator; codeTimes?: boolean } = { isLive: false }
 ) {
   const isLive = options?.isLive === true;
+  const time = (value: number) => (options?.codeTimes ? `\`${formatSeconds(value)}\`` : formatSeconds(value));
   if (!Number.isFinite(totalSec) || totalSec <= 0) {
     const t = options?.t;
     const label = isLive ? (t ? t('card.live') : 'Live') : (t ? t('common.unknown') : 'Unknown');
-    return `${formatSeconds(positionSec)}, ${label.toLocaleLowerCase()}`;
+    return `${time(positionSec)}, ${label.toLocaleLowerCase()}`;
   }
 
   const clamped = Math.max(0, Math.min(positionSec, totalSec));
@@ -276,7 +295,7 @@ export function buildProgressBar(
   const marker = Math.min(size - 1, Math.max(0, Math.floor(progress * (size - 1))));
   const chars = [];
   for (let i = 0; i < size; i += 1) chars.push(i === marker ? '●' : '━');
-  return `${formatSeconds(clamped)} ${chars.join('')} ${formatSeconds(totalSec)}`;
+  return `${time(clamped)} ${chars.join('')} ${time(totalSec)}`;
 }
 
 function sumTrackDurationsSeconds(tracks: TrackLike[]) {

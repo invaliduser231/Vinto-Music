@@ -126,7 +126,7 @@ test('trackStart popup waits briefly for deferred metadata before sending', asyn
   }]);
 });
 
-test('now playing embed links the track title instead of the heading', async () => {
+test('now playing embed puts the track in the title and the context in one muted line', async () => {
   const sessions = new EventEmitter();
   const router = createRouter(sessions);
   const payloads: Array<Record<string, unknown>> = [];
@@ -139,7 +139,7 @@ test('now playing embed links the track title instead of the heading', async () 
   try {
     const published = await router._publishNowPlaying(
       { guildId: 'guild-1', settings: {}, connection: { channelId: 'voice-1' } } as never,
-      { title: 'Loser', duration: '3:43', url: 'https://www.deezer.com/track/3602329332', source: 'deezer', requestedBy: '42' },
+      { title: 'Loser', artist: 'Beck', duration: '3:43', url: 'https://www.deezer.com/track/3602329332', source: 'deezer', requestedBy: '42' },
       'text-1',
       ' in <#voice-1>',
       createTranslator('en'),
@@ -152,12 +152,13 @@ test('now playing embed links the track title instead of the heading', async () 
   }
 
   const embed = (payloads[0] as { embeds: Array<Record<string, unknown>> }).embeds[0];
-  assert.equal(embed?.url, undefined);
-  assert.equal(embed?.title, 'Now playing in <#voice-1>');
-  assert.equal(
-    embed?.description,
-    '[**Loser**](<https://www.deezer.com/track/3602329332>) `3:43` | <@42>'
-  );
+  assert.equal(embed?.url, 'https://www.deezer.com/track/3602329332');
+  assert.equal(embed?.title, 'Loser');
+  assert.deepEqual(embed?.author, { name: 'Beck', url: 'https://www.deezer.com/track/3602329332' });
+  assert.equal(embed?.description, '-# Deezer, 3:43, requested by <@42> in <#voice-1>');
+  assert.equal(embed?.footer, undefined);
+  assert.equal(embed?.timestamp, undefined);
+  assert.equal(embed?.image, undefined);
 });
 
 test('now playing embed falls back to plain text when the track has no url', async () => {
@@ -185,7 +186,9 @@ test('now playing embed falls back to plain text when the track has no url', asy
 
   const embed = (payloads[0] as { embeds: Array<Record<string, unknown>> }).embeds[0];
   assert.equal(embed?.url, undefined);
-  assert.equal(embed?.description, '**Local File** `2:10`');
+  assert.equal(embed?.author, undefined);
+  assert.equal(embed?.title, 'Local File');
+  assert.equal(embed?.description, '-# YouTube, 2:10, autoplay');
 });
 
 test('two sessions in one guild each keep editing their own now playing message', async () => {

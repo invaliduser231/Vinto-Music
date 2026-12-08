@@ -11,9 +11,12 @@ _setSafeFetchTransport((url, init) => globalThis.fetch(url, init as RequestInit)
 type MessagePayload = {
   embeds?: Array<{
     title?: string;
+    url?: string;
     description?: string;
     footer?: { text?: string };
-    fields: Array<{ name: string; value: string }>;
+    image?: { url: string };
+    thumbnail?: { url: string };
+    fields: Array<{ name: string; value: string; inline?: boolean }>;
   }>;
 };
 
@@ -109,12 +112,13 @@ test('now command shows simplified radio embed fields', async () => {
   const finalEmbed = sentPayloads.at(-1)?.embeds?.[0];
   assert.ok(finalEmbed);
   const fieldNames = finalEmbed.fields.map((field) => field.name);
-  assert.deepEqual(fieldNames, ['Song', 'Progress', 'Station', 'Artist']);
-  assert.equal(finalEmbed.description, undefined);
-  assert.equal(finalEmbed.fields.find((field) => field.name === 'Station')?.value, '[Demo Station Live](<https://radio.example/stream>)');
+  assert.deepEqual(fieldNames, ['Song', 'Artist']);
+  assert.equal(finalEmbed.title, 'Demo Station Live');
+  assert.equal(finalEmbed.url, 'https://radio.example/stream');
+  assert.match(String(finalEmbed.description), /^`\d+:\d{2}`, live\n-# Song recognition costs money to run, \[donations\]\(<https:\/\/vinto\.music\/donate>\) keep it going\.$/);
   assert.equal(finalEmbed.fields.find((field) => field.name === 'Song')?.value, 'Song Demo');
   assert.equal(finalEmbed.fields.find((field) => field.name === 'Artist')?.value, 'Artist Demo');
-  assert.equal(finalEmbed.footer?.text, 'Radio recognition costs money to run. Support: https://vinto.music/donate');
+  assert.equal(finalEmbed.footer, undefined);
 });
 
 test('now command omits source for standard tracks too', async () => {
@@ -167,8 +171,14 @@ test('now command omits source for standard tracks too', async () => {
   const finalEmbed = sentPayloads.at(-1)?.embeds?.[0];
   assert.ok(finalEmbed);
   const fieldNames = finalEmbed.fields.map((field) => field.name);
-  assert.deepEqual(fieldNames, ['Progress', 'Loop', 'Volume', 'Queued']);
-  assert.equal(finalEmbed.fields.find((field) => field.name === 'Source'), undefined);
+  assert.deepEqual(fieldNames, ['Loop', 'Volume', 'Up next']);
+  assert.ok(finalEmbed.fields.every((field) => field.inline));
+  assert.equal(finalEmbed.fields.find((field) => field.name === 'Up next')?.value, 'none');
+  assert.equal(finalEmbed.title, 'Wenn du tanzt');
+  assert.equal(finalEmbed.image, undefined);
+  assert.equal(finalEmbed.thumbnail?.url, 'https://example.com/cover.jpg');
+  assert.equal(finalEmbed.footer, undefined);
+  assert.match(String(finalEmbed.description), /^`0:08` ━*●━* `3:50`\n-# Ends <t:\d+:R>, requested by <@user-1>$/);
 });
 
 

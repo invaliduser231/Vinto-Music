@@ -18,7 +18,7 @@ import {
   applyVoiceProfileIfConfigured,
   resolveQueueGuard,
   trackLabel,
-  trackLabelWithLink,
+  cleanTrackTitle,
   queuedTrackText,
   buildTrackAuthor,
   saveSearchSelection,
@@ -63,7 +63,7 @@ import { clearAutoPause } from '../sessionManager/autoPause.ts';
 import { resolvePlayAttachmentQuery } from './helpers/attachments.ts';
 import type { EmbedField, MessagePayload } from '../../types/core.ts';
 import type { CommandContextLike, SessionLike, TrackDataLike } from './helpers/types.ts';
-import { buildCommandUsage, buildHelpPayload, buildSessionStatusFooter } from './helpers/formatting.ts';
+import { buildCommandUsage, buildHelpPayload } from './helpers/formatting.ts';
 
 async function sendNowPlayingCard(
   ctx: PlaybackCommandContext,
@@ -1474,47 +1474,54 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
       const pendingTracks = session.player.pendingTracks ?? [];
       const stationName = String(current.title ?? 'Live Radio').trim() || 'Live Radio';
       const endsAt = current.isLive || totalSec == null ? '' : formatEta(totalSec - progressSec);
-      const progressValue = [
-        buildProgressBar(progressSec, totalSec ?? Number.NaN, 16, { isLive: Boolean(current?.isLive), t: ctx.t }),
-        endsAt ? ctx.t('now.ends', { time: endsAt }) : '',
-      ].filter(Boolean).join('\n');
-      const fields: EmbedField[] = isRadio
+      const progressLine = buildProgressBar(progressSec, totalSec ?? Number.NaN, 16, {
+        isLive: isRadio || Boolean(current?.isLive),
+        t: ctx.t,
+        codeTimes: true,
+      });
+      const requestedBy = String(current.requestedBy ?? '').trim();
+      const description = isRadio
         ? [
-            { name: ctx.t('now.progress'), value: buildProgressBar(progressSec, totalSec ?? Number.NaN, 16, { isLive: true, t: ctx.t }) },
-            {
-              name: ctx.t('common.station'),
-              value: maskedLink(escapeMarkdown(stationName), current.url ?? null) || escapeMarkdown(stationName),
-              inline: true,
-            },
-          ]
+            progressLine,
+            subtext(ctx.t('now.radioSupport', { link: maskedLink(ctx.t('common.donationsLink'), DONATE_PAGE_URL) })),
+          ].join('\n')
         : [
-            { name: ctx.t('now.progress'), value: progressValue },
+            progressLine,
+            subtext([
+              endsAt ? ctx.t('now.ends', { time: endsAt }) : '',
+              requestedBy ? ctx.t('np.requestedBy', { user: `<@${requestedBy}>` }) : '',
+            ].filter(Boolean).join(', ')),
+          ].filter(Boolean).join('\n');
+      const pendingSec = pendingTracks.reduce((sum, track) => sum + (parseDurationToSeconds(track?.duration) ?? 0), 0);
+      const fields: EmbedField[] = isRadio
+        ? []
+        : [
             { name: ctx.t('now.loop'), value: String(session.player.loopMode ?? 'off'), inline: true },
             { name: ctx.t('common.volume'), value: `${session.player.volumePercent ?? 100}%`, inline: true },
-            { name: ctx.t('now.queued'), value: String(pendingTracks.length), inline: true },
+            {
+              name: ctx.t('card.upNext'),
+              value: pendingTracks.length
+                ? ctx.t('now.upNextValue', { count: pendingTracks.length, duration: formatSeconds(pendingSec) })
+                : ctx.t('common.noneLower'),
+              inline: true,
+            },
           ];
-
-      const sessionFooter = isRadio
-        ? ctx.t('now.radioSupportFooter', { url: DONATE_PAGE_URL })
-        : buildSessionStatusFooter(session, ctx.t);
 
       const buildNowPlayingPayload = (nextFields: EmbedField[]) => buildInfoPayload(
         ctx,
-        ctx.t('events.nowPlayingTitle'),
-        isRadio ? '' : trackLabelWithLink(current, ctx.t),
+        isRadio ? escapeMarkdown(stationName) : escapeMarkdown(cleanTrackTitle(current)),
+        description,
         nextFields,
         {
           thumbnailUrl: current.thumbnailUrl ?? null,
-          imageUrl: current.thumbnailUrl ?? null,
-          footer: sessionFooter,
-          author: buildTrackAuthor(current),
+          url: current.url ?? null,
+          author: isRadio ? null : buildTrackAuthor(current),
           color: sourceColor(current.source),
         }
       );
 
       if (isRadio && current.url) {
         const pendingFields = [
-          ...fields,
           { name: ctx.t('now.song'), value: ctx.t('now.detecting'), inline: true },
         ];
         const pendingPayload = buildNowPlayingPayload(pendingFields);
@@ -1529,23 +1536,14 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
           logger: ctx.logger ?? null,
         }).catch(() => null);
 
-        const nextFields = [...fields];
-        if (detected) {
-          nextFields.unshift({
-            name: ctx.t('now.song'),
-            value: escapeMarkdown(String(detected.title ?? ctx.t('common.unknown'))),
-          });
-          nextFields.push({
-            name: ctx.t('now.artist'),
-            value: escapeMarkdown(String(detected.artist ?? ctx.t('common.unknown'))),
-            inline: true,
-          });
-        } else {
-          nextFields.unshift({
-            name: ctx.t('now.song'),
-            value: ctx.t(ctx.config?.auddApiToken ? 'now.detectFailed' : 'now.noStreamMetadata'),
-          });
-        }
+        const nextFields: EmbedField[] = detected
+          ? [
+              { name: ctx.t('now.song'), value: escapeMarkdown(String(detected.title ?? ctx.t('common.unknown'))), inline: true },
+              { name: ctx.t('now.artist'), value: escapeMarkdown(String(detected.artist ?? ctx.t('common.unknown'))), inline: true },
+            ]
+          : [
+              { name: ctx.t('now.song'), value: ctx.t(ctx.config?.auddApiToken ? 'now.detectFailed' : 'now.noStreamMetadata') },
+            ];
 
         const finalPayload = buildNowPlayingPayload(nextFields);
         const pendingMessageId = pendingMessage?.id ?? pendingMessage?.message?.id ?? null;

@@ -89,8 +89,7 @@ test('queue end and session close edit the now playing message while it is the l
   assert.ok(edits.every((entry) => entry.messageId === 'sent-1'));
   const queueEnd = edits[0]?.payload.embeds?.[0];
   const closed = edits[1]?.payload.embeds?.[0];
-  assert.equal(queueEnd?.title, 'Last played');
-  assert.match(String(queueEnd?.description), /Song/);
+  assert.equal(queueEnd?.title, 'Song');
   assert.match(String(queueEnd?.description), /Queue is empty/);
   assert.match(String(closed?.description), /inactivity/);
   assert.doesNotMatch(String(closed?.description), /Queue is empty/);

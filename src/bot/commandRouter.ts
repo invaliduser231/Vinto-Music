@@ -8,7 +8,7 @@ import { findFallbackAutoplayTrack, type AutoplayTrackLike } from './autoplayFal
 import { buildEmbed, makeResponder, sourceColor, SUPPRESS_NOTIFICATIONS_FLAG } from './messageFormatter.ts';
 import { escapeMarkdown, maskedLink, subtext } from './fluxerMarkdown.ts';
 import { buildCardDetails, buildNowPlayingCardFile, isCardEnabled, type CardTrack } from './cards/cardService.ts';
-import { buildTrackAuthor } from './commands/helpers/formatting.ts';
+import { buildNowPlayingDetails, buildTrackAuthor, cleanTrackTitle } from './commands/helpers/formatting.ts';
 import { SUPPORT_SERVER_URL } from './commands/helpers/constants.ts';
 import { CommandRegistry } from './commandRegistry.ts';
 import { registerCommands } from './commands/index.ts';
@@ -1263,8 +1263,6 @@ export class CommandRouter {
     if (!guildId) return false;
     const messageKey = this._nowPlayingKey(session);
 
-    const title = String(track?.title ?? '').trim() || 'Unknown';
-    const duration = String(track?.duration ?? '').trim() || 'Unknown';
     const url = String(track?.url ?? '').trim();
     const requestedBy = String(track?.requestedBy ?? '').trim();
     const scrobblerFooter = await this._buildScrobbleFooter(session, eventT);
@@ -1272,19 +1270,16 @@ export class CommandRouter {
     const cardSent = await this._publishNowPlayingCard(session, track, channelId, messageKey, requestedBy, scrobblerFooter, eventT);
     if (cardSent) return true;
 
-    const safeTitle = escapeMarkdown(title);
-    const descriptionParts = [maskedLink(`**${safeTitle}**`, url) || `**${safeTitle}**`, `\`${duration}\``];
-    if (requestedBy) descriptionParts.push(`| <@${requestedBy}>`);
-
     const embed = buildEmbed({
-      title: session?.connection?.channelId
-        ? eventT('events.nowPlayingTitleIn', { channel: `<#${String(session.connection.channelId)}>` })
-        : eventT('events.nowPlayingTitle'),
-      description: descriptionParts.join(' '),
+      title: escapeMarkdown(cleanTrackTitle(track as never)),
+      url,
+      description: subtext(buildNowPlayingDetails(eventT, track as never, {
+        voiceChannelId: String(session?.connection?.channelId ?? '').trim(),
+        scrobbling: scrobblerFooter,
+      })),
       color: sourceColor(track?.source as string | null | undefined),
       thumbnailUrl: (track?.thumbnailUrl as string | null | undefined) ?? null,
       author: buildTrackAuthor(track as never),
-      footer: scrobblerFooter,
     });
 
     const payload: MessagePayload = {
@@ -1427,7 +1422,7 @@ export class CommandRouter {
   ): Promise<boolean> {
     if (!entry?.payload || entry.channelId !== channelId) return false;
     if (this.channelLastMessageIds.get(channelId) !== entry.messageId) return false;
-    const payload = buildFinalNowPlayingPayload(entry, statusText, eventT('events.lastPlayedTitle'));
+    const payload = buildFinalNowPlayingPayload(entry, statusText);
     if (!payload) return false;
     return this.rest.editMessage(channelId, entry.messageId, payload).then(() => true, () => false);
   }

@@ -12,7 +12,6 @@ const NO_MENTIONS = { parse: [], users: [], roles: [], replied_user: false };
 export function buildFinalNowPlayingPayload(
   entry: NowPlayingMessageRecord,
   statusText: string,
-  finalTitle: string,
 ): MessagePayload | null {
   const status = String(statusText ?? '').trim();
   if (!entry.payload || !status) return null;
@@ -26,7 +25,7 @@ export function buildFinalNowPlayingPayload(
   if (!embed) return null;
   const description = [String(embed.description ?? '').trim(), status].filter(Boolean).join('\n');
   return {
-    embeds: [{ ...embed, title: finalTitle, description: description.slice(0, 4096) }],
+    embeds: [{ ...embed, description: description.slice(0, 4096) }],
     allowed_mentions: NO_MENTIONS,
   };
 }
