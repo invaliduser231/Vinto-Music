@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { Gateway } from '../src/gateway.ts';
+
+type GatewayInternals = {
+  _handlePacket: (packet: unknown) => void;
+  _scheduleReconnect: (reason: string | number) => void;
+  _openSocket: () => void;
+  reconnectTimeoutHandle: ReturnType<typeof setTimeout> | null;
+  isGuildDegraded: (guildId: string) => boolean;
+  on: (event: string, listener: (payload: unknown) => void) => void;
+};
+
+function createGateway() {
+  const gateway = new Gateway({
+    url: 'wss://gateway.example/',
+    token: 'token',
+    logger: null,
+    reconnectBaseDelayMs: 1_000,
+  } as never) as never as GatewayInternals;
+  gateway._openSocket = () => {};
+  return gateway;
+}
+
+function scheduledDelay(gateway: GatewayInternals) {
+  const delays: number[] = [];
+  const original = globalThis.setTimeout;
+  globalThis.setTimeout = ((fn: () => void, ms: number) => {
+    delays.push(ms);
+    return original(() => {}, 0);
+  }) as typeof setTimeout;
+  try {
+    gateway._scheduleReconnect(4008);
+  } finally {
+    globalThis.setTimeout = original;
+  }
+  return delays[0] ?? 0;
+}
+
+test('a refused identify waits for retry_after before the next attempt', () => {
+  const gateway = createGateway();
+  gateway._handlePacket({ op: 0, t: 'RATE_LIMITED', d: { opcode: 2, retry_after: 42, meta: {} } });
+
+  const delay = scheduledDelay(gateway);
+  assert.ok(delay >= 41_000, `delay ${delay}`);
+  assert.ok(delay <= 42_400, `delay ${delay}`);
+});
+
+test('a member request rate limit does not slow down reconnects', () => {
+  const gateway = createGateway();
+  gateway._handlePacket({ op: 0, t: 'RATE_LIMITED', d: { opcode: 8, retry_after: 30, meta: { guild_id: '1' } } });
+
+  const delay = scheduledDelay(gateway);
+  assert.ok(delay < 2_000, `delay ${delay}`);
+});

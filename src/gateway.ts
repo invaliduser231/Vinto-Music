@@ -114,6 +114,7 @@ export const IGNORED_DISPATCH_EVENTS = [
   'GUILD_STICKERS_UPDATE',
   'ENTRANCE_SOUND_PLAY',
 ];
+const IDENTIFY_OPCODE = 2;
 
 function withGatewayQuery(url: string) {
   const parsed = new URL(url);
@@ -173,6 +174,7 @@ export class Gateway extends EventEmitter {
   shardCount: number;
   foreignGuildIds: Set<string>;
   ownGuildIds: Set<string>;
+  identifyNotBefore: number;
   constructor(options: GatewayOptions) {
     super();
 
@@ -187,6 +189,7 @@ export class Gateway extends EventEmitter {
     this.logger = options.logger ?? null;
     this.foreignGuildIds = new Set();
     this.ownGuildIds = new Set();
+    this.identifyNotBefore = 0;
 
     this.reconnectBaseDelayMs = options.reconnectBaseDelayMs ?? 1_000;
     this.reconnectMaxDelayMs = options.reconnectMaxDelayMs ?? 30_000;
@@ -467,6 +470,10 @@ export class Gateway extends EventEmitter {
           this.logger?.info?.('Gateway session resumed');
         }
 
+        if (eventName === 'RATE_LIMITED') {
+          this._noteRateLimited(d);
+        }
+
         if (eventName && shouldDeliverDispatch(eventName, d, this._shardAssignment())) {
           this._trackOwnGuildMembership(eventName, d);
           this.emit(eventName, d);
@@ -516,6 +523,15 @@ export class Gateway extends EventEmitter {
     if ((data as { unavailable?: unknown } | null)?.unavailable === true) return;
     if (!this.ownGuildIds.delete(guildId)) return;
     this.logger?.info?.('Left guild', { guildId, shardId: this.shardId });
+  }
+
+  _noteRateLimited(data: unknown) {
+    const payload = data as { opcode?: unknown; retry_after?: unknown } | null;
+    if (Number(payload?.opcode) !== IDENTIFY_OPCODE) return;
+    const retryAfterMs = Math.max(0, Number(payload?.retry_after ?? 0) * 1_000);
+    if (!Number.isFinite(retryAfterMs)) return;
+    this.identifyNotBefore = Math.max(this.identifyNotBefore, Date.now() + retryAfterMs);
+    this.logger?.warn?.('Gateway session start rate limited', { retryAfterMs, shardId: this.shardId });
   }
 
   _noteForeignDispatch(eventName: string, data: unknown) {
@@ -695,10 +711,11 @@ export class Gateway extends EventEmitter {
 
     this.reconnectAttempts += 1;
 
-    const delay = Math.min(
+    const backoff = Math.min(
       this.reconnectMaxDelayMs,
       this.reconnectBaseDelayMs * 2 ** (this.reconnectAttempts - 1)
     ) + randomBetween(0, 300);
+    const delay = Math.max(backoff, this.identifyNotBefore - Date.now() + randomBetween(0, 300));
 
     this.logger?.warn?.('Gateway reconnect scheduled', {
       reason,
