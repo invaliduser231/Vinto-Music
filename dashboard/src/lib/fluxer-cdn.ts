@@ -1,10 +1,14 @@
-const DEFAULT_CDN_BASE = 'https://fluxerusercontent.com';
+export const DEFAULT_CDN_BASE = 'https://fluxerusercontent.com';
 
 const DEFAULT_STATIC_BASE = 'https://fluxerstatic.com';
 
-export function readFluxerCdnBase(): string {
+export function readFluxerCdnOverride(): string | null {
   const fromEnv = process.env.FLUXER_CDN_BASE?.trim() || process.env.NEXT_PUBLIC_FLUXER_CDN_BASE?.trim();
-  return (fromEnv || DEFAULT_CDN_BASE).replace(/\/+$/, '');
+  return fromEnv ? fromEnv.replace(/\/+$/, '') : null;
+}
+
+export function readFluxerCdnBase(): string {
+  return readFluxerCdnOverride() ?? DEFAULT_CDN_BASE;
 }
 
 export function rebaseFluxerCdnUrl(url: string, cdnBase = readFluxerCdnBase()): string {
@@ -59,7 +63,7 @@ export function buildUserAvatarUrl(
 export function resolveUserAvatarUrl(
   userId: string,
   avatarHash: string | null | undefined,
-  options?: { size?: number },
+  options?: { size?: number; cdnBase?: string },
 ): string {
   const custom = buildUserAvatarUrl(userId, avatarHash, options);
   return custom ?? getDefaultUserAvatarUrl(userId);

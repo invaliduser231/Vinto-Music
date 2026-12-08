@@ -30,7 +30,7 @@ Most runtime environment variables are parsed in `src/config.ts`. [`deploy/.env.
 | `LOG_LEVEL` | `info` | Logger verbosity. |
 | `API_BASE` | `https://api.fluxer.app/v1` | REST API base URL. |
 | `GATEWAY_URL` | `wss://gateway.fluxer.app` | Gateway websocket URL. |
-| `FLUXER_CDN_BASE` | `https://fluxerusercontent.com` | Media host for avatars and guild icons on the dashboard. Set it on the bot and the dashboard container for a self-hosted instance, usually `https://<instance>/media`. Read at runtime, so it works with the prebuilt images. `NEXT_PUBLIC_FLUXER_CDN_BASE` is still honoured as a build-time fallback. |
+| `FLUXER_CDN_BASE` | from instance discovery | Media host for avatars and guild icons on the dashboard. When unset, the bot and the dashboard read `endpoints.media` from `/.well-known/fluxer` next to the API base once and fall back to `https://fluxerusercontent.com` if that fails. Set it to override the discovered host. Read at runtime, so it works with the prebuilt images. `NEXT_PUBLIC_FLUXER_CDN_BASE` is still honoured as a build-time fallback. |
 | `SHARD_COUNT` | `1` | Number of bot processes sharing the guilds. Every process needs the same value. See [Sharding](#sharding). |
 | `SHARD_ID` | `0` | Position of this process, counting from zero, and lower than `SHARD_COUNT`. |
 | `GATEWAY_PRESENCE_ENABLED` | `0` | Send initial and rotating gateway presence updates. Keep disabled if Fluxer closes the socket after `READY` with close code `4013`. |

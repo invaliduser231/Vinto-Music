@@ -14,6 +14,22 @@ function asRecord(value: unknown): LooseRecord | null {
   return value as LooseRecord;
 }
 
+const MEMBER_PROFILE_AVATAR_UNSET = 1;
+
+function defaultAvatarUrl(userId: string): string {
+  if (!/^\d+$/.test(userId)) return `${DEFAULT_STATIC_BASE}/avatars/0.png`;
+  const index = Number(BigInt(userId) % 6n);
+  return `${DEFAULT_STATIC_BASE}/avatars/${index}.png`;
+}
+
+function mediaBase(cdnBase?: string | null): string {
+  return (cdnBase?.trim() || DEFAULT_CDN_BASE).replace(/\/+$/, '');
+}
+
+function imageExtension(hash: string): string {
+  return hash.startsWith('a_') ? 'gif' : 'png';
+}
+
 export function buildMemberAvatarUrl(
   userId: string,
   avatarHash: string | null | undefined,
@@ -22,38 +38,61 @@ export function buildMemberAvatarUrl(
   const id = String(userId ?? '').trim();
   const hash = String(avatarHash ?? '').trim();
   if (id && hash) {
-    const extension = hash.startsWith('a_') ? 'gif' : 'png';
-    const base = (cdnBase?.trim() || DEFAULT_CDN_BASE).replace(/\/+$/, '');
-    return `${base}/avatars/${id}/${hash}.${extension}`;
+    return `${mediaBase(cdnBase)}/avatars/${id}/${hash}.${imageExtension(hash)}`;
   }
-  if (!id) return `${DEFAULT_STATIC_BASE}/avatars/0.png`;
-  const index = Number(BigInt(id) % 6n);
-  return `${DEFAULT_STATIC_BASE}/avatars/${index}.png`;
+  return defaultAvatarUrl(id);
 }
 
-export function parseMemberProfile(member: unknown, cdnBase?: string | null): DashboardMemberProfile | null {
+export function buildGuildMemberAvatarUrl(
+  guildId: string,
+  userId: string,
+  avatarHash: string,
+  cdnBase?: string | null,
+): string {
+  return `${mediaBase(cdnBase)}/guilds/${guildId}/users/${userId}/avatars/${avatarHash}.${imageExtension(avatarHash)}`;
+}
+
+function readText(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  return value.trim() || null;
+}
+
+export function parseMemberProfile(
+  member: unknown,
+  cdnBase?: string | null,
+  guildId?: string | null,
+): DashboardMemberProfile | null {
   const root = asRecord(member);
   if (!root) return null;
 
-  const user = asRecord(root.user) ?? root;
+  const nestedUser = asRecord(root.user);
+  const user = nestedUser ?? root;
   const id = String(user.id ?? root.id ?? '').trim();
   if (!id) return null;
 
-  const username = String(
-    user.global_name
-    ?? user.display_name
-    ?? user.username
-    ?? user.name
-    ?? root.nick
-    ?? id,
-  ).trim() || id;
+  const nick = nestedUser ? readText(root.nick) : null;
+  const username = nick
+    ?? readText(user.global_name)
+    ?? readText(user.username)
+    ?? readText(user.name)
+    ?? id;
 
-  const avatarHash = String(user.avatar ?? root.avatar ?? '').trim() || null;
-  return {
-    id,
-    username,
-    avatarUrl: buildMemberAvatarUrl(id, avatarHash, cdnBase),
-  };
+  const profileFlags = Number(root.profile_flags ?? 0);
+  const avatarUnset = nestedUser !== null && (profileFlags & MEMBER_PROFILE_AVATAR_UNSET) !== 0;
+  const memberAvatar = nestedUser ? readText(root.avatar) : null;
+  const userAvatar = readText(user.avatar);
+  const safeGuildId = String(guildId ?? '').trim();
+
+  let avatarUrl: string;
+  if (avatarUnset) {
+    avatarUrl = defaultAvatarUrl(id);
+  } else if (memberAvatar && safeGuildId) {
+    avatarUrl = buildGuildMemberAvatarUrl(safeGuildId, id, memberAvatar, cdnBase);
+  } else {
+    avatarUrl = buildMemberAvatarUrl(id, userAvatar, cdnBase);
+  }
+
+  return { id, username, avatarUrl };
 }
 
 export function collectRequesterIds(payload: {

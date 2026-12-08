@@ -1,5 +1,6 @@
 import type { OAuthConfig } from './oauth-config';
 import { buildGuildIconUrl, resolveUserAvatarUrl } from './fluxer-cdn';
+import { getFluxerMediaBase } from './fluxer-instance';
 
 export type OAuthTokenResponse = {
   access_token: string;
@@ -79,7 +80,17 @@ export async function refreshAccessToken(config: OAuthConfig, refreshToken: stri
   });
 }
 
+function displayName(payload: { global_name?: string | null; username?: string | null }, fallback: string): string {
+  const candidates = [payload.global_name, payload.username];
+  for (const candidate of candidates) {
+    const value = typeof candidate === 'string' ? candidate.trim() : '';
+    if (value) return value;
+  }
+  return fallback;
+}
+
 export async function fetchOAuthUser(config: OAuthConfig, accessToken: string): Promise<OAuthUser> {
+  const cdnBase = await getFluxerMediaBase(config.apiBase);
   const meResponse = await fetch(`${config.apiBase}/users/@me`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
@@ -87,26 +98,19 @@ export async function fetchOAuthUser(config: OAuthConfig, accessToken: string): 
   if (meResponse.ok) {
     const payload = await meResponse.json() as {
       id?: string;
-      username?: string;
-      global_name?: string;
-      display_name?: string;
+      username?: string | null;
+      global_name?: string | null;
       avatar?: string | null;
     };
     const id = String(payload.id ?? '').trim();
     if (!id) throw new Error('users/@me missing id');
-    const username = String(
-      payload.global_name
-      ?? payload.display_name
-      ?? payload.username
-      ?? id,
-    ).trim() || id;
     const avatarHash = payload.avatar == null || payload.avatar === ''
       ? null
       : String(payload.avatar).trim() || null;
     return {
       id,
-      username,
-      avatarUrl: resolveUserAvatarUrl(id, avatarHash),
+      username: displayName(payload, id),
+      avatarUrl: resolveUserAvatarUrl(id, avatarHash, { cdnBase }),
     };
   }
 
@@ -119,23 +123,23 @@ export async function fetchOAuthUser(config: OAuthConfig, accessToken: string): 
   const payload = await response.json() as {
     id?: string;
     sub?: string;
-    username?: string;
-    global_name?: string;
+    username?: string | null;
+    global_name?: string | null;
     avatar?: string | null;
     picture?: string | null;
   };
   const id = String(payload.id ?? payload.sub ?? '').trim();
   if (!id) throw new Error('userinfo missing id');
-  const username = String(payload.username ?? payload.global_name ?? id).trim() || id;
   const picture = String(payload.picture ?? '').trim();
   const avatarHash = payload.avatar == null || payload.avatar === ''
     ? null
     : String(payload.avatar).trim() || null;
-  const avatarUrl = picture || resolveUserAvatarUrl(id, avatarHash);
-  return { id, username, avatarUrl };
+  const avatarUrl = picture || resolveUserAvatarUrl(id, avatarHash, { cdnBase });
+  return { id, username: displayName(payload, id), avatarUrl };
 }
 
 export async function fetchUserGuilds(config: OAuthConfig, accessToken: string): Promise<OAuthGuild[]> {
+  const cdnBase = await getFluxerMediaBase(config.apiBase);
   const guilds: OAuthGuild[] = [];
   let after: string | undefined;
 
@@ -164,7 +168,7 @@ export async function fetchUserGuilds(config: OAuthConfig, accessToken: string):
         id,
         name: String(entry.name ?? '').trim() || id,
         icon,
-        iconUrl: buildGuildIconUrl(id, icon, { size: 96 }),
+        iconUrl: buildGuildIconUrl(id, icon, { size: 96, cdnBase }),
       });
     }
 

@@ -32,6 +32,46 @@ test('parseMemberProfile builds avatars from a self-hosted cdn base', () => {
   assert.equal(profile?.avatarUrl, 'https://chat.example.com/media/avatars/123/a_hash.gif');
 });
 
+test('parseMemberProfile prefers the nickname, then the global name, then the username', () => {
+  const withNick = parseMemberProfile({ nick: 'DJ R', user: { id: '1', username: 'rainer', global_name: 'Rainer' } });
+  const withGlobal = parseMemberProfile({ nick: null, user: { id: '1', username: 'rainer', global_name: 'Rainer' } });
+  const withUsername = parseMemberProfile({ nick: '  ', user: { id: '1', username: 'rainer', global_name: null } });
+
+  assert.equal(withNick?.username, 'DJ R');
+  assert.equal(withGlobal?.username, 'Rainer');
+  assert.equal(withUsername?.username, 'rainer');
+});
+
+test('parseMemberProfile uses the guild avatar path for a member avatar', () => {
+  const profile = parseMemberProfile(
+    { avatar: 'a_guildhash', user: { id: '7', username: 'x', avatar: 'userhash' } },
+    'https://media.example.com',
+    '900',
+  );
+
+  assert.equal(profile?.avatarUrl, 'https://media.example.com/guilds/900/users/7/avatars/a_guildhash.gif');
+});
+
+test('parseMemberProfile falls back to the account avatar without a guild avatar', () => {
+  const profile = parseMemberProfile(
+    { avatar: null, user: { id: '7', username: 'x', avatar: 'userhash' } },
+    'https://media.example.com',
+    '900',
+  );
+
+  assert.equal(profile?.avatarUrl, 'https://media.example.com/avatars/7/userhash.png');
+});
+
+test('parseMemberProfile shows the default avatar when the member unset it', () => {
+  const profile = parseMemberProfile(
+    { avatar: 'guildhash', profile_flags: 1, user: { id: '7', username: 'x', avatar: 'userhash' } },
+    'https://media.example.com',
+    '900',
+  );
+
+  assert.equal(profile?.avatarUrl, 'https://fluxerstatic.com/avatars/1.png');
+});
+
 test('collectRequesterIds gathers ids from now playing and queue', () => {
   const ids = collectRequesterIds({
     nowPlaying: { requestedBy: 'user-1' },

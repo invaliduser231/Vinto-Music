@@ -2,6 +2,7 @@ import { getAuthSession } from '@/lib/auth-server';
 import { readOAuthConfig } from '@/lib/oauth-config';
 import { fetchOAuthUser } from '@/lib/fluxer-oauth';
 import { rebaseFluxerCdnUrl, resolveUserAvatarUrl } from '@/lib/fluxer-cdn';
+import { getFluxerMediaBase } from '@/lib/fluxer-instance';
 
 export async function GET() {
   const session = await getAuthSession();
@@ -9,10 +10,11 @@ export async function GET() {
     return Response.json({ user: null });
   }
 
-  let avatarUrl = session.avatarUrl
-    ? rebaseFluxerCdnUrl(session.avatarUrl)
-    : resolveUserAvatarUrl(session.userId, null);
   const config = readOAuthConfig();
+  const cdnBase = config ? await getFluxerMediaBase(config.apiBase) : undefined;
+  let avatarUrl = session.avatarUrl
+    ? rebaseFluxerCdnUrl(session.avatarUrl, cdnBase)
+    : resolveUserAvatarUrl(session.userId, null);
   if (config && !session.avatarUrl) {
     const user = await fetchOAuthUser(config, session.accessToken).catch(() => null);
     if (user) avatarUrl = user.avatarUrl;

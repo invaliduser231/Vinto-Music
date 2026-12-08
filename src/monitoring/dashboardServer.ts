@@ -554,7 +554,7 @@ export class DashboardServer {
     if (!this.getGuildMember) return null;
     try {
       const member = await this.getGuildMember(safeGuildId, safeUserId);
-      const profile = parseMemberProfile(member, this.cdnBase);
+      const profile = parseMemberProfile(member, this.cdnBase, safeGuildId);
       if (profile) {
         writeTtlCache(
           this.memberProfileCache,

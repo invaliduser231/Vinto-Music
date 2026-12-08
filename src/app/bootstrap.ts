@@ -56,6 +56,7 @@ import {
   leakedAudioThreads,
 } from './audioThreadWatchdog.ts';
 import { isPrimaryShard } from '../core/sharding.ts';
+import { resolveMediaBase } from '../integrations/fluxerInstance.ts';
 import type { SessionManagerOptions } from '../types/domain.ts';
 const PRESENCE_ROTATION_INTERVAL_MS = 10 * 60 * 1000;
 const RSS_EXIT_CONSECUTIVE_BREACHES = 3;
@@ -866,6 +867,9 @@ export async function startApp() {
     });
   });
 
+  const dashboardMediaBase = config.dashboardApiEnabled
+    ? await resolveMediaBase(config.apiBase, config.fluxerCdnBase, { logger: logger.child('instance') })
+    : config.fluxerCdnBase;
   const dashboardServer = new DashboardServer({
     enabled: config.dashboardApiEnabled,
     listShards: () => shardRegistry.list(),
@@ -875,7 +879,7 @@ export async function startApp() {
     requireTicket: config.dashboardApiRequireTicket,
     allowedOrigins: config.dashboardApiAllowedOrigins,
     progressIntervalMs: config.dashboardApiProgressIntervalMs,
-    cdnBase: config.fluxerCdnBase,
+    cdnBase: dashboardMediaBase,
     logger: logger.child('dashboard'),
     shardAssignment: { shardId: config.shardId, shardCount: config.shardCount },
     sessions,
