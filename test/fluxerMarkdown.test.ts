@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   admonition,
+  escapeMarkdown,
   heading,
   maskedLink,
   relativeFromNow,
@@ -83,4 +84,35 @@ test('renderMinimalEmbedContent turns warnings and errors into admonitions', () 
     '> [!CAUTION]\n> Playback failed.'
   );
   assert.equal(renderMinimalEmbedContent('Playback resumed.', null, null, { kind: 'success' }), 'Playback resumed.');
+});
+
+test('escapeMarkdown neutralises inline formatting, mentions and tags', () => {
+  assert.equal(escapeMarkdown('**Bold** _it_ ~~s~~ ||sp|| `c`'), '\\*\\*Bold\\*\\* \\_it\\_ \\~\\~s\\~\\~ \\|\\|sp\\|\\| \\`c\\`');
+  assert.equal(escapeMarkdown('@everyone <@123> <t:1:R> @here'), '\\@everyone \\<@123\\> \\<t:1:R\\> \\@here');
+  assert.equal(escapeMarkdown('A [Remix](https://x.y)'), 'A \\[Remix\\](https://x.y)');
+  assert.equal(escapeMarkdown('Fire :fire: at 10:30'), 'Fire \\:fire: at 10:30');
+  assert.equal(escapeMarkdown('C:\\Music'), 'C:\\\\Music');
+  assert.equal(escapeMarkdown(null), '');
+});
+
+test('escapeMarkdown escapes block markers only at the start of a line', () => {
+  assert.equal(
+    escapeMarkdown('# Head\n- item\n> quote\n1. one\nArtist - Song 2. Live'),
+    '\\# Head\n\\- item\n\\> quote\n1\\. one\nArtist - Song 2. Live'
+  );
+});
+
+test('escapeMarkdown leaves already escaped text alone', () => {
+  for (const input of ['**x** @everyone', '# a\n1. b', 'already \\*escaped\\*', 'C:\\Music :fire:']) {
+    const once = escapeMarkdown(input);
+    assert.equal(escapeMarkdown(once), once);
+  }
+});
+
+test('maskedLink drops escaped brackets without leaving a dangling backslash', () => {
+  assert.equal(
+    maskedLink(`**${escapeMarkdown('A [Remix]')}**`, 'https://x.y'),
+    '[**A Remix**](<https://x.y>)'
+  );
+  assert.equal(maskedLink('Song \\', 'https://x.y'), '[Song](<https://x.y>)');
 });

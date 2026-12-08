@@ -5,7 +5,7 @@ import { parseCommand } from '../utils/commandParser.ts';
 import { safeFetch } from '../utils/safeHttp.ts';
 import { findFallbackAutoplayTrack, type AutoplayTrackLike } from './autoplayFallback.ts';
 import { buildEmbed, makeResponder, sourceColor } from './messageFormatter.ts';
-import { maskedLink, subtext } from './fluxerMarkdown.ts';
+import { escapeMarkdown, maskedLink, subtext } from './fluxerMarkdown.ts';
 import { buildNowPlayingCardFile, isCardEnabled, type CardTrack } from './cards/cardService.ts';
 import { buildTrackAuthor } from './commands/helpers/formatting.ts';
 import { CommandRegistry } from './commandRegistry.ts';
@@ -808,7 +808,7 @@ export class CommandRouter {
         await this._safeReply(
           targetChannelId,
           'info',
-          eventT('events.nowPlaying', { channel: localizedChannelTag, title: String(track.title), duration: String(track.duration) }),
+          eventT('events.nowPlaying', { channel: localizedChannelTag, title: escapeMarkdown(String(track.title)), duration: String(track.duration) }),
           null,
           null,
           session?.settings?.minimalMode ? { minimalMode: true } : undefined
@@ -825,7 +825,7 @@ export class CommandRouter {
       await this._safeReply(
         channelId,
         'error',
-        eventT('events.trackError', { title: String(track?.title ?? eventT('common.unknown')), error: String(error?.message ?? eventT('errors.unknown')) }),
+        eventT('events.trackError', { title: escapeMarkdown(String(track?.title ?? eventT('common.unknown'))), error: escapeMarkdown(String(error?.message ?? eventT('errors.unknown'))) }),
         null,
         null,
         session?.settings?.minimalMode ? { minimalMode: true } : undefined
@@ -865,7 +865,7 @@ export class CommandRouter {
           await this._safeReply(
             autoplayChannelId,
             'info',
-            autoplayT('autoplay.queued', { track: autoplayedTitle }),
+            autoplayT('autoplay.queued', { track: escapeMarkdown(autoplayedTitle) }),
             null,
             null,
             session?.settings?.minimalMode ? { minimalMode: true } : undefined
@@ -1168,7 +1168,8 @@ export class CommandRouter {
     const cardSent = await this._publishNowPlayingCard(session, track, channelId, messageKey, requestedBy, scrobblerFooter, eventT);
     if (cardSent) return true;
 
-    const descriptionParts = [maskedLink(`**${title}**`, url) || `**${title}**`, `\`${duration}\``];
+    const safeTitle = escapeMarkdown(title);
+    const descriptionParts = [maskedLink(`**${safeTitle}**`, url) || `**${safeTitle}**`, `\`${duration}\``];
     if (requestedBy) descriptionParts.push(`| <@${requestedBy}>`);
 
     const embed = buildEmbed({

@@ -1,5 +1,6 @@
 import { SEARCH_PICK_EMOJIS, applyReplyOptionsToPayload, summarizeTrack } from './commandRouterUtils.ts';
 import { createTranslator, type Locale } from '../i18n/index.ts';
+import { escapeMarkdown } from './fluxerMarkdown.ts';
 import { guildBelongsToShard, shardAssignmentFromConfig } from '../core/sharding.ts';
 import type { MessagePayload, ReplyOptions, ResponderEmbedOptions } from '../types/core.ts';
 
@@ -161,7 +162,7 @@ export async function runWeeklyRecapSweep(router: RouterLike) {
     if (!recap || recap.playCount <= 0) continue;
 
     const recapT = createTranslator(await router._resolveGuildLocale(guildId));
-    const trackLines = recap.topTracks.slice(0, 5).map((entry, i) => `${i + 1}. ${entry.title} (${entry.plays})`);
+    const trackLines = recap.topTracks.slice(0, 5).map((entry, i) => `${i + 1}. ${escapeMarkdown(entry.title ?? '')} (${entry.plays})`);
     const userLines = recap.topRequesters.slice(0, 5).map((entry, i) => `${i + 1}. <@${entry.userId}> (${entry.plays})`);
     await safeReply(
       router,

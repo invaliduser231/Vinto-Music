@@ -1,6 +1,6 @@
 import { ValidationError } from '../../../core/errors.ts';
 import { buildEmbed, sourceLabel } from '../../messageFormatter.ts';
-import { maskedLink, relativeFromNow } from '../../fluxerMarkdown.ts';
+import { escapeMarkdown, maskedLink, relativeFromNow } from '../../fluxerMarkdown.ts';
 import type { CommandDefinition, EmbedAuthor, MessagePayload } from '../../../types/core.ts';
 import type { TranslationKey, Translator } from '../../../i18n/index.ts';
 import {
@@ -70,7 +70,7 @@ function formatTrackListLine(
   const titleRaw = compactTrackTitle(track?.title);
   const staticLength = prefix.length + by.length + duration.length + 7;
   const titleBudget = Math.max(16, Number.parseInt(String(maxChars), 10) - staticLength);
-  const safeTitle = truncateWithEllipsis(titleRaw, titleBudget);
+  const safeTitle = escapeMarkdown(truncateWithEllipsis(titleRaw, titleBudget));
   return `${prefix}**${safeTitle}** (${duration})${by}`;
 }
 
@@ -120,12 +120,12 @@ export function parseVoiceChannelArgument(args: string[] | null | undefined) {
 
 export function trackLabel(track: TrackLike) {
   const by = track.requestedBy ? ` | requested by <@${track.requestedBy}>` : '';
-  return `**${track.title}** (${track.duration})${by}`;
+  return `**${escapeMarkdown(track.title)}** (${track.duration})${by}`;
 }
 
 export function trackLabelWithLink(track: TrackLike, t?: Translator) {
   const duration = String(track?.duration ?? (t ? t('common.unknown') : 'Unknown'));
-  const title = compactTrackTitle(track?.title);
+  const title = escapeMarkdown(compactTrackTitle(track?.title));
   const linkedTitle = maskedLink(`**${title}**`, track?.url ?? null) || `**${title}**`;
   const requesterLabel = t ? t('common.requestedByLower') : 'requested by';
   const by = track?.requestedBy ? ` | ${requesterLabel} <@${track.requestedBy}>` : '';
@@ -141,7 +141,7 @@ export function formatEta(remainingSeconds: number | null | undefined): string {
 export function buildTrackAuthor(track: TrackLike): EmbedAuthor | null {
   const label = sourceLabel(track?.source);
   const artist = String(track?.artist ?? '').trim();
-  const name = artist ? `${label}: ${artist}` : label;
+  const name = artist ? `${label}: ${escapeMarkdown(artist)}` : label;
   if (!name) return null;
 
   const author: EmbedAuthor = { name };

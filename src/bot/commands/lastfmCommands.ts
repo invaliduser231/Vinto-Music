@@ -14,7 +14,7 @@ import {
   trackLabel,
 } from './commandHelpers.ts';
 import { buildInfoPayload } from './responseUtils.ts';
-import { relativeTimestamp, timestampTag } from '../fluxerMarkdown.ts';
+import { escapeMarkdown, relativeTimestamp, timestampTag } from '../fluxerMarkdown.ts';
 import { LastFmApiError } from '../../integrations/lastfm/LastFmClient.ts';
 import { toLastFmTrack, trackIdentity } from '../../integrations/lastfm/trackMetadata.ts';
 import type { LastFmPeriod, LastFmRankedEntry } from '../../integrations/lastfm/LastFmClient.ts';
@@ -157,7 +157,7 @@ function formatRankedList(entries: LastFmRankedEntry[], t: CommandContextLike['t
 
   return entries
     .map((entry, index) => {
-      const label = entry.artist ? `${entry.artist} - ${entry.name}` : entry.name;
+      const label = escapeMarkdown(entry.artist ? `${entry.artist} - ${entry.name}` : entry.name);
       return `${index + 1}. ${label} ${formatCount(entry.playcount, t)}`;
     })
     .join('\n')
@@ -333,7 +333,7 @@ export function registerLastFmCommands(registry: RegistryLike) {
 
       const added = await queueSearchQueries(ctx, session, [`${entry.artist} - ${entry.track}`]);
       if (!added.length) {
-        await ctx.reply.warning(ctx.t('lastfm.queueFailed', { track: `${entry.artist} - ${entry.track}` }));
+        await ctx.reply.warning(ctx.t('lastfm.queueFailed', { track: escapeMarkdown(`${entry.artist} - ${entry.track}`) }));
         return;
       }
 
@@ -518,7 +518,7 @@ async function handleRecent(ctx: CommandContextLike, lastfm: LastFmBundle): Prom
 
   const lines = recent.map((entry, index) => {
     const when = entry.nowPlaying ? ctx.t('lastfm.nowPlayingTag') : formatRelative(entry.playedAt, ctx.t);
-    return `${index + 1}. ${entry.artist} - ${entry.track} (${when})`;
+    return `${index + 1}. ${escapeMarkdown(`${entry.artist} - ${entry.track}`)} (${when})`;
   });
 
   await ctx.reply.info(ctx.t('lastfm.recentTitle', { user: username }), [
@@ -793,7 +793,7 @@ async function handleWhoKnows(ctx: CommandContextLike, lastfm: LastFmBundle): Pr
     .sort((left, right) => right.playcount - left.playcount);
 
   if (!listeners.length) {
-    await ctx.reply.warning(ctx.t('lastfm.whoknowsEmpty', { artist: artistName }));
+    await ctx.reply.warning(ctx.t('lastfm.whoknowsEmpty', { artist: escapeMarkdown(artistName) }));
     return;
   }
 
@@ -823,7 +823,7 @@ async function handleWhoKnows(ctx: CommandContextLike, lastfm: LastFmBundle): Pr
     fields.push({ name: ctx.t('lastfm.fieldCrown'), value: ctx.t('lastfm.crownThreshold', { min: CROWN_MIN_PLAYS }) });
   }
 
-  await ctx.reply.info(ctx.t('lastfm.whoknowsTitle', { artist: artistName }), fields);
+  await ctx.reply.info(ctx.t('lastfm.whoknowsTitle', { artist: escapeMarkdown(artistName) }), fields);
 }
 
 async function handleCrowns(ctx: CommandContextLike, lastfm: LastFmBundle): Promise<void> {
@@ -845,7 +845,7 @@ async function handleCrowns(ctx: CommandContextLike, lastfm: LastFmBundle): Prom
     return;
   }
 
-  const lines = crowns.map((crown, index) => `${index + 1}. ${crown.artist} ${formatCount(crown.playcount, ctx.t)}`);
+  const lines = crowns.map((crown, index) => `${index + 1}. ${escapeMarkdown(crown.artist)} ${formatCount(crown.playcount, ctx.t)}`);
   await ctx.reply.info(ctx.t('lastfm.crownsTitle', { user: name, count }), [
     { name: ctx.t('lastfm.fieldArtists'), value: lines.join('\n').slice(0, 1000) },
   ]);
@@ -892,6 +892,6 @@ async function handleLove(ctx: CommandContextLike, love: boolean): Promise<void>
   });
 
   await ctx.reply.success(ctx.t(love ? 'lastfm.loved' : 'lastfm.unloved', {
-    track: `${meta.artist} - ${meta.track}`,
+    track: escapeMarkdown(`${meta.artist} - ${meta.track}`),
   }));
 }

@@ -1,5 +1,5 @@
 import { ValidationError } from '../../core/errors.ts';
-import { timestampTag } from '../fluxerMarkdown.ts';
+import { escapeMarkdown, timestampTag } from '../fluxerMarkdown.ts';
 import { createCommand, ensureGuild } from './commandHelpers.ts';
 import type { CommandContextLike } from './helpers/types.ts';
 import type { CommandRegistry } from '../commandRegistry.ts';
@@ -70,8 +70,8 @@ export async function replyPlayLogCharts(ctx: CommandContextLike, playLog: PlayL
     return;
   }
 
-  const trackLines = tracks.map((entry, index) => `${index + 1}. ${entry.title} (${entry.plays})`);
-  const artistLines = artists.map((entry, index) => `${index + 1}. ${entry.artist} (${entry.plays})`);
+  const trackLines = tracks.map((entry, index) => `${index + 1}. ${escapeMarkdown(entry.title)} (${entry.plays})`);
+  const artistLines = artists.map((entry, index) => `${index + 1}. ${escapeMarkdown(entry.artist)} (${entry.plays})`);
   await ctx.reply.info(
     ctx.t(global ? 'charts.titleGlobal' : 'charts.titleCommunity', { period: periodLabel(ctx, days) }),
     [
@@ -106,14 +106,14 @@ export function registerPlayLogCommands(registry: CommandRegistry): void {
       }
 
       const hours = (recap.listenedMs / 3_600_000).toFixed(1);
-      const topTracks = recap.topTracks.map((entry, index) => `${index + 1}. ${entry.title} (${entry.plays})`).join('\n');
+      const topTracks = recap.topTracks.map((entry, index) => `${index + 1}. ${escapeMarkdown(entry.title)} (${entry.plays})`).join('\n');
       const fields = [
         { name: ctx.t('wrapped.listened'), value: ctx.t('wrapped.hours', { hours }), inline: true },
         { name: ctx.t('wrapped.heard'), value: String(recap.heard), inline: true },
         { name: ctx.t('wrapped.requested'), value: String(recap.requested), inline: true },
         {
           name: ctx.t('wrapped.topArtist'),
-          value: recap.topArtist ? `${recap.topArtist.artist} (${recap.topArtist.plays})` : ctx.t('common.noData'),
+          value: recap.topArtist ? `${escapeMarkdown(recap.topArtist.artist)} (${recap.topArtist.plays})` : ctx.t('common.noData'),
           inline: true,
         },
         {

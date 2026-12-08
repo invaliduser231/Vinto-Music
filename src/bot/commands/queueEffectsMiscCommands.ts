@@ -11,7 +11,7 @@ import {
   computeVoteSkipRequirement,
   formatSeconds,
 } from './commandHelpers.ts';
-import { relativeTimestamp } from '../fluxerMarkdown.ts';
+import { escapeMarkdown, relativeTimestamp } from '../fluxerMarkdown.ts';
 import type { CommandRegistry } from '../commandRegistry.ts';
 import type { CommandContextLike, SessionLike, TrackDataLike } from './helpers/types.ts';
 import type { MessagePayload } from '../../types/core.ts';
@@ -941,19 +941,19 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
       }
       const result = await typedCtx.lyrics.search(effectiveQuery);
       if (!result) {
-        await typedCtx.reply.warning(typedCtx.t('lyrics.notFound', { query: effectiveQuery }));
+        await typedCtx.reply.warning(typedCtx.t('lyrics.notFound', { query: escapeMarkdown(effectiveQuery) }));
         return;
       }
 
-      const pages = splitTextIntoPages(result.lyrics, 900);
+      const pages = splitTextIntoPages(escapeMarkdown(result.lyrics), 900);
       if (!pages.length) {
-        await typedCtx.reply.warning(typedCtx.t('lyrics.notFound', { query: effectiveQuery }));
+        await typedCtx.reply.warning(typedCtx.t('lyrics.notFound', { query: escapeMarkdown(effectiveQuery) }));
         return;
       }
 
       const payloads = pages.map((pageText: string, idx: number) => buildLyricsPagePayload(
         typedCtx,
-        typedCtx.t('lyrics.title', { query: effectiveQuery }),
+        typedCtx.t('lyrics.title', { query: escapeMarkdown(effectiveQuery) }),
         String(result.source ?? 'unknown'),
         pageText,
         idx + 1,

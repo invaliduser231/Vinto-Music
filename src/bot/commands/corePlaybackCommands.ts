@@ -39,7 +39,7 @@ import {
   requireLibrary,
 } from './commandHelpers.ts';
 import { buildEmbed, sourceColor } from '../messageFormatter.ts';
-import { maskedLink, subtext } from '../fluxerMarkdown.ts';
+import { escapeMarkdown, maskedLink, subtext } from '../fluxerMarkdown.ts';
 import { buildNowPlayingCardFile, isCardEnabled, type CardTrack } from '../cards/cardService.ts';
 import type { Translator } from '../../i18n/index.ts';
 import { buildExportFilename, buildQueueCsv } from './helpers/csvExport.ts';
@@ -473,13 +473,13 @@ function formatSearchResultLine(track: SearchTrack, index: number) {
   const title = String(track?.title ?? 'Unknown title').trim() || 'Unknown title';
   const shortTitle = title.length > 72 ? `${title.slice(0, 69)}...` : title;
   const duration = String(track?.duration ?? 'Unknown');
-  return `${index}. **${shortTitle}** (${duration})`;
+  return `${index}. **${escapeMarkdown(shortTitle)}** (${duration})`;
 }
 
 function formatRadioStationSummary(station: ResolvedRadioStation, index: number) {
   const scope = station.scope === 'guild' ? 'Community' : 'Built-in';
-  const tags = station.tags.length ? ` - ${station.tags.join(', ')}` : '';
-  return `${index}. **${station.name}** [${scope}]${tags}`;
+  const tags = station.tags.length ? ` - ${escapeMarkdown(station.tags.join(', '))}` : '';
+  return `${index}. **${escapeMarkdown(station.name)}** [${scope}]${tags}`;
 }
 
 function isLikelyPlaylistLoad(query: string) {
@@ -813,12 +813,12 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
           const selection = resolveRadioStationSelection(guildStations, rawQuery);
           if (!selection.station) {
             if (selection.matches.length) {
-              await ctx.reply.info(ctx.t('radio.multipleMatches', { query: rawQuery }), [
+              await ctx.reply.info(ctx.t('radio.multipleMatches', { query: escapeMarkdown(rawQuery) }), [
                 { name: ctx.t('radio.matches'), value: selection.matches.map((station, idx) => formatRadioStationSummary(station, idx + 1)).join('\n') },
               ]);
               return;
             }
-            await ctx.reply.warning(ctx.t('radio.noMatch', { query: rawQuery }));
+            await ctx.reply.warning(ctx.t('radio.noMatch', { query: escapeMarkdown(rawQuery) }));
             return;
           }
 
@@ -1273,7 +1273,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
         const lines = results.map((track: TrackDataLike, idx: number) => formatSearchResultLine(track, idx + 1));
         const payload = buildInfoPayload(
           ctx,
-          `Search results for ${query}`,
+          `Search results for ${escapeMarkdown(query)}`,
           '',
           [
             { name: ctx.t('search.results'), value: lines.join('\n').slice(0, 1000) || '-' },
@@ -1486,7 +1486,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
             { name: ctx.t('now.progress'), value: buildProgressBar(progressSec, totalSec ?? Number.NaN, 16, { isLive: true }) },
             {
               name: 'Station',
-              value: maskedLink(stationName, current.url ?? null) || stationName,
+              value: maskedLink(escapeMarkdown(stationName), current.url ?? null) || escapeMarkdown(stationName),
               inline: true,
             },
           ]
@@ -1541,11 +1541,11 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
         if (detected) {
           nextFields.unshift({
             name: 'Song',
-            value: String(detected.title ?? 'Unknown title'),
+            value: escapeMarkdown(String(detected.title ?? 'Unknown title')),
           });
           nextFields.push({
             name: 'Artist',
-            value: String(detected.artist ?? 'Unknown artist'),
+            value: escapeMarkdown(String(detected.artist ?? 'Unknown artist')),
             inline: true,
           });
         } else {

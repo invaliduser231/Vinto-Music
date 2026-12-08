@@ -1,4 +1,5 @@
 import { parseCommand } from '../utils/commandParser.ts';
+import { escapeMarkdown } from './fluxerMarkdown.ts';
 import { normalizeListenBrainzToken } from '../integrations/listenbrainz/ListenBrainzClient.ts';
 import type { AllowedMentions, MessageLike, MessagePayload, ReplyOptions, TrackLike } from '../types/core.ts';
 
@@ -88,7 +89,7 @@ export function isDirectBotMention(content: string | null | undefined, botUserId
 export function summarizeTrack(track: TrackLike | null | undefined): string {
   if (!track) return 'Unknown track';
   const by = track.requestedBy ? ` by <@${track.requestedBy}>` : '';
-  return `${track.title ?? 'Unknown title'} (${track.duration ?? 'Unknown'})${by}`;
+  return `${escapeMarkdown(track.title ?? 'Unknown title')} (${track.duration ?? 'Unknown'})${by}`;
 }
 
 export function buildCommandReplyOptions(message: MessageLike | null | undefined): ReplyOptions | null {

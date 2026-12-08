@@ -82,6 +82,22 @@ test('formatHistoryPage keeps history lines whole and balanced when content is l
   }
 });
 
+test('queue lines escape markdown and mentions from track titles', () => {
+  const session = {
+    player: {
+      currentTrack: { title: '**Loud** @everyone', duration: '3:00', requestedBy: '123456789' },
+      pendingTracks: [{ title: '||spoiler|| <@1> ~~x~~', duration: '2:00', requestedBy: '123456789' }],
+      getProgressSeconds: () => 0,
+    },
+  };
+
+  const payload = formatQueuePage(session, 1);
+  const text = payload.fields.map((field) => field.value).join('\n');
+  assert.match(text, /\*\*\\\*\\\*Loud\\\*\\\* \\@everyone\*\*/);
+  assert.match(text, /\\\|\\\|spoiler\\\|\\\| \\<@1\\> \\~\\~x\\~\\~/);
+  assert.doesNotMatch(text, /(^|[^\\])@everyone/);
+});
+
 
 
 
