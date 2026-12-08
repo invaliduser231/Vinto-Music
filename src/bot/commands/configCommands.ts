@@ -5,6 +5,7 @@ import { withoutStageInapplicable } from '../permissions/resolver.ts';
 import { parseVoiceChannelArgument } from './helpers/formatting.ts';
 import { describePerkDelta } from '../services/votePerks.ts';
 import { isCardEnabled } from '../cards/cardService.ts';
+import { subtext } from '../fluxerMarkdown.ts';
 import {
   localeFlag,
   localeLabel,
@@ -36,6 +37,10 @@ type ConfigCommandHelpers = Pick<
 
 const TEXT_PERMISSIONS: readonly PermissionFlag[] = ['VIEW_CHANNEL', 'SEND_MESSAGES', 'EMBED_LINKS', 'READ_MESSAGE_HISTORY', 'ADD_REACTIONS'];
 const VOICE_PERMISSIONS: readonly PermissionFlag[] = ['VIEW_CHANNEL', 'CONNECT', 'SPEAK'];
+
+export function settingLines(rows: Array<[label: string, value: string, command: string]>): string {
+  return rows.map(([label, value, command]) => `${label} **${value}** \`${command}\``).join('\n');
+}
 
 export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandHelpers) {
   const {
@@ -605,60 +610,66 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
       const stayInVoiceEnabled = typeof profile?.stayInVoiceEnabled === 'boolean'
         ? profile.stayInVoiceEnabled
         : (session?.settings?.stayInVoiceEnabled ?? Boolean(ctx.config.defaultStayInVoiceEnabled));
-      const stayInVoiceLabel = activeVoiceChannelId
-        ? `<#${activeVoiceChannelId}>: ${ctx.t(stayInVoiceEnabled ? 'common.on' : 'common.off')}`
-        : ctx.t('config.stayNoChannel', { state: ctx.t(stayInVoiceEnabled ? 'common.on' : 'common.off') });
-      const roles = guildConfig.settings.djRoleIds.length
-        ? guildConfig.settings.djRoleIds.map((id) => `<@&${id}>`).join(', ')
+      const settings = guildConfig.settings;
+      const onOff = (value: boolean) => ctx.t(value ? 'common.on' : 'common.off');
+      const roles = settings.djRoleIds.length
+        ? settings.djRoleIds.map((id) => `<@&${id}>`).join(', ')
         : ctx.t('common.noneLower');
+      const language = localeLabel(normalizeLocale(settings.language) ?? ctx.locale ?? ctx.t.locale);
 
-      await ctx.reply.info('', [
-        { name: ctx.t('config.prefix'), value: guildConfig.prefix, inline: true },
-        { name: ctx.t('config.dedupe'), value: ctx.t(guildConfig.settings.dedupeEnabled ? 'common.on' : 'common.off'), inline: true },
-        { name: ctx.t('config.minimalMode'), value: ctx.t(guildConfig.settings.minimalMode ? 'common.on' : 'common.off'), inline: true },
-        { name: ctx.t('config.defaultVolume'), value: `${guildConfig.settings.volumePercent}%`, inline: true },
-        { name: ctx.t('config.stay'), value: stayInVoiceLabel, inline: true },
+      await ctx.reply.info(subtext(ctx.t('config.prefixLanguage', { prefix: `\`${guildConfig.prefix}\``, language })), [
         {
-          name: ctx.t('config.earrape'),
-          value: ctx.t(guildConfig.settings.earrapeProtectionEnabled ? 'config.earrapeOn' : 'config.earrapeOff'),
+          name: ctx.t('config.groupPlayback'),
           inline: true,
+          value: settingLines([
+            [ctx.t('config.defaultVolume'), `${settings.volumePercent}%`, 'volumedefault'],
+            [ctx.t('config.normalize'), onOff(settings.normalizeEnabled === true), 'normalize'],
+            [ctx.t('config.dedupe'), onOff(Boolean(settings.dedupeEnabled)), 'dedupe'],
+            [
+              ctx.t('config.voteSkip'),
+              ctx.t('config.voteSkipValue', { percent: Math.round(Number(settings.voteSkipRatio) * 100), min: settings.voteSkipMinVotes }),
+              'voteskipcfg',
+            ],
+          ]),
         },
         {
-          name: ctx.t('config.normalize'),
-          value: ctx.t(guildConfig.settings.normalizeEnabled === true ? 'common.on' : 'common.off'),
+          name: ctx.t('config.groupVoice'),
           inline: true,
+          value: settingLines([
+            [
+              activeVoiceChannelId ? ctx.t('config.stayIn', { channel: `<#${activeVoiceChannelId}>` }) : ctx.t('config.stay'),
+              onOff(stayInVoiceEnabled),
+              '247',
+            ],
+            [ctx.t('config.earrape'), onOff(Boolean(settings.earrapeProtectionEnabled)), 'earrape'],
+            [ctx.t('config.channelBitrate'), onOff(settings.channelBitrateEnabled === true), 'channelbitrate'],
+            [ctx.t('config.stageRadio'), onOff(settings.stageRadioEnabled !== false), 'stageradio'],
+          ]),
         },
         {
-          name: ctx.t('config.stageRadio'),
-          value: ctx.t(guildConfig.settings.stageRadioEnabled !== false ? 'common.on' : 'common.off'),
+          name: ctx.t('config.groupMessages'),
           inline: true,
+          value: settingLines([
+            [ctx.t('config.cardStyle'), onOff(isCardEnabled(settings.nowPlayingCard, ctx.config?.nowPlayingCardEnabled !== false)), 'npcard'],
+            [ctx.t('config.npThread'), onOff(settings.nowPlayingThreadEnabled === true), 'npthread'],
+            [ctx.t('config.minimalMode'), onOff(Boolean(settings.minimalMode)), 'minimalmode'],
+            [ctx.t('config.musicLogChannel'), settings.musicLogChannelId ? `<#${settings.musicLogChannelId}>` : ctx.t('common.off'), 'musiclog'],
+          ]),
         },
         {
-          name: ctx.t('config.npThread'),
-          value: ctx.t(guildConfig.settings.nowPlayingThreadEnabled === true ? 'common.on' : 'common.off'),
+          name: ctx.t('config.groupAccess'),
           inline: true,
+          value: settingLines([
+            [ctx.t('config.djRoles'), roles, 'djrole'],
+            [
+              ctx.t('config.commandChannels'),
+              settings.commandChannelIds?.length
+                ? settings.commandChannelIds.map((id: string) => `<#${id}>`).join(', ')
+                : ctx.t('config.anyChannel'),
+              'musicchannel',
+            ],
+          ]),
         },
-        {
-          name: ctx.t('config.channelBitrate'),
-          value: ctx.t(guildConfig.settings.channelBitrateEnabled === true ? 'common.on' : 'common.off'),
-          inline: true,
-        },
-        { name: ctx.t('config.voteRatio'), value: String(guildConfig.settings.voteSkipRatio), inline: true },
-        { name: ctx.t('config.voteMin'), value: String(guildConfig.settings.voteSkipMinVotes), inline: true },
-        { name: ctx.t('config.djRoles'), value: roles },
-        { name: ctx.t('config.musicLogChannel'), value: guildConfig.settings.musicLogChannelId ? `<#${guildConfig.settings.musicLogChannelId}>` : ctx.t('common.disabledLower') },
-        {
-          name: ctx.t('config.cardStyle'),
-          value: ctx.t(isCardEnabled(guildConfig.settings.nowPlayingCard, ctx.config?.nowPlayingCardEnabled !== false) ? 'common.on' : 'common.off'),
-          inline: true,
-        },
-        {
-          name: ctx.t('config.commandChannels'),
-          value: guildConfig.settings.commandChannelIds?.length
-            ? guildConfig.settings.commandChannelIds.map((id: string) => `<#${id}>`).join(', ')
-            : ctx.t('common.disabledLower'),
-        },
-        { name: ctx.t('config.sessionActive'), value: ctx.t(session ? 'common.yes' : 'common.no'), inline: true },
       ], { title: ctx.t('config.title') });
     },
   }));

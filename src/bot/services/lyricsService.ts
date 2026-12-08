@@ -1,4 +1,4 @@
-function splitArtistTitle(query: unknown): { artist: string; title: string } {
+export function splitArtistTitle(query: unknown): { artist: string; title: string } {
   const raw = String(query ?? '').trim();
   if (!raw) return { artist: '', title: '' };
 
@@ -159,9 +159,13 @@ async function fromLrcLib(query: string, artist: string, title: string): Promise
   const best = pickBestLyricsCandidate(data, { query, artist, title });
   if (!best) return null;
 
+  const foundArtist = getLyricsCandidateArtistName(best.item);
+  const foundTitle = getLyricsCandidateTrackName(best.item);
   return {
     source: 'lrclib.net',
     lyrics: best.lyrics,
+    ...(foundArtist ? { artist: foundArtist } : {}),
+    ...(foundTitle ? { title: foundTitle } : {}),
     ...(best.synced ? { syncedLyrics: best.synced } : {}),
   };
 }
@@ -184,6 +188,8 @@ async function fromLyricsOvh(artist: string, title: string): Promise<LyricsLooku
   return {
     source: 'lyrics.ovh',
     lyrics,
+    artist,
+    title,
   };
 }
 
@@ -192,6 +198,8 @@ import type { LoggerLike } from '../../types/core.ts';
 type LyricsLookupResult = {
   source: string;
   lyrics: string;
+  artist?: string;
+  title?: string;
   syncedLyrics?: string;
 };
 

@@ -16,6 +16,7 @@ test('settings command shows 24/7 status with the active voice channel tag', asy
   const execute = command.execute as SettingsExecute;
 
   let replyTitle = '';
+  let replyText = '';
   let replyFields: Array<{ name: string; value: string; inline?: boolean }> = [];
 
   await execute({
@@ -35,8 +36,9 @@ test('settings command shows 24/7 status with the active voice channel tag', asy
     },
     t: createTranslator('en'),
     reply: {
-      async info(_text: string, fields: Array<{ name: string; value: string; inline?: boolean }>, options?: { title?: string | null }) {
+      async info(text: string, fields: Array<{ name: string; value: string; inline?: boolean }>, options?: { title?: string | null }) {
         replyTitle = options?.title ?? '';
+        replyText = text;
         replyFields = fields;
       },
     },
@@ -78,11 +80,18 @@ test('settings command shows 24/7 status with the active voice channel tag', asy
     permissionService: null,
   });
 
-  assert.equal(replyTitle, 'Community configuration');
-  const stayField = replyFields.find((field) => field.name === '24/7');
-  assert.ok(stayField);
-  assert.equal(stayField.value, '<#222222>: on');
-  const earrapeField = replyFields.find((field) => field.name === 'Earrape Protection');
-  assert.ok(earrapeField);
-  assert.equal(earrapeField.value, 'on (bot undeafens)');
+  assert.equal(replyTitle, 'Settings');
+  assert.equal(replyText, '-# Prefix `!`, language English');
+  assert.deepEqual(replyFields.map((field) => field.name), ['Playback', 'Voice', 'Messages', 'Access']);
+  assert.ok(replyFields.every((field) => field.inline));
+  const voice = replyFields.find((field) => field.name === 'Voice');
+  assert.ok(voice);
+  assert.deepEqual(voice.value.split('\n').slice(0, 2), [
+    '24/7 in <#222222> **on** `247`',
+    'Earrape protection **on** `earrape`',
+  ]);
+  const playback = replyFields.find((field) => field.name === 'Playback');
+  assert.match(String(playback?.value), /^Vote skip \*\*50%, min 2\*\* `voteskipcfg`$/m);
+  const access = replyFields.find((field) => field.name === 'Access');
+  assert.equal(access?.value, 'DJ roles **none** `djrole`\nCommand channels **any** `musicchannel`');
 });

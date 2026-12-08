@@ -12,7 +12,10 @@ import {
   formatSeconds,
 } from './commandHelpers.ts';
 import { escapeMarkdown, relativeTimestamp } from '../fluxerMarkdown.ts';
-import { COLORS, MESSAGE_CONTENT_LIMIT } from '../messageFormatter.ts';
+import { sourceColor } from '../messageFormatter.ts';
+import { cleanTrackTitle } from './helpers/formatting.ts';
+import { buildInfoPayload } from './responseUtils.ts';
+import { splitArtistTitle } from '../services/lyricsService.ts';
 import type { CommandRegistry } from '../commandRegistry.ts';
 import type { CommandContextLike, SessionLike, TrackDataLike } from './helpers/types.ts';
 import type { MessagePayload } from '../../types/core.ts';
@@ -36,7 +39,12 @@ type QueueEffectsContext = CommandContextLike & {
   startedAt?: number;
   safeTyping?: () => Promise<unknown>;
   lyrics?: {
-    search: (query: string) => Promise<{ lyrics?: string | null; source?: string | null } | null>;
+    search: (query: string) => Promise<{
+      lyrics?: string | null;
+      source?: string | null;
+      artist?: string | null;
+      title?: string | null;
+    } | null>;
   };
   sessions: CommandContextLike['sessions'] & {
     sessions?: Map<string, unknown>;
@@ -338,37 +346,62 @@ async function executeOwnerEval(code: string, ctx: QueueEffectsContext) {
   return statementExecutor(ctx, process, globalThis);
 }
 
+const LYRICS_PAGE_CHARS = 1800;
+
+const LYRICS_PROVIDER_LABELS: Record<string, string> = {
+  'lrclib.net': 'LRCLIB',
+  'lyrics.ovh': 'Lyrics.ovh',
+};
+
+export function splitLyricsPages(text: string, maxChars: number = LYRICS_PAGE_CHARS): string[] {
+  const stanzas = String(text ?? '').trim().split(/\n\s*\n/).map((stanza) => stanza.trim()).filter(Boolean);
+  const pages: string[] = [];
+  let current = '';
+  for (const stanza of stanzas) {
+    const candidate = current ? `${current}\n\n${stanza}` : stanza;
+    if (candidate.length <= maxChars) {
+      current = candidate;
+      continue;
+    }
+    if (current) pages.push(current);
+    current = '';
+    if (stanza.length <= maxChars) {
+      current = stanza;
+      continue;
+    }
+    pages.push(...splitTextIntoPages(stanza, maxChars));
+  }
+  if (current) pages.push(current);
+  return pages;
+}
+
+type LyricsHeader = {
+  title: string;
+  artist: string | null;
+  url: string | null;
+  thumbnailUrl: string | null;
+  source: string | null;
+};
+
 function buildLyricsPagePayload(
   ctx: QueueEffectsContext,
-  title: string,
-  source: string,
+  header: LyricsHeader,
+  provider: string,
   pageText: string,
   pageIndex: number,
   totalPages: number
 ): MessagePayload {
-  if (ctx.config?.enableEmbeds === false) {
-    const header = `${title} (${pageIndex}/${totalPages})`;
-    return {
-      content: `${header}\n${ctx.t('common.source')}: ${source}\n\n${pageText}`.slice(0, MESSAGE_CONTENT_LIMIT),
-    };
-  }
-
-  return {
-    embeds: [{
-      color: COLORS.brand,
-      title: `${title} (${pageIndex}/${totalPages})`,
-      fields: [
-        { name: ctx.t('common.source'), value: String(source), inline: true },
-        { name: ctx.t('lyrics.field'), value: String(pageText) },
-      ],
-    }],
-    allowed_mentions: {
-      parse: [],
-      users: [],
-      roles: [],
-      replied_user: false,
-    },
-  };
+  const providerLabel = LYRICS_PROVIDER_LABELS[provider] ?? provider;
+  const footer = totalPages > 1
+    ? ctx.t('lyrics.footer', { current: pageIndex, total: totalPages, source: providerLabel })
+    : ctx.t('lyrics.footerSource', { source: providerLabel });
+  return buildInfoPayload(ctx, header.title, pageText, [], {
+    color: sourceColor(header.source),
+    author: header.artist ? { name: header.artist } : null,
+    url: header.url,
+    thumbnailUrl: header.thumbnailUrl,
+    footer,
+  });
 }
 
 export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
@@ -973,15 +1006,31 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
         return;
       }
 
-      const pages = splitTextIntoPages(escapeMarkdown(result.lyrics), 900);
+      const pages = splitLyricsPages(escapeMarkdown(result.lyrics));
       if (!pages.length) {
         await typedCtx.reply.warning(typedCtx.t('lyrics.notFound', { query: escapeMarkdown(effectiveQuery) }));
         return;
       }
 
+      const parsed = query ? splitArtistTitle(query) : null;
+      const header: LyricsHeader = query
+        ? {
+            title: escapeMarkdown(String(result.title ?? '').trim() || parsed?.title || query),
+            artist: escapeMarkdown(String(result.artist ?? '').trim() || parsed?.artist || '') || null,
+            url: null,
+            thumbnailUrl: null,
+            source: null,
+          }
+        : {
+            title: escapeMarkdown(cleanTrackTitle(currentTrack)),
+            artist: fallbackArtist ? escapeMarkdown(fallbackArtist) : null,
+            url: currentTrack?.url ?? null,
+            thumbnailUrl: currentTrack?.thumbnailUrl ?? null,
+            source: currentTrack?.source ?? null,
+          };
       const payloads = pages.map((pageText: string, idx: number) => buildLyricsPagePayload(
         typedCtx,
-        typedCtx.t('lyrics.title', { query: escapeMarkdown(effectiveQuery) }),
+        header,
         String(result.source ?? 'unknown'),
         pageText,
         idx + 1,
