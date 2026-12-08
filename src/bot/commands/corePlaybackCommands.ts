@@ -991,15 +991,13 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
           ]);
           firstTrackLabel = trackLabel(firstAdded);
         }
-        await progress.info(
-          startedPlaylistPlaybackNow
-            ? (
-                shouldInterruptLivePlayback
-                  ? `Stopped live stream. Playing now: ${firstTrackLabel}\nLoading remaining playlist tracks in the background...`
-                  : `Playing now: ${firstTrackLabel}\nLoading remaining playlist tracks in the background...`
-              )
-            : `Added to queue: ${firstTrackLabel}\nLoading remaining playlist tracks in the background...`
-        );
+        const playlistStatus = (tail: string) => {
+          const head = startedPlaylistPlaybackNow
+            ? ctx.t(shouldInterruptLivePlayback ? 'play.status.interruptedNowPlaying' : 'play.playlist.playingNow', { track: firstTrackLabel })
+            : ctx.t('play.playlist.addedFirst', { track: firstTrackLabel });
+          return tail ? `${head}\n${tail}` : head;
+        };
+        await progress.info(playlistStatus(ctx.t('play.playlist.loading')));
 
         const initialPreviewTrack = tracks[0] ?? null;
         void (async () => {
@@ -1013,15 +1011,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
             );
             if (hydratedFirstTrack) {
               firstTrackLabel = trackLabel(hydratedFirstTrack);
-              await progress.info(
-                startedPlaylistPlaybackNow
-                  ? (
-                      shouldInterruptLivePlayback
-                        ? `Stopped live stream. Playing now: ${firstTrackLabel}\nLoading remaining playlist tracks in the background...`
-                        : `Playing now: ${firstTrackLabel}\nLoading remaining playlist tracks in the background...`
-                    )
-                  : `Added to queue: ${firstTrackLabel}\nLoading remaining playlist tracks in the background...`
-              );
+              await progress.info(playlistStatus(ctx.t('play.playlist.loading')));
             }
 
             resolved = await session.player.previewTracks(query, {
@@ -1032,9 +1022,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
             remainingResolved = removeFirstMatchingTrack(resolved, initialPreviewTrack);
             if (!remainingResolved.length) {
               await progress.success(
-                startedPlaylistPlaybackNow
-                  ? `Playing now: ${firstTrackLabel}\nQueued **${resolvedTotalCount}/${resolvedTotalCount}** playlist tracks.`
-                  : `Added to queue: ${firstTrackLabel}\nQueued **${resolvedTotalCount}/${resolvedTotalCount}** playlist tracks.`
+                playlistStatus(ctx.t('play.playlist.done', { loaded: resolvedTotalCount, total: resolvedTotalCount }))
               );
               return;
             }
@@ -1048,14 +1036,10 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
               const loadedCount = 1 + addedCount;
               const statusText = queueLimitReached
                 ? (
-                    startedPlaylistPlaybackNow
-                      ? `Playing now: ${firstTrackLabel}\nQueued **${loadedCount}/${resolvedTotalCount}** playlist tracks before the queue limit was reached.`
-                      : `Added to queue: ${firstTrackLabel}\nQueued **${loadedCount}/${resolvedTotalCount}** playlist tracks before the queue limit was reached.`
+                    playlistStatus(ctx.t('play.playlist.full', { loaded: loadedCount, total: resolvedTotalCount }))
                   )
                 : (
-                    startedPlaylistPlaybackNow
-                      ? `Playing now: ${firstTrackLabel}\nLoading playlist tracks in the background... **${loadedCount}/${resolvedTotalCount}** queued.`
-                      : `Added to queue: ${firstTrackLabel}\nLoading playlist tracks in the background... **${loadedCount}/${resolvedTotalCount}** queued.`
+                    playlistStatus(ctx.t('play.playlist.progress', { loaded: loadedCount, total: resolvedTotalCount }))
                   );
               await progress.info(statusText);
             });
@@ -1063,9 +1047,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
             if (!backgroundResult.added.length) {
               await progress.success(
-                startedPlaylistPlaybackNow
-                  ? `Playing now: ${firstTrackLabel}`
-                  : `Added to queue: ${firstTrackLabel}`,
+                playlistStatus(''),
                 [{ name: ctx.t('play.field.playlistLoad'), value: ctx.t('play.playlistNoneQueued') }]
               );
               return;
@@ -1073,14 +1055,10 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
             const playlistLoadText = backgroundResult.queueLimitReached
               ? (
-                  startedPlaylistPlaybackNow
-                    ? `Playing now: ${firstTrackLabel}\nQueued **${totalAdded}/${resolvedTotalCount}** playlist tracks before the queue limit was reached.`
-                    : `Added to queue: ${firstTrackLabel}\nQueued **${totalAdded}/${resolvedTotalCount}** playlist tracks before the queue limit was reached.`
+                  playlistStatus(ctx.t('play.playlist.full', { loaded: totalAdded, total: resolvedTotalCount }))
                 )
               : (
-                  startedPlaylistPlaybackNow
-                    ? `Playing now: ${firstTrackLabel}\nQueued **${totalAdded}/${resolvedTotalCount}** playlist tracks.`
-                    : `Added to queue: ${firstTrackLabel}\nQueued **${totalAdded}/${resolvedTotalCount}** playlist tracks.`
+                  playlistStatus(ctx.t('play.playlist.done', { loaded: totalAdded, total: resolvedTotalCount }))
                 );
             await progress.success(
               playlistLoadText,
@@ -1090,9 +1068,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
             );
           } catch (err) {
             await progress.warning(
-              startedPlaylistPlaybackNow
-                ? `Playing now: ${firstTrackLabel}\nBackground playlist loading failed.`
-                : `Added to queue: ${firstTrackLabel}\nBackground playlist loading failed.`,
+              playlistStatus(ctx.t('play.playlist.failed')),
               [{ name: ctx.t('common.error'), value: String(err instanceof Error ? err.message : err).slice(0, 1000) || ctx.t('errors.unknown') }]
             );
           } finally {

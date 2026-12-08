@@ -403,9 +403,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
         settings: { djRoleIds: [...next] },
       });
       await ctx.reply.success(
-        action === 'add'
-          ? `Added DJ role <@&${roleId}>.`
-          : `Removed DJ role <@&${roleId}>.`
+        ctx.t(action === 'add' ? 'djrole.added' : 'djrole.removed', { role: `<@&${roleId}>` })
       );
     },
   }));

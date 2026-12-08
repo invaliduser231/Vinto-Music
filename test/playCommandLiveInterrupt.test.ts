@@ -306,7 +306,7 @@ test('play starts the first playlist track immediately and loads the rest in the
     'previewTracks:25',
   ]);
   assert.equal(backgroundResolved, false);
-  assert.ok(calls.some((entry) => entry.includes('Loading remaining playlist tracks in the background')));
+  assert.ok(calls.some((entry) => entry.includes('Loading the rest of the playlist')));
 
   const finishBackground = resolveBackground as ((tracks: TestTrack[]) => void) | null;
   if (typeof finishBackground === 'function') {
@@ -324,7 +324,7 @@ test('play starts the first playlist track immediately and loads the rest in the
     'createTrackFromData:Track 2:user-1',
     'enqueue:Track 2:{"playNext":false,"dedupe":false}',
   ]);
-  assert.ok(calls.some((entry) => entry.includes('Queued **2/2** playlist tracks.')));
+  assert.ok(calls.some((entry) => entry.includes('**2/2** playlist tracks queued.')));
 });
 
 test('play keeps playlist background status in queued mode when a normal track is already playing', async () => {
@@ -393,7 +393,7 @@ test('play keeps playlist background status in queued mode when a normal track i
     'enqueue:Track 1:{"playNext":false,"dedupe":false}',
     'previewTracks:25',
   ]);
-  assert.ok(calls.some((entry) => entry.includes('Added to queue: [**Track 1**]') && entry.includes('Loading remaining playlist tracks in the background...')));
+  assert.ok(calls.some((entry) => entry.includes('Added to queue: [**Track 1**]') && entry.includes('Loading the rest of the playlist...')));
   assert.ok(!calls.some((entry) => entry.includes('Playing now: [**Track 1**]')));
 
   const finishBackground = resolveBackground as ((tracks: TestTrack[]) => void) | null;
@@ -402,8 +402,8 @@ test('play keeps playlist background status in queued mode when a normal track i
   }
   await new Promise((resolve) => setTimeout(resolve, 0));
 
-  assert.ok(calls.some((entry) => entry.includes('Added to queue: [**Track 1**]') && entry.includes('Queued **2/2** playlist tracks.')));
-  assert.ok(!calls.some((entry) => entry.includes('Playing now: [**Track 1**]') && entry.includes('Queued **2/2** playlist tracks.')));
+  assert.ok(calls.some((entry) => entry.includes('Added to queue: [**Track 1**]') && entry.includes('**2/2** playlist tracks queued.')));
+  assert.ok(!calls.some((entry) => entry.includes('Playing now: [**Track 1**]') && entry.includes('**2/2** playlist tracks queued.')));
 });
 
 test('play does not double-count the first playlist track when background metadata differs', async () => {
@@ -479,8 +479,8 @@ test('play does not double-count the first playlist track when background metada
     'createTrackFromData:Track 2:user-1',
     'enqueue:Track 2:{"playNext":false,"dedupe":false}',
   ]);
-  assert.ok(calls.some((entry) => entry.includes('Queued **2/2** playlist tracks.')));
-  assert.ok(!calls.some((entry) => entry.includes('Queued **3/2** playlist tracks.')));
+  assert.ok(calls.some((entry) => entry.includes('**2/2** playlist tracks queued.')));
+  assert.ok(!calls.some((entry) => entry.includes('**3/2** playlist tracks queued.')));
 });
 
 test('play starts voice connect and track preview in parallel', async () => {
