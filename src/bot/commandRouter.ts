@@ -241,6 +241,7 @@ const DEGRADED_NOTICE_INTERVAL_MS = 10 * 60_000;
 const WEEKLY_SWEEP_START_DELAY_MS = 2 * 60_000;
 const AUTOPLAY_RESOLVE_TIMEOUT_MS = 3000;
 const DEFERRED_TRACK_START_MESSAGE_GRACE_MS = 1200;
+const PAGER_REMOVAL_ECHO_MS = 10_000;
 
 function delay(ms: number) {
   return new Promise<void>((resolve) => {
@@ -293,6 +294,7 @@ export class CommandRouter {
   errorReporter: ErrorReporterLike | null;
   guildOpLocks: Map<string, number>;
   helpPaginations: Map<string, HelpPaginationState>;
+  removedPagerReactions: Map<string, number>;
   searchReactionSelections: Map<string, SearchReactionState>;
   degradedNoticeAt: Map<string, number>;
   nowPlayingThreads: NowPlayingThreads;
@@ -329,6 +331,7 @@ export class CommandRouter {
     this.errorReporter = options.errorReporter ?? null;
     this.guildOpLocks = new Map();
     this.helpPaginations = new Map();
+    this.removedPagerReactions = new Map();
     this.searchReactionSelections = new Map();
     this.degradedNoticeAt = new Map();
     this.nowPlayingThreads = new NowPlayingThreads(this.rest, this.permissionService, this.logger);
@@ -525,16 +528,11 @@ export class CommandRouter {
       const direction = isLeftEmoji(emoji) ? -1 : (isRightEmoji(emoji) ? 1 : 0);
       if (direction !== 0) {
         const reactionEmoji = direction < 0 ? '\u2B05\uFE0F' : '\u27A1\uFE0F';
-        await this.rest.removeUserReactionFromMessage?.(String(channelId), String(messageId), reactionEmoji, String(userId), gatewayReactionOptions(this)).catch(() => null);
-        const nextIndex = Math.max(0, Math.min(pageState.pages.length - 1, pageState.index + direction));
-        if (nextIndex !== pageState.index) {
-          pageState.index = nextIndex;
-          pageState.updatedAt = Date.now();
-          const currentPage = pageState.pages[pageState.index];
-          if (currentPage) {
-            await this.rest.editMessage(pageState.channelId, pageState.messageId, currentPage).catch(() => null);
-          }
-        }
+        const removed = this.rest.removeUserReactionFromMessage
+          ? await this.rest.removeUserReactionFromMessage(String(channelId), String(messageId), reactionEmoji, String(userId), gatewayReactionOptions(this)).then(() => true, () => false)
+          : false;
+        if (removed) this.removedPagerReactions.set(this._pagerReactionKey(String(messageId), String(userId), direction), Date.now());
+        await this._flipPagination(pageState, direction);
       }
       return;
     }
@@ -563,6 +561,44 @@ export class CommandRouter {
     }
 
     return;
+  }
+
+  async handleReactionRemove(payload: RouterReactionPayload) {
+    const channelId = payload?.channel_id ?? payload?.channelId ?? null;
+    const messageId = payload?.message_id ?? payload?.messageId ?? null;
+    const userId = payload?.user_id ?? payload?.userId ?? payload?.member?.user?.id ?? null;
+    if (!channelId || !messageId || !userId) return;
+    if (this.botUserId && String(userId) === String(this.botUserId)) return;
+
+    const pageState = this.helpPaginations.get(String(messageId));
+    if (!pageState || pageState.channelId !== String(channelId)) return;
+
+    const emoji = normalizeEmojiName(payload);
+    const direction = isLeftEmoji(emoji) ? -1 : (isRightEmoji(emoji) ? 1 : 0);
+    if (direction === 0) return;
+
+    const removalKey = this._pagerReactionKey(String(messageId), String(userId), direction);
+    const removedAt = this.removedPagerReactions.get(removalKey);
+    if (removedAt !== undefined) {
+      this.removedPagerReactions.delete(removalKey);
+      if (Date.now() - removedAt < PAGER_REMOVAL_ECHO_MS) return;
+    }
+    await this._flipPagination(pageState, direction);
+  }
+
+  _pagerReactionKey(messageId: string, userId: string, direction: number): string {
+    return `${messageId}:${userId}:${direction}`;
+  }
+
+  async _flipPagination(pageState: HelpPaginationState, direction: number) {
+    const nextIndex = Math.max(0, Math.min(pageState.pages.length - 1, pageState.index + direction));
+    pageState.updatedAt = Date.now();
+    if (nextIndex === pageState.index) return;
+    pageState.index = nextIndex;
+    const currentPage = pageState.pages[pageState.index];
+    if (currentPage) {
+      await this.rest.editMessage(pageState.channelId, pageState.messageId, currentPage).catch(() => null);
+    }
   }
 
   _buildContext(message: RouterMessage, parsed: { name: string; args: string[]; rawArgs: string }, command: CommandDefinition, options: RouterContextOptions = {}) {
@@ -1322,6 +1358,11 @@ export class CommandRouter {
         if ((now - state.updatedAt) > PAGINATION_IDLE_MS) {
           this.helpPaginations.delete(key);
           void clearReactionControls(this, state.channelId, state.messageId, PAGINATION_EMOJIS);
+        }
+      }
+      for (const [key, removedAt] of this.removedPagerReactions.entries()) {
+        if ((now - removedAt) > PAGER_REMOVAL_ECHO_MS) {
+          this.removedPagerReactions.delete(key);
         }
       }
       for (const [key, state] of this.searchReactionSelections.entries()) {

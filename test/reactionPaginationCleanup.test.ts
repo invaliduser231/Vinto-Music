@@ -308,3 +308,63 @@ test('ephemeral cleanup starts even when weekly recap services are unavailable',
     cleanupRouter(router);
   }
 });
+
+function pagerState() {
+  return {
+    channelId: 'channel-1',
+    messageId: 'pager-1',
+    pages: [{ content: 'page-1' }, { content: 'page-2' }, { content: 'page-3' }],
+    index: 0,
+    updatedAt: Date.now(),
+  };
+}
+
+test('without manage messages taking a pager reaction back flips the page again', async () => {
+  const edited: string[] = [];
+  const router = createRouter({
+    async removeUserReactionFromMessage() {
+      throw Object.assign(new Error('missing permissions'), { status: 403 });
+    },
+    async editMessage(_channelId: string, _messageId: string, payload: { content?: string }) {
+      edited.push(String(payload.content));
+      return null;
+    },
+  });
+  const reaction = { guild_id: 'guild-1', channel_id: 'channel-1', message_id: 'pager-1', user_id: 'user-1', emoji: { name: '➡️' } };
+
+  try {
+    router.helpPaginations.set('pager-1', pagerState());
+    await router.handleReactionAdd(reaction);
+    await router.handleReactionRemove(reaction);
+    await router.handleReactionRemove({ ...reaction, user_id: 'bot-1' });
+  } finally {
+    cleanupRouter(router);
+  }
+
+  assert.deepEqual(edited, ['page-2', 'page-3']);
+});
+
+test('a reaction the bot removed itself does not flip the page twice', async () => {
+  const edited: string[] = [];
+  const router = createRouter({
+    async removeUserReactionFromMessage() {
+      return null;
+    },
+    async editMessage(_channelId: string, _messageId: string, payload: { content?: string }) {
+      edited.push(String(payload.content));
+      return null;
+    },
+  });
+  const reaction = { guild_id: 'guild-1', channel_id: 'channel-1', message_id: 'pager-1', user_id: 'user-1', emoji: { name: '➡️' } };
+
+  try {
+    router.helpPaginations.set('pager-1', pagerState());
+    await router.handleReactionAdd(reaction);
+    await router.handleReactionRemove(reaction);
+    await router.handleReactionRemove({ ...reaction, message_id: 'unknown' });
+  } finally {
+    cleanupRouter(router);
+  }
+
+  assert.deepEqual(edited, ['page-2']);
+});

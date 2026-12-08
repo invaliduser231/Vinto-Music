@@ -54,7 +54,7 @@ test('identify asks fluxer to skip events the bot never reads', () => {
   assert.ok(ignored.includes('TYPING_START'));
   assert.ok(ignored.includes('MESSAGE_UPDATE'));
   assert.ok(ignored.length <= 256);
-  for (const handled of ['MESSAGE_CREATE', 'MESSAGE_REACTION_ADD', 'VOICE_STATE_UPDATE', 'VOICE_SERVER_UPDATE', 'GUILD_CREATE', 'STAGE_COUNTS_UPDATE']) {
+  for (const handled of ['MESSAGE_CREATE', 'MESSAGE_REACTION_ADD', 'MESSAGE_REACTION_REMOVE', 'VOICE_STATE_UPDATE', 'VOICE_SERVER_UPDATE', 'GUILD_CREATE', 'STAGE_COUNTS_UPDATE']) {
     assert.equal(ignored.includes(handled), false, `${handled} must reach the bot`);
   }
 });

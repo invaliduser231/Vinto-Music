@@ -1017,6 +1017,15 @@ export async function startApp() {
     });
   });
 
+  gateway.on('MESSAGE_REACTION_REMOVE', (payload) => {
+    router.handleReactionRemove(payload).catch((err) => {
+      logger.warn('Unhandled MESSAGE_REACTION_REMOVE handler error', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      errorReporter?.captureException?.(err, { source: 'message_reaction_remove_handler' });
+    });
+  });
+
   gateway.connect();
   if (gatewayPresenceEnabled) {
     presenceUpdateHandle = setInterval(() => {
