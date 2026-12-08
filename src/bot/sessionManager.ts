@@ -18,6 +18,7 @@ import type {
   VoiceStateStoreLike,
 } from '../types/domain.ts';
 import { evaluateAutoPause } from './sessionManager/autoPause.ts';
+import { SUPPRESS_NOTIFICATIONS_FLAG } from './messageFormatter.ts';
 import {
   createSessionKey,
   hasPendingTracks,
@@ -298,12 +299,16 @@ export class SessionManager extends EventEmitter {
   }
 
   async _notifySessionChannel(session: Session | null | undefined, message: string): Promise<boolean> {
-    const sendMessage = this.rest?.sendMessage;
+    const rest = this.rest;
     const channelId = this._resolveSessionNotificationChannel(session);
-    if (!channelId || typeof sendMessage !== 'function') return false;
+    if (!channelId || typeof rest?.sendMessage !== 'function') return false;
 
     try {
-      await sendMessage(channelId, message);
+      await rest.sendMessage(channelId, {
+        content: message,
+        allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
+        flags: SUPPRESS_NOTIFICATIONS_FLAG,
+      });
       return true;
     } catch (err) {
       this.logger?.debug?.('Failed to send session notification', {

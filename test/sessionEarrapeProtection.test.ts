@@ -241,7 +241,9 @@ test('earrape detection notifies channel when disconnect fails due to missing pe
 
   assert.equal(notifications.length, 1);
   assert.equal(notifications[0]?.[0], 'text-7');
-  assert.match(String(notifications[0]?.[1] ?? ''), /Move Members/i);
+  const notice = notifications[0]?.[1] as { content?: string; flags?: number };
+  assert.match(String(notice?.content ?? ''), /Move Members/i);
+  assert.equal(notice?.flags, 4096);
 });
 
 test('earrape missing move members notice uses the guild language', async () => {
@@ -282,7 +284,7 @@ test('earrape missing move members notice uses the guild language', async () => 
   });
 
   assert.equal(notifications.length, 1);
-  const text = String(notifications[0]?.[1] ?? '');
+  const text = String((notifications[0]?.[1] as { content?: string } | undefined)?.content ?? '');
   assert.match(text, /Mitglieder verschieben/);
   assert.match(text, /<@user-5>/);
 });
@@ -313,6 +315,8 @@ test('earrape api failure notice is not the permission notice', async () => {
   });
 
   assert.equal(notifications.length, 1);
-  assert.doesNotMatch(String(notifications[0]), /Move Members/);
-  assert.match(String(notifications[0]), /failed/);
+  const notice = notifications[0] as { content?: string; flags?: number } | undefined;
+  assert.doesNotMatch(String(notice?.content ?? ''), /Move Members/);
+  assert.match(String(notice?.content ?? ''), /failed/);
+  assert.equal(notice?.flags, 4096);
 });

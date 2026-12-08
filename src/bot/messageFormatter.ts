@@ -54,6 +54,8 @@ const SOURCE_LABELS: Record<string, string> = {
 
 const BOT_BRAND = 'Vinto';
 
+export const SUPPRESS_NOTIFICATIONS_FLAG = 1 << 12;
+
 export function sourceColor(source: string | null | undefined, fallback: number = COLORS.brand): number {
   const key = String(source ?? '').trim().toLowerCase();
   return SOURCE_COLORS[key] ?? fallback;
@@ -259,6 +261,7 @@ function createMessagePayload(
   minimalMode = false,
   replyOptions: ReplyOptions | null = null,
   kind: StatusKind | null = null,
+  silent = false,
 ): MessagePayload {
   const payload: MessagePayload = (!useEmbeds || !embed || minimalMode)
     ? {
@@ -282,6 +285,8 @@ function createMessagePayload(
         replied_user: false,
       },
     };
+
+  if (silent) payload.flags = SUPPRESS_NOTIFICATIONS_FLAG;
 
   const messageReference = buildReplyMessageReference(replyOptions);
   if (messageReference) {
@@ -315,7 +320,8 @@ export function makeResponder(rest: RestLike, options: ResponderOptions = {}): R
         useEmbeds,
         minimalMode,
         replyOptions,
-        kind
+        kind,
+        embedOptions?.silent === true,
       );
       return rest.sendMessage(channelId, payload);
     };

@@ -82,7 +82,7 @@ test('_executeKickTimer disconnects every human member except the bot', async ()
 
   assert.deepEqual(disconnectCalls, [['guild-1', 'user-2'], ['guild-1', 'user-3']]);
   assert.equal(notifications.length, 1);
-  assert.match(String(notifications[0]?.[1] ?? ''), /disconnected \*\*2\*\* members/i);
+  assert.match(String((notifications[0]?.[1] as { content?: string } | undefined)?.content ?? ''), /disconnected \*\*2\*\* members/i);
   assert.equal(manager.getKickTimerInfo(session as never), null);
 });
 
@@ -111,7 +111,7 @@ test('_executeKickTimer reports missing Move Members permission', async () => {
   await manager._executeKickTimer(session as never);
 
   assert.equal(notifications.length, 1);
-  assert.match(String(notifications[0]?.[1] ?? ''), /403|role|owner/i);
+  assert.match(String((notifications[0]?.[1] as { content?: string } | undefined)?.content ?? ''), /403|role|owner/i);
 });
 
 test('destroy clears a pending kick timer', async () => {

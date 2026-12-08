@@ -1,5 +1,6 @@
 import { createTranslator, resolveLocale } from '../../i18n/index.ts';
 import type { LoggerLike, MessagePayload } from '../../types/core.ts';
+import { SUPPRESS_NOTIFICATIONS_FLAG } from '../messageFormatter.ts';
 
 const MAX_TRACKED_USERS = 20_000;
 
@@ -126,6 +127,7 @@ export class VoteReminderService {
     await this.rest.sendMessage(channelId, {
       content: t('vote.reminder', { user: `<@${userId}>`, url: this.voteUrl }),
       allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
+      flags: SUPPRESS_NOTIFICATIONS_FLAG,
     });
   }
 

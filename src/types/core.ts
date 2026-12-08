@@ -71,11 +71,13 @@ export interface MessagePayload {
   allowed_mentions?: AllowedMentions | undefined;
   message_reference?: MessageReference | undefined;
   nonce?: string | undefined;
+  flags?: number | undefined;
   [key: string]: unknown;
 }
 
 export interface ResponderEmbedOptions {
   minimalMode?: boolean;
+  silent?: boolean;
   footer?: string | null;
   thumbnailUrl?: string | null;
   imageUrl?: string | null;

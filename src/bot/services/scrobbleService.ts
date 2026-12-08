@@ -6,6 +6,7 @@ import type { LastFmClient, LastFmScrobbleEntry } from '../../integrations/lastf
 import type { ListenBrainzClient } from '../../integrations/listenbrainz/ListenBrainzClient.ts';
 import type { LastFmAccountStore } from './lastFmAccountStore.ts';
 import type { LoggerLike, MessagePayload } from '../../types/core.ts';
+import { SUPPRESS_NOTIFICATIONS_FLAG } from '../messageFormatter.ts';
 
 const TICK_INTERVAL_MS = 15_000;
 const NOW_PLAYING_REFRESH_MS = 60_000;
@@ -464,6 +465,7 @@ export class ScrobbleService {
     await this.rest.sendMessage(playback.textChannelId, {
       content,
       allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
+      flags: SUPPRESS_NOTIFICATIONS_FLAG,
     }).catch(() => null);
   }
 

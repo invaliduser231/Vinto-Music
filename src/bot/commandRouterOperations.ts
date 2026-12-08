@@ -173,7 +173,9 @@ export async function runWeeklyRecapSweep(router: RouterLike) {
         { name: recapT('recap.totalPlays7d'), value: String(recap.playCount), inline: true },
         { name: recapT('recap.topTracks'), value: trackLines.join('\n') || recapT('common.noData') },
         { name: recapT('recap.topRequesters'), value: userLines.join('\n') || recapT('common.noData') },
-      ]
+      ],
+      null,
+      { silent: true },
     );
 
     await router.library.markRecapSent(guildId, new Date()).catch(() => null);

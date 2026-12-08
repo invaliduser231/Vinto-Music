@@ -739,6 +739,7 @@ export class RestClient {
             nonce: body.nonce,
             message_reference: body.message_reference,
             allowed_mentions: body.allowed_mentions,
+            ...(body.flags !== undefined ? { flags: body.flags } : {}),
           },
           retryUnsafe: hasMessageNonce(body),
         });

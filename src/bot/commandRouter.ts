@@ -4,7 +4,7 @@ import { resolveLimits } from './services/votePerks.ts';
 import { parseCommand } from '../utils/commandParser.ts';
 import { safeFetch } from '../utils/safeHttp.ts';
 import { findFallbackAutoplayTrack, type AutoplayTrackLike } from './autoplayFallback.ts';
-import { buildEmbed, makeResponder, sourceColor } from './messageFormatter.ts';
+import { buildEmbed, makeResponder, sourceColor, SUPPRESS_NOTIFICATIONS_FLAG } from './messageFormatter.ts';
 import { escapeMarkdown, maskedLink, subtext } from './fluxerMarkdown.ts';
 import { buildNowPlayingCardFile, isCardEnabled, type CardTrack } from './cards/cardService.ts';
 import { buildTrackAuthor } from './commands/helpers/formatting.ts';
@@ -36,7 +36,7 @@ import {
   safeReply,
   sendPaginated,
 } from './commandRouterOperations.ts';
-import type { BivariantCallback, CommandDefinition, MessagePayload, ReplyOptions, LoggerLike } from '../types/core.ts';
+import type { BivariantCallback, CommandDefinition, MessagePayload, ReplyOptions, ResponderEmbedOptions, LoggerLike } from '../types/core.ts';
 import type { LastFmBundle, ScrobbleAccountsBundle } from './commands/helpers/types.ts';
 import { toLastFmTrack, trackIdentity } from '../integrations/lastfm/trackMetadata.ts';
 import { evaluateMirrorCandidate, normalizeMirrorText } from '../player/musicPlayer/mirrorMatch.ts';
@@ -811,7 +811,7 @@ export class CommandRouter {
           eventT('events.nowPlaying', { channel: localizedChannelTag, title: escapeMarkdown(String(track.title)), duration: String(track.duration) }),
           null,
           null,
-          session?.settings?.minimalMode ? { minimalMode: true } : undefined
+          this._eventEmbedOptions(session)
         );
       }
       await this._emitWebhookEvent(session, 'track_start', `Now playing${voiceChannelTag}: ${summarizeTrack(track)}`);
@@ -828,7 +828,7 @@ export class CommandRouter {
         eventT('events.trackError', { title: escapeMarkdown(String(track?.title ?? eventT('common.unknown'))), error: escapeMarkdown(String(error?.message ?? eventT('errors.unknown'))) }),
         null,
         null,
-        session?.settings?.minimalMode ? { minimalMode: true } : undefined
+        this._eventEmbedOptions(session)
       );
       await this._emitWebhookEvent(session, 'track_error', `Playback error: ${error?.message ?? 'unknown error'}`);
     });
@@ -868,7 +868,7 @@ export class CommandRouter {
             autoplayT('autoplay.queued', { track: escapeMarkdown(autoplayedTitle) }),
             null,
             null,
-            session?.settings?.minimalMode ? { minimalMode: true } : undefined
+            this._eventEmbedOptions(session)
           );
         }
         return;
@@ -888,7 +888,7 @@ export class CommandRouter {
         eventT('events.queueEmpty', { suffix }),
         null,
         null,
-        session?.settings?.minimalMode ? { minimalMode: true } : undefined
+        this._eventEmbedOptions(session)
       );
       await this._emitWebhookEvent(session, 'queue_empty', 'Queue is now empty.');
     });
@@ -914,7 +914,7 @@ export class CommandRouter {
             ? eventT('events.sessionClosedRemovedRepeatedly')
             : eventT('events.sessionClosed', { reason: String(reason) });
 
-      await this._safeReply(channelId, 'warning', reasonText, null, null, session?.settings?.minimalMode ? { minimalMode: true } : undefined);
+      await this._safeReply(channelId, 'warning', reasonText, null, null, this._eventEmbedOptions(session));
       await this._emitWebhookEvent(session, 'session_closed', reasonText);
     });
 
@@ -1141,6 +1141,10 @@ export class CommandRouter {
     return null;
   }
 
+  _eventEmbedOptions(session: SessionLookup | null | undefined): ResponderEmbedOptions {
+    return session?.settings?.minimalMode ? { minimalMode: true, silent: true } : { silent: true };
+  }
+
   _resolveEventChannelId(session: SessionLookup | null | undefined) {
     return session?.settings?.musicLogChannelId ?? session?.textChannelId ?? null;
   }
@@ -1186,6 +1190,7 @@ export class CommandRouter {
     const payload: MessagePayload = {
       embeds: [embed],
       allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
+      flags: SUPPRESS_NOTIFICATIONS_FLAG,
     };
 
     const existing = this.nowPlayingMessages.get(messageKey);
@@ -1252,6 +1257,7 @@ export class CommandRouter {
     }, {
       content: subtext(details),
       allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
+      flags: SUPPRESS_NOTIFICATIONS_FLAG,
     }).catch((error: unknown) => {
       this.logger?.debug?.('Failed to publish now playing card', {
         channelId,
