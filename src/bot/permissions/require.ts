@@ -78,13 +78,13 @@ export function permissionCheckFields(
   if (check.missing.length) {
     fields.push({
       name: t('permcheck.field.missing'),
-      value: check.missing.map((flag) => `❌ ${permissionLabel(t, flag)}`).join('\n'),
+      value: check.missing.map((flag) => permissionLabel(t, flag)).join('\n'),
     });
   }
   if (granted.length) {
     fields.push({
       name: t('permcheck.field.granted'),
-      value: granted.map((flag) => `✅ ${permissionLabel(t, flag)}`).join('\n'),
+      value: granted.map((flag) => permissionLabel(t, flag)).join('\n'),
     });
   }
 

@@ -74,7 +74,7 @@ function formatTrackListLine(
   return `${prefix}**${safeTitle}** (${duration})${by}`;
 }
 
-export function joinLinesWithinLimit(lines: unknown[], maxChars: number = EMBED_FIELD_TEXT_LIMIT) {
+export function joinLinesWithinLimit(lines: unknown[], maxChars: number = EMBED_FIELD_TEXT_LIMIT, t?: Translator) {
   const normalized = Array.isArray(lines) ? lines.map((line) => String(line ?? '').trim()).filter(Boolean) : [];
   if (!normalized.length) return '-';
 
@@ -95,7 +95,7 @@ export function joinLinesWithinLimit(lines: unknown[], maxChars: number = EMBED_
 
   let hidden = normalized.length - kept.length;
   while (hidden > 0) {
-    const suffix = `\n...and ${hidden} more`;
+    const suffix = `\n${t ? t('common.andMore', { count: hidden }) : `...and ${hidden} more`}`;
     const body = kept.join('\n');
     if (body.length + suffix.length <= safeLimit) {
       return `${body}${suffix}`;
@@ -210,11 +210,13 @@ export function buildProgressBar(
   positionSec: number,
   totalSec: number,
   size: number = 16,
-  options: { isLive?: boolean } = { isLive: false }
+  options: { isLive?: boolean; t?: Translator } = { isLive: false }
 ) {
   const isLive = options?.isLive === true;
   if (!Number.isFinite(totalSec) || totalSec <= 0) {
-    return `${formatSeconds(positionSec)} | ${isLive ? 'Live' : 'Unknown'}`;
+    const t = options?.t;
+    const label = isLive ? (t ? t('card.live') : 'Live') : (t ? t('common.unknown') : 'Unknown');
+    return `${formatSeconds(positionSec)} | ${label}`;
   }
 
   const clamped = Math.max(0, Math.min(positionSec, totalSec));
@@ -234,13 +236,16 @@ function sumTrackDurationsSeconds(tracks: TrackLike[]) {
   return total;
 }
 
-function buildSessionStatusFooter(session: SessionLike, pendingDurationSec: number, pendingCount: number) {
-  return [
-    `Loop ${String(session.player?.loopMode ?? 'off')}`,
-    `Vol ${session.player?.volumePercent ?? 100}%`,
-    `Dedupe ${session.settings?.dedupeEnabled ? 'on' : 'off'}`,
-    `24/7 ${session.settings?.stayInVoiceEnabled ? 'on' : 'off'}`,
-  ].join(' | ');
+export function buildSessionStatusFooter(session: SessionLike, t?: Translator) {
+  const onOff = (value: boolean | undefined) => (t ? t(value ? 'common.on' : 'common.off') : (value ? 'on' : 'off'));
+  const params = {
+    loop: String(session.player?.loopMode ?? 'off'),
+    volume: session.player?.volumePercent ?? 100,
+    dedupe: onOff(session.settings?.dedupeEnabled),
+    stay: onOff(session.settings?.stayInVoiceEnabled),
+  };
+  if (t) return t('now.statusFooter', params);
+  return `Loop ${params.loop} | Vol ${params.volume}% | Dedupe ${params.dedupe} | 24/7 ${params.stay}`;
 }
 
 export function formatQueuePage(session: SessionLike, page: number, t?: Translator) {
@@ -261,8 +266,8 @@ export function formatQueuePage(session: SessionLike, page: number, t?: Translat
       name: t ? t('queue.nowPlaying') : 'Now Playing',
       value: joinLinesWithinLimit([
         trackLabelWithLink(current, t),
-        buildProgressBar(progressSec, durationSec ?? Number.NaN, 12, { isLive: Boolean(current?.isLive) }),
-      ], EMBED_FIELD_TEXT_LIMIT),
+        buildProgressBar(progressSec, durationSec ?? Number.NaN, 12, { isLive: Boolean(current?.isLive), ...(t ? { t } : {}) }),
+      ], EMBED_FIELD_TEXT_LIMIT, t),
     });
   }
 
@@ -271,13 +276,14 @@ export function formatQueuePage(session: SessionLike, page: number, t?: Translat
       name: t ? t('queue.upNext', { page: safePage, total: totalPages }) : `Up Next (Page ${safePage}/${totalPages})`,
       value: joinLinesWithinLimit(
         pageItems.map((track, i) => formatTrackListLine(track, start + i + 1, TRACK_LINE_MAX_CHARS, { includeRequester: false, ...(t ? { t } : {}) })),
-        EMBED_FIELD_TEXT_LIMIT
+        EMBED_FIELD_TEXT_LIMIT,
+        t,
       ),
     });
   }
 
   const pendingDurationSec = sumTrackDurationsSeconds(pending);
-  const footer = buildSessionStatusFooter(session, pendingDurationSec, pending.length);
+  const footer = buildSessionStatusFooter(session, t);
   const currentRemainingSec = current?.isLive
     ? 0
     : Math.max(0, (parseDurationToSeconds(current?.duration) ?? 0) - (session.player?.getProgressSeconds?.() ?? 0));
@@ -311,7 +317,8 @@ export function formatHistoryPage(session: SessionLike, page: number, t?: Transl
       name: t ? t('history.recentlyPlayed') : 'Recently Played',
       value: joinLinesWithinLimit(
         pageItems.map((track, idx) => formatTrackListLine(track, start + idx + 1, TRACK_LINE_MAX_CHARS, t ? { t } : {})),
-        EMBED_FIELD_TEXT_LIMIT
+        EMBED_FIELD_TEXT_LIMIT,
+        t,
       ),
     }],
   };

@@ -348,7 +348,7 @@ function buildLyricsPagePayload(
   if (ctx.config?.enableEmbeds === false) {
     const header = `${title} (${pageIndex}/${totalPages})`;
     return {
-      content: `${header}\nSource: ${source}\n\n${pageText}`.slice(0, MESSAGE_CONTENT_LIMIT),
+      content: `${header}\n${ctx.t('common.source')}: ${source}\n\n${pageText}`.slice(0, MESSAGE_CONTENT_LIMIT),
     };
   }
 
@@ -357,8 +357,8 @@ function buildLyricsPagePayload(
       color: 0x5865F2,
       title: `${title} (${pageIndex}/${totalPages})`,
       fields: [
-        { name: 'Source', value: String(source), inline: true },
-        { name: 'Lyrics', value: String(pageText) },
+        { name: ctx.t('common.source'), value: String(source), inline: true },
+        { name: ctx.t('lyrics.field'), value: String(pageText) },
       ],
       timestamp: new Date().toISOString(),
     }],

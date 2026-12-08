@@ -76,8 +76,8 @@ export async function replyPlayLogCharts(ctx: CommandContextLike, playLog: PlayL
   await ctx.reply.info(
     ctx.t(global ? 'charts.titleGlobal' : 'charts.titleCommunity', { period: periodLabel(ctx, days) }),
     [
-      { name: ctx.t('common.tracks'), value: joinLinesWithinLimit(trackLines, 1024) },
-      { name: ctx.t('charts.artists'), value: artistLines.length ? joinLinesWithinLimit(artistLines, 1024) : ctx.t('common.noData') },
+      { name: ctx.t('common.tracks'), value: joinLinesWithinLimit(trackLines, 1024, ctx.t) },
+      { name: ctx.t('charts.artists'), value: artistLines.length ? joinLinesWithinLimit(artistLines, 1024, ctx.t) : ctx.t('common.noData') },
     ],
   );
 }
@@ -127,7 +127,7 @@ export function registerPlayLogCommands(registry: CommandRegistry): void {
           value: rank ? ctx.t('wrapped.djRankValue', { rank: rank.rank, total: rank.total }) : ctx.t('common.noData'),
           inline: true,
         },
-        { name: ctx.t('wrapped.topTracks'), value: topTracks.length ? joinLinesWithinLimit(topTracks, 1024) : ctx.t('common.noData') },
+        { name: ctx.t('wrapped.topTracks'), value: topTracks.length ? joinLinesWithinLimit(topTracks, 1024, ctx.t) : ctx.t('common.noData') },
       ];
 
       const counting = recap.firstPlayedAt && (!since || recap.firstPlayedAt > since)

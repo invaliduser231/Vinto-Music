@@ -278,6 +278,8 @@ test('check fields separate granted from missing for the diagnostics command', (
 
   assert.match(missingField!.value, /Connect/);
   assert.match(grantedField!.value, /View Channel/);
+  assert.equal(missingField!.value, 'Connect');
+  assert.equal(grantedField!.value, 'View Channel');
 });
 
 test('every permission flag has a human readable label in the catalog', () => {

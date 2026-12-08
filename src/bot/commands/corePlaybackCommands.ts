@@ -62,7 +62,7 @@ import { clearAutoPause } from '../sessionManager/autoPause.ts';
 import { resolvePlayAttachmentQuery } from './helpers/attachments.ts';
 import type { EmbedField, MessagePayload } from '../../types/core.ts';
 import type { CommandContextLike, SessionLike, TrackDataLike } from './helpers/types.ts';
-import { buildCommandUsage, buildHelpPayload } from './helpers/formatting.ts';
+import { buildCommandUsage, buildHelpPayload, buildSessionStatusFooter } from './helpers/formatting.ts';
 
 async function sendNowPlayingCard(
   ctx: PlaybackCommandContext,
@@ -100,7 +100,6 @@ async function sendNowPlayingCard(
   return Boolean(sent);
 }
 
-const RADIO_RECOGNITION_SUPPORT_FOOTER = `Radio recognition costs money to run. Support: ${DONATE_PAGE_URL}`;
 const DIRECT_YOUTUBE_METADATA_GRACE_MS = 150;
 const DIRECT_YOUTUBE_MESSAGE_GRACE_MS = 500;
 
@@ -409,13 +408,13 @@ function resolveGatewayLatencyMs(gateway: GatewayLike) {
 function buildPingPayload(ctx: CommandContextLike, fields: EmbedField[]): MessagePayload {
   if (ctx.config?.enableEmbeds === false) {
     const lines = fields.map((field) => `${field.name}: ${field.value}`);
-    return { content: ['Pong!', ...lines].join('\n') };
+    return { content: [ctx.t('ping.title'), ...lines].join('\n') };
   }
 
   return {
     embeds: [
       buildEmbed({
-        title: 'Pong!',
+        title: ctx.t('ping.title'),
         fields,
       }),
     ],
@@ -476,8 +475,8 @@ function formatSearchResultLine(track: SearchTrack, index: number) {
   return `${index}. **${escapeMarkdown(shortTitle)}** (${duration})`;
 }
 
-function formatRadioStationSummary(station: ResolvedRadioStation, index: number) {
-  const scope = station.scope === 'guild' ? 'Community' : 'Built-in';
+function formatRadioStationSummary(station: ResolvedRadioStation, index: number, t: Translator) {
+  const scope = t(station.scope === 'guild' ? 'radio.scopeCommunity' : 'radio.scopeBuiltIn');
   const tags = station.tags.length ? ` - ${escapeMarkdown(station.tags.join(', '))}` : '';
   return `${index}. **${escapeMarkdown(station.name)}** [${scope}]${tags}`;
 }
@@ -771,7 +770,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
         }
 
         await ctx.reply.info(ctx.t('radio.presets'), [
-          { name: ctx.t('radio.tryOne'), value: featured.map((station, idx) => formatRadioStationSummary(station, idx + 1)).join('\n') },
+          { name: ctx.t('radio.tryOne'), value: featured.map((station, idx) => formatRadioStationSummary(station, idx + 1, ctx.t)).join('\n') },
           { name: ctx.t('common.usage'), value: `\`${ctx.prefix}radio <number|station|random|url>\`\n\`${ctx.prefix}stations [filter] [page]\`` },
         ]);
         return;
@@ -814,7 +813,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
           if (!selection.station) {
             if (selection.matches.length) {
               await ctx.reply.info(ctx.t('radio.multipleMatches', { query: escapeMarkdown(rawQuery) }), [
-                { name: ctx.t('radio.matches'), value: selection.matches.map((station, idx) => formatRadioStationSummary(station, idx + 1)).join('\n') },
+                { name: ctx.t('radio.matches'), value: selection.matches.map((station, idx) => formatRadioStationSummary(station, idx + 1, ctx.t)).join('\n') },
               ]);
               return;
             }
@@ -926,7 +925,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
       const extraQueryUrls = multiUrlQuery ? multiUrlQuery.slice(1) : [];
 
       await ctx.withGuildOpLock('play', async () => {
-        const progress = await createProgressReporter(ctx, `Looking up: **${queryLabel}**`, null, null, { replyReference: true });
+        const progress = await createProgressReporter(ctx, ctx.t('play.lookingUp', { query: escapeMarkdown(queryLabel) }), null, null, { replyReference: true });
         const preparedSession = await prepareSessionConnection(ctx, explicitChannelId, { bindTextChannel: true });
         const shouldLoadPlaylistInBackground = !attachmentTracks.length && isLikelyPlaylistLoad(query);
         const nodeLinkStreaming = preparedSession.session.player.isNodeLinkStreamingEnabled?.() ?? false;
@@ -1183,7 +1182,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
       enforcePlayCooldown(ctx);
 
       await ctx.withGuildOpLock('playnext', async () => {
-        const progress = await createProgressReporter(ctx, `Queueing next: **${query}**`, null, null, { replyReference: true });
+        const progress = await createProgressReporter(ctx, ctx.t('playnext.queueing', { query: escapeMarkdown(query) }), null, null, { replyReference: true });
         const session = await ensureConnectedSession(ctx);
         await applyVoiceProfileIfConfigured(ctx, session);
         const queueGuard = await resolveQueueGuard(ctx);
@@ -1241,7 +1240,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
       enforcePlayCooldown(ctx);
       await ctx.withGuildOpLock('search', async () => {
-        const progress = await createProgressReporter(ctx, `Searching: **${query}**`, null, null, { replyReference: true });
+        const progress = await createProgressReporter(ctx, ctx.t('search.searching', { query: escapeMarkdown(query) }), null, null, { replyReference: true });
 
         const session = await ensureConnectedSession(ctx);
         const limit = Math.max(
@@ -1269,7 +1268,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
         const lines = results.map((track: TrackDataLike, idx: number) => formatSearchResultLine(track, idx + 1));
         const payload = buildInfoPayload(
           ctx,
-          `Search results for ${escapeMarkdown(query)}`,
+          ctx.t('search.title', { query: escapeMarkdown(query) }),
           '',
           [
             { name: ctx.t('search.results'), value: lines.join('\n').slice(0, 1000) || '-' },
@@ -1474,14 +1473,14 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
       const stationName = String(current.title ?? 'Live Radio').trim() || 'Live Radio';
       const endsAt = current.isLive || totalSec == null ? '' : formatEta(totalSec - progressSec);
       const progressValue = [
-        buildProgressBar(progressSec, totalSec ?? Number.NaN, 16, { isLive: Boolean(current?.isLive) }),
+        buildProgressBar(progressSec, totalSec ?? Number.NaN, 16, { isLive: Boolean(current?.isLive), t: ctx.t }),
         endsAt ? ctx.t('now.ends', { time: endsAt }) : '',
       ].filter(Boolean).join('\n');
       const fields: EmbedField[] = isRadio
         ? [
-            { name: ctx.t('now.progress'), value: buildProgressBar(progressSec, totalSec ?? Number.NaN, 16, { isLive: true }) },
+            { name: ctx.t('now.progress'), value: buildProgressBar(progressSec, totalSec ?? Number.NaN, 16, { isLive: true, t: ctx.t }) },
             {
-              name: 'Station',
+              name: ctx.t('common.station'),
               value: maskedLink(escapeMarkdown(stationName), current.url ?? null) || escapeMarkdown(stationName),
               inline: true,
             },
@@ -1494,18 +1493,13 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
           ];
 
       const sessionFooter = isRadio
-        ? RADIO_RECOGNITION_SUPPORT_FOOTER
-        : [
-          `Loop ${String(session.player.loopMode ?? 'off')}`,
-          `Vol ${session.player.volumePercent ?? 100}%`,
-          `Dedupe ${session.settings?.dedupeEnabled ? 'on' : 'off'}`,
-          `24/7 ${session.settings?.stayInVoiceEnabled ? 'on' : 'off'}`,
-        ].join(' | ');
+        ? ctx.t('now.radioSupportFooter', { url: DONATE_PAGE_URL })
+        : buildSessionStatusFooter(session, ctx.t);
 
       const buildNowPlayingPayload = (nextFields: EmbedField[]) => buildInfoPayload(
         ctx,
-        'Now Playing',
-        isRadio ? '' : trackLabelWithLink(current),
+        ctx.t('events.nowPlayingTitle'),
+        isRadio ? '' : trackLabelWithLink(current, ctx.t),
         nextFields,
         {
           thumbnailUrl: current.thumbnailUrl ?? null,
@@ -1536,20 +1530,18 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
         const nextFields = [...fields];
         if (detected) {
           nextFields.unshift({
-            name: 'Song',
-            value: escapeMarkdown(String(detected.title ?? 'Unknown title')),
+            name: ctx.t('now.song'),
+            value: escapeMarkdown(String(detected.title ?? ctx.t('common.unknown'))),
           });
           nextFields.push({
-            name: 'Artist',
-            value: escapeMarkdown(String(detected.artist ?? 'Unknown artist')),
+            name: ctx.t('now.artist'),
+            value: escapeMarkdown(String(detected.artist ?? ctx.t('common.unknown'))),
             inline: true,
           });
         } else {
           nextFields.unshift({
-            name: 'Song',
-            value: ctx.config?.auddApiToken
-              ? 'Could not detect the current song.'
-              : 'No stream metadata available. Set `AUDD_API_TOKEN` for audio recognition fallback.',
+            name: ctx.t('now.song'),
+            value: ctx.t(ctx.config?.auddApiToken ? 'now.detectFailed' : 'now.noStreamMetadata'),
           });
         }
 

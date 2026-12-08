@@ -398,10 +398,14 @@ export class CommandRouter {
     const configuredPrefix = guildConfig?.prefix ?? this.config.prefix;
     const fallbackPrefix = this.config.prefix;
     if (isDirectBotMention(content, this.botUserId)) {
+      const mentionLocale = await this._resolveLocale(
+        message.author?.id ?? message.user_id ?? message.member?.user?.id ?? null,
+        guildConfig
+      );
       await this._safeReply(
         channelId,
         'info',
-        `Use \`${configuredPrefix}help\` to see all commands.`,
+        createTranslator(mentionLocale)('mention.help', { command: `${configuredPrefix}help` }),
         undefined,
         undefined
       );
