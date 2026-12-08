@@ -69,6 +69,7 @@ test('now playing, track errors, queue empty and session closed are sent silentl
   try {
     sessions.emit('trackStart', { session: session(), track: { title: 'Song', duration: '3:00', url: 'https://example.com/a' } });
     await settle();
+    await router.handleMessage({ id: 'later', channel_id: 'text-1', guild_id: 'guild-1', content: 'hi', author: { id: 'user-1' } } as never);
     sessions.emit('trackError', { session: session(), track: { title: 'Song' }, error: new Error('boom') });
     await settle();
     sessions.emit('queueEmpty', { session: session() });

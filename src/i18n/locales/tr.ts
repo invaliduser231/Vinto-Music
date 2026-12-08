@@ -948,4 +948,5 @@ export const tr: Catalog = {
   'npcard.current': 'Şimdi çalıyor kartları **{state}**.',
   'npcard.set': 'Şimdi çalıyor kartları artık **{state}**.',
   'cmd.npcard.description': 'Şimdi çalıyor kartını açar veya kapatır.',
+  'events.lastPlayedTitle': 'Son çalınan',
 };

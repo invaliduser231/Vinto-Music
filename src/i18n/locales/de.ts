@@ -948,4 +948,5 @@ export const de: Catalog = {
   'npcard.current': 'Now-Playing-Karten sind **{state}**.',
   'npcard.set': 'Now-Playing-Karten sind jetzt **{state}**.',
   'cmd.npcard.description': 'Now-Playing-Karte an- oder ausschalten.',
+  'events.lastPlayedTitle': 'Zuletzt gespielt',
 };

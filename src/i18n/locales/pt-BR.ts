@@ -948,4 +948,5 @@ export const ptBR: Catalog = {
   'npcard.current': 'Os cartões de tocando agora estão **{state}**.',
   'npcard.set': 'Os cartões de tocando agora passaram a estar **{state}**.',
   'cmd.npcard.description': 'Ligar ou desligar o cartão de tocando agora.',
+  'events.lastPlayedTitle': 'Última música tocada',
 };

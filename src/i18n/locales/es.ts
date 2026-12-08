@@ -948,4 +948,5 @@ export const es: Catalog = {
   'npcard.current': 'Tarjetas de reproducción: **{state}**.',
   'npcard.set': 'Tarjetas de reproducción ahora: **{state}**.',
   'cmd.npcard.description': 'Activa o desactiva la tarjeta de reproducción.',
+  'events.lastPlayedTitle': 'Lo último que sonó',
 };

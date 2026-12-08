@@ -3,6 +3,7 @@ import { createTranslator, DEFAULT_LOCALE, resolveLocale, type Locale } from '..
 import { resolveLimits } from './services/votePerks.ts';
 import { parseCommand } from '../utils/commandParser.ts';
 import { postWebhookEvent, type WebhookFeedTrack } from './webhookFeed.ts';
+import { buildFinalNowPlayingPayload, type NowPlayingMessageRecord } from './nowPlayingFinal.ts';
 import { findFallbackAutoplayTrack, type AutoplayTrackLike } from './autoplayFallback.ts';
 import { buildEmbed, makeResponder, sourceColor, SUPPRESS_NOTIFICATIONS_FLAG } from './messageFormatter.ts';
 import { escapeMarkdown, maskedLink, subtext } from './fluxerMarkdown.ts';
@@ -306,7 +307,9 @@ export class CommandRouter {
   searchReactionSelections: Map<string, SearchReactionState>;
   degradedNoticeAt: Map<string, number>;
   nowPlayingThreads: NowPlayingThreads;
-  nowPlayingMessages: Map<string, { channelId: string; messageId: string; isCard?: boolean }>;
+  nowPlayingMessages: Map<string, NowPlayingMessageRecord>;
+  sessionEndMessages: Map<string, NowPlayingMessageRecord>;
+  channelLastMessageIds: Map<string, string>;
   restartingTrackUrls: Map<string, string>;
   commandChannelNotices: Map<string, number>;
   lastPlayedTracks: Map<string, Record<string, unknown>>;
@@ -345,6 +348,8 @@ export class CommandRouter {
     this.degradedNoticeAt = new Map();
     this.nowPlayingThreads = new NowPlayingThreads(this.rest, this.permissionService, this.logger);
     this.nowPlayingMessages = new Map();
+    this.sessionEndMessages = new Map();
+    this.channelLastMessageIds = new Map();
     this.restartingTrackUrls = new Map();
     this.commandChannelNotices = new Map();
     this.lastPlayedTracks = new Map();
@@ -384,6 +389,7 @@ export class CommandRouter {
   async handleMessage(message: RouterMessage) {
     const content = String(message?.content ?? '');
     const channelId = String(message?.channel_id ?? '').trim();
+    this._noteChannelMessage(channelId, message?.id);
     if (!content || !channelId) return;
     if (message.author?.bot) return;
 
@@ -895,6 +901,7 @@ export class CommandRouter {
     this.sessions.on('queueEmpty', async (payload?: SessionEventPayload) => {
       const { session, reason = null } = payload ?? {};
       if (!session?.guildId) return;
+      const lastNowPlaying = this.nowPlayingMessages.get(this._nowPlayingKey(session)) ?? null;
       this.nowPlayingMessages.delete(this._nowPlayingKey(session));
       this.restartingTrackUrls.delete(this._nowPlayingKey(session));
       const activeSession = this.sessions.get(session.guildId, { sessionId: session?.sessionId });
@@ -942,14 +949,18 @@ export class CommandRouter {
         ? eventT('events.queueEmptyStay')
         : eventT('events.queueEmptyDisconnect', { seconds: idleSeconds });
       const queueEmptyText = eventT('events.queueEmpty', { suffix });
-      await this._safeReply(
-        channelId,
-        'info',
-        queueEmptyText,
-        null,
-        null,
-        this._eventEmbedOptions(session)
-      );
+      if (await this._finalizeNowPlaying(lastNowPlaying, channelId, queueEmptyText, eventT)) {
+        this.sessionEndMessages.set(this._nowPlayingKey(session), lastNowPlaying!);
+      } else {
+        await this._safeReply(
+          channelId,
+          'info',
+          queueEmptyText,
+          null,
+          null,
+          this._eventEmbedOptions(session)
+        );
+      }
       await this._emitWebhookEvent(session, 'queue_empty', 'Queue is now empty.', { markdown: queueEmptyText });
     });
 
@@ -961,9 +972,19 @@ export class CommandRouter {
         this.autoplaySeeds.delete(destroyedSessionId);
       }
       await this.nowPlayingThreads.close(this._nowPlayingKey(session)).catch(() => null);
+      const endKey = this._nowPlayingKey(session);
+      const lastNowPlaying = this.sessionEndMessages.get(endKey) ?? this.nowPlayingMessages.get(endKey) ?? null;
+      this.sessionEndMessages.delete(endKey);
+      this.nowPlayingMessages.delete(endKey);
       const channelId = this._resolveEventChannelId(session);
-      if (!channelId) return;
-      if (reason === 'manual_command' || reason === 'shutdown') return;
+      if (!channelId) {
+        this._forgetUntrackedChannels();
+        return;
+      }
+      if (reason === 'manual_command' || reason === 'shutdown') {
+        this._forgetUntrackedChannels();
+        return;
+      }
 
       const eventT = createTranslator(await this._resolveGuildLocale(session?.guildId ?? null));
       const reasonText = reason === 'idle_timeout'
@@ -974,7 +995,10 @@ export class CommandRouter {
             ? eventT('events.sessionClosedRemovedRepeatedly')
             : eventT('events.sessionClosed', { reason: String(reason) });
 
-      await this._safeReply(channelId, 'warning', reasonText, null, null, this._eventEmbedOptions(session));
+      if (!await this._finalizeNowPlaying(lastNowPlaying, channelId, reasonText, eventT)) {
+        await this._safeReply(channelId, 'warning', reasonText, null, null, this._eventEmbedOptions(session));
+      }
+      this._forgetUntrackedChannels();
       await this._emitWebhookEvent(session, 'session_closed', reasonText);
     });
 
@@ -1256,7 +1280,10 @@ export class CommandRouter {
     const existing = this.nowPlayingMessages.get(messageKey);
     if (existing && existing.channelId === channelId && !existing.isCard) {
       const edited = await this.rest.editMessage(channelId, existing.messageId, payload).catch(() => null);
-      if (edited) return true;
+      if (edited) {
+        existing.payload = payload;
+        return true;
+      }
       this.nowPlayingMessages.delete(messageKey);
     }
     if (existing?.isCard) {
@@ -1275,7 +1302,10 @@ export class CommandRouter {
     if (!sent) return false;
 
     const messageId = String((sent as { id?: unknown })?.id ?? '').trim();
-    if (messageId) this.nowPlayingMessages.set(messageKey, { channelId, messageId });
+    if (messageId) {
+      this.nowPlayingMessages.set(messageKey, { channelId, messageId, payload });
+      this.channelLastMessageIds.set(channelId, messageId);
+    }
     return true;
   }
 
@@ -1311,14 +1341,15 @@ export class CommandRouter {
       scrobblerFooter,
     ].filter(Boolean).join(' | ');
 
-    const sent = await this.rest.sendFile(channelId, {
-      ...card,
-      description: String(track?.title ?? '').slice(0, 1000) || null,
-    }, {
+    const cardPayload: MessagePayload = {
       content: subtext(details),
       allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
       flags: SUPPRESS_NOTIFICATIONS_FLAG,
-    }).catch((error: unknown) => {
+    };
+    const sent = await this.rest.sendFile(channelId, {
+      ...card,
+      description: String(track?.title ?? '').slice(0, 1000) || null,
+    }, cardPayload).catch((error: unknown) => {
       this.logger?.debug?.('Failed to publish now playing card', {
         channelId,
         error: error instanceof Error ? error.message : String(error),
@@ -1332,8 +1363,12 @@ export class CommandRouter {
       await this.rest.deleteMessage?.(previous.channelId, previous.messageId).catch(() => null);
     }
     const messageId = String((sent as { id?: unknown })?.id ?? '').trim();
-    if (messageId) this.nowPlayingMessages.set(messageKey, { channelId, messageId, isCard: true });
-    else this.nowPlayingMessages.delete(messageKey);
+    if (messageId) {
+      this.nowPlayingMessages.set(messageKey, { channelId, messageId, isCard: true, payload: cardPayload });
+      this.channelLastMessageIds.set(channelId, messageId);
+    } else {
+      this.nowPlayingMessages.delete(messageKey);
+    }
     return true;
   }
 
@@ -1344,6 +1379,43 @@ export class CommandRouter {
     this.restartingTrackUrls.delete(messageKey);
     if (String(track?.url ?? '').trim() !== restartingUrl) return false;
     return this.nowPlayingMessages.has(messageKey);
+  }
+
+  _noteChannelMessage(channelId: string, messageId: unknown) {
+    const id = String(messageId ?? '').trim();
+    if (!channelId || !id || !this._tracksChannel(channelId)) return;
+    const current = this.channelLastMessageIds.get(channelId);
+    if (current && /^\d+$/.test(current) && /^\d+$/.test(id) && BigInt(id) <= BigInt(current)) return;
+    this.channelLastMessageIds.set(channelId, id);
+  }
+
+  _tracksChannel(channelId: string): boolean {
+    for (const entry of this.nowPlayingMessages.values()) {
+      if (entry.channelId === channelId) return true;
+    }
+    for (const entry of this.sessionEndMessages.values()) {
+      if (entry.channelId === channelId) return true;
+    }
+    return false;
+  }
+
+  _forgetUntrackedChannels() {
+    for (const channelId of this.channelLastMessageIds.keys()) {
+      if (!this._tracksChannel(channelId)) this.channelLastMessageIds.delete(channelId);
+    }
+  }
+
+  async _finalizeNowPlaying(
+    entry: NowPlayingMessageRecord | null,
+    channelId: string,
+    statusText: string,
+    eventT: ReturnType<typeof createTranslator>,
+  ): Promise<boolean> {
+    if (!entry?.payload || entry.channelId !== channelId) return false;
+    if (this.channelLastMessageIds.get(channelId) !== entry.messageId) return false;
+    const payload = buildFinalNowPlayingPayload(entry, statusText, eventT('events.lastPlayedTitle'));
+    if (!payload) return false;
+    return this.rest.editMessage(channelId, entry.messageId, payload).then(() => true, () => false);
   }
 
   _nowPlayingKey(session: SessionLookup | null | undefined): string {

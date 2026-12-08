@@ -946,4 +946,5 @@ export const en = {
   'npcard.current': 'Now playing cards are **{state}**.',
   'npcard.set': 'Now playing cards are now **{state}**.',
   'cmd.npcard.description': 'Turn the now playing card on or off.',
+  'events.lastPlayedTitle': 'Last played',
 } as const;
