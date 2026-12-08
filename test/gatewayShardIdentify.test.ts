@@ -44,7 +44,13 @@ test('the token and intents survive next to the shard', () => {
   assert.deepEqual(payload.shard, [0, 2]);
 });
 
-test('identify asks fluxer to skip typing events the bot never reads', () => {
+test('identify asks fluxer to skip events the bot never reads', () => {
   const payload = captureIdentify({});
-  assert.deepEqual(payload.ignored_events, ['TYPING_START']);
+  const ignored = payload.ignored_events as string[];
+  assert.ok(ignored.includes('TYPING_START'));
+  assert.ok(ignored.includes('MESSAGE_UPDATE'));
+  assert.ok(ignored.length <= 256);
+  for (const handled of ['MESSAGE_CREATE', 'MESSAGE_REACTION_ADD', 'VOICE_STATE_UPDATE', 'VOICE_SERVER_UPDATE', 'GUILD_CREATE', 'STAGE_COUNTS_UPDATE']) {
+    assert.equal(ignored.includes(handled), false, `${handled} must reach the bot`);
+  }
 });
