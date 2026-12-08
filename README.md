@@ -207,7 +207,7 @@ Default prefix: `!`
 - `radio <station|random|url>`, `stations [filter] [page]`
 - `play <query|url>`, `playnext <query|url>`, `search <query>`, `pick <index>`
 - start a query with `yt:`, `ytm:`, `sc:`, `dz:`, `sp:`, `am:`, `td:`, `bc:`, `js:`, `adm:`, `au:`, or `mc:` to search a single service, for example `play sc: lofi beats`
-- `play` with an attached audio or video file queues the file
+- `play` with an attached audio or video file queues the file, and `play` without arguments as a reply queues the file, voice message or link from the replied or forwarded message
 - `skip`, `skipto <index>`, `voteskip`, `pause`, `resume`, `seek <time>`
 - `now`, `queue [page]`, `history [page]`, `previous`, `replay`
 - `remove <index|from-to>`, `clear [from-to]`, `move <from> <to>`, `shuffle`, `loop <off|track|queue>`, `volume [0-200]`
