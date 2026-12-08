@@ -89,13 +89,15 @@ test('global 429 sets temporary global throttle for next request', async () => {
   }
 });
 
-test('editMessage does not retry transient PATCH failures', async () => {
+test('editMessage retries transient PATCH failures', async () => {
   const originalFetch = global.fetch;
   let call = 0;
 
   global.fetch = async () => {
     call += 1;
-    throw new Error('socket timeout');
+    if (call === 1) throw new Error('socket timeout');
+    if (call === 2) return jsonResponse({ code: 'INTERNAL', message: 'boom' }, { status: 502 });
+    return jsonResponse({ id: 'message-1' }, { status: 200 });
   };
 
   try {
@@ -103,13 +105,69 @@ test('editMessage does not retry transient PATCH failures', async () => {
       token: 'test-token',
       base: 'https://api.fluxer.app/v1',
       maxRetries: 4,
+      retryBaseDelayMs: 1,
+    });
+
+    const edited = await rest.editMessage('channel-1', 'message-1', { content: 'hello' }) as { id: string };
+    assert.equal(edited.id, 'message-1');
+    assert.equal(call, 3);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('sendMessage retries network errors and 5xx with the same nonce', async () => {
+  const originalFetch = global.fetch;
+  const nonces: unknown[] = [];
+
+  global.fetch = async (_url, init) => {
+    nonces.push(JSON.parse(String(init?.body)).nonce);
+    if (nonces.length === 1) throw new Error('fetch failed');
+    if (nonces.length === 2) return jsonResponse({ code: 'INTERNAL', message: 'boom' }, { status: 500 });
+    return jsonResponse({ id: 'message-1' }, { status: 200 });
+  };
+
+  try {
+    const rest = new RestClient({
+      token: 'test-token',
+      base: 'https://api.fluxer.app/v1',
+      maxRetries: 4,
+      retryBaseDelayMs: 1,
+    });
+
+    const sent = await rest.sendMessage('channel-1', 'hello') as { id: string };
+    assert.equal(sent.id, 'message-1');
+    assert.equal(nonces.length, 3);
+    assert.equal(typeof nonces[0], 'string');
+    assert.ok(String(nonces[0]).length > 0 && String(nonces[0]).length <= 32);
+    assert.equal(new Set(nonces).size, 1);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('sendMessage keeps a caller nonce and does not retry 4xx errors', async () => {
+  const originalFetch = global.fetch;
+  const nonces: unknown[] = [];
+
+  global.fetch = async (_url, init) => {
+    nonces.push(JSON.parse(String(init?.body)).nonce);
+    return jsonResponse({ code: 'MISSING_PERMISSIONS', message: 'nope' }, { status: 403 });
+  };
+
+  try {
+    const rest = new RestClient({
+      token: 'test-token',
+      base: 'https://api.fluxer.app/v1',
+      maxRetries: 4,
+      retryBaseDelayMs: 1,
     });
 
     await assert.rejects(
-      () => rest.editMessage('channel-1', 'message-1', { content: 'hello' }),
-      (error) => error instanceof RestError && error.status == null
+      () => rest.sendMessage('channel-1', { content: 'hello', nonce: 'fixed-nonce' }),
+      (error) => error instanceof RestError && error.status === 403
     );
-    assert.equal(call, 1);
+    assert.deepEqual(nonces, ['fixed-nonce']);
   } finally {
     global.fetch = originalFetch;
   }

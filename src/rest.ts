@@ -183,9 +183,13 @@ function buildMessageNonce() {
   return `${Date.now()}${Math.floor(Math.random() * 100_000)}`;
 }
 
+function hasMessageNonce(body: MessagePayload): boolean {
+  return body.nonce != null && String(body.nonce) !== '';
+}
+
 function normalizeMessagePayload(payload: MessagePayload | string): MessagePayload {
   if (typeof payload === 'string') {
-    return { content: payload };
+    return { content: payload, nonce: buildMessageNonce() };
   }
 
   const body: MessagePayload = { ...(payload ?? {}) };
@@ -517,7 +521,7 @@ export class RestClient {
     try {
       return await this.request('POST', `/channels/${channelId}/messages`, {
         body,
-        retryUnsafe: false,
+        retryUnsafe: hasMessageNonce(body),
       });
     } catch (err) {
       if (
@@ -537,7 +541,7 @@ export class RestClient {
             message_reference: body.message_reference,
             allowed_mentions: body.allowed_mentions,
           },
-          retryUnsafe: false,
+          retryUnsafe: hasMessageNonce(body),
         });
       }
 
@@ -633,7 +637,7 @@ export class RestClient {
           ...(file.description ? { description: file.description } : {}),
         }],
       },
-      retryUnsafe: false,
+      retryUnsafe: hasMessageNonce(body),
     });
   }
 
@@ -641,7 +645,7 @@ export class RestClient {
     const body = normalizeMessageEditPayload(payload);
     return this.request('PATCH', `/channels/${channelId}/messages/${messageId}`, {
       body,
-      retryUnsafe: false,
+      retryUnsafe: true,
     });
   }
 
