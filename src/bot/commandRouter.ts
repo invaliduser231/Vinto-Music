@@ -31,6 +31,7 @@ import type { StabilityReport } from './services/stabilityReport.ts';
 import {
   applySearchReactionSelection,
   clearReactionControls,
+  expireSearchSelection,
   gatewayReactionOptions,
   PAGINATION_EMOJIS,
   PAGINATION_IDLE_MS,
@@ -234,6 +235,7 @@ type SearchReactionState = {
   userId: string;
   tracks: unknown[];
   expiresAt: number;
+  expiredPayload?: MessagePayload | null;
 };
 
 const AUTOPLAY_RESOLVE_CANDIDATES = 8;
@@ -571,7 +573,7 @@ export class CommandRouter {
     if (searchState) {
       if (Date.now() > searchState.expiresAt) {
         this.searchReactionSelections.delete(String(messageId));
-        await clearReactionControls(this, searchState.channelId, searchState.messageId, searchPickEmojis(searchState.tracks.length));
+        await expireSearchSelection(this, searchState);
         return;
       }
 
@@ -669,7 +671,12 @@ export class CommandRouter {
       registerHelpPagination: async (channelId: string, messageId: string, pages: MessagePayload[], index?: number) => {
         await this._registerHelpPagination(channelId, messageId, pages, index);
       },
-      registerSearchReactionSelection: async (messageId: string, tracks: unknown[], timeoutMs: number | null = null) => {
+      registerSearchReactionSelection: async (
+        messageId: string,
+        tracks: unknown[],
+        timeoutMs: number | null = null,
+        expiredPayload: MessagePayload | null = null,
+      ) => {
         await this._registerSearchReactionSelection({
           guildId: message.guild_id ?? null,
           channelId,
@@ -677,6 +684,7 @@ export class CommandRouter {
           userId: message.author?.id ?? message.user_id ?? message.member?.user?.id ?? null,
           tracks,
           timeoutMs,
+          expiredPayload,
         });
       },
       sendPaginated: async (pages: MessagePayload[]) => {
@@ -1474,7 +1482,7 @@ export class CommandRouter {
       for (const [key, state] of this.searchReactionSelections.entries()) {
         if (now > state.expiresAt) {
           this.searchReactionSelections.delete(key);
-          void clearReactionControls(this, state.channelId, state.messageId, searchPickEmojis(state.tracks.length));
+          void expireSearchSelection(this, state);
         }
       }
       for (const [key, sentAt] of this.commandChannelNotices.entries()) {
@@ -1524,6 +1532,7 @@ export class CommandRouter {
     userId,
     tracks,
     timeoutMs = null,
+    expiredPayload = null,
   }: {
     guildId: string | null;
     channelId: string;
@@ -1531,6 +1540,7 @@ export class CommandRouter {
     userId: string | null;
     tracks: unknown[];
     timeoutMs?: number | null;
+    expiredPayload?: MessagePayload | null;
   }) {
     return registerSearchReactionSelection(this as Parameters<typeof registerSearchReactionSelection>[0], {
       guildId: guildId ?? '',
@@ -1539,6 +1549,7 @@ export class CommandRouter {
       userId: userId ?? '',
       tracks,
       timeoutMs,
+      expiredPayload,
     });
   }
 

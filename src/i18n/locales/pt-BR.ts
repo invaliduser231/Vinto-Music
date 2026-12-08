@@ -115,9 +115,7 @@ export const ptBR: Catalog = {
 
   'search.usage': '`{prefix}search <busca>`',
   'search.noResults': 'Nenhum resultado encontrado.',
-  'search.results': 'Resultados',
-  'search.pick': 'Escolha',
-  'search.pickHint': 'Reaja com 1-{max} em até {seconds}s.',
+  'search.pickHint': 'Reaja com um número, expira {time}',
 
   'pick.noSelection': 'Não há nenhuma busca para escolher.',
   'pick.outOfRange': 'Número fora do intervalo. Escolha 1-{max}.',
@@ -653,11 +651,11 @@ export const ptBR: Catalog = {
 
   'common.requestedByLower': 'pedido por',
   'queue.empty': 'A fila está vazia.',
-  'queue.nowPlaying': 'Tocando agora',
-  'queue.upNext': 'A seguir (página {page}/{total})',
-  'queue.summary': '{count} faixas, faltam {remaining}',
+  'queue.summary': {
+    one: '{count} faixa, faltam {remaining}',
+    other: '{count} faixas, faltam {remaining}',
+  },
   'queue.endsAt': 'termina {time}',
-  'history.summary': 'Página {page} de {totalPages}, {count} faixas',
 
   'recap.weeklyTitle': 'Resumo musical da semana',
   'recap.totalPlays7d': 'Total de reproduções (7d)',
@@ -943,7 +941,6 @@ export const ptBR: Catalog = {
   'npcard.set': 'Os cartões de tocando agora passaram a estar **{state}**.',
   'cmd.npcard.description': 'Ligar ou desligar o cartão de tocando agora.',
   'ping.title': 'Pong!',
-  'now.statusFooter': 'Repetição {loop}, volume {volume}%, duplicatas {dedupe}, 24/7 {stay}',
   'common.andMore': {
     one: '...e mais {count}',
     other: '...e mais {count}',
@@ -979,4 +976,18 @@ export const ptBR: Catalog = {
   },
   'now.radioSupport': 'O reconhecimento de músicas custa dinheiro, as {link} mantêm ele funcionando.',
   'common.donationsLink': 'doações',
+  'queue.title': 'Fila',
+  'queue.playing': 'Tocando',
+  'queue.progressOf': '{position} de {total}',
+  'queue.loopTrack': 'repetir faixa',
+  'queue.loopQueue': 'repetir fila',
+  'queue.stayOn': '24/7 ligado',
+  'queue.dedupeOn': 'pular duplicatas ligado',
+  'queue.volume': 'volume em {percent}%',
+  'common.pageOf': 'Página {current} de {total}',
+  'common.trackCount': {
+    one: '{count} faixa',
+    other: '{count} faixas',
+  },
+  'search.expired': 'Expirado',
 };

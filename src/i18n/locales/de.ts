@@ -115,9 +115,7 @@ export const de: Catalog = {
 
   'search.usage': '`{prefix}search <Suche>`',
   'search.noResults': 'Keine Suchergebnisse gefunden.',
-  'search.results': 'Ergebnisse',
-  'search.pick': 'Auswahl',
-  'search.pickHint': 'Reagiere innerhalb von {seconds}s mit 1-{max}.',
+  'search.pickHint': 'Reagiere mit einer Zahl, läuft {time} ab',
 
   'pick.noSelection': 'Es gibt keine Suche, aus der du wählen kannst.',
   'pick.outOfRange': 'Nummer außerhalb des Bereichs. Wähle 1-{max}.',
@@ -653,11 +651,11 @@ export const de: Catalog = {
 
   'common.requestedByLower': 'gewünscht von',
   'queue.empty': 'Die Warteschlange ist leer.',
-  'queue.nowPlaying': 'Läuft gerade',
-  'queue.upNext': 'Als Nächstes (Seite {page}/{total})',
-  'queue.summary': '{count} Titel, noch {remaining}',
-  'queue.endsAt': 'endet {time}',
-  'history.summary': 'Seite {page} von {totalPages}, {count} Titel',
+  'queue.summary': {
+    one: '{count} Titel, noch {remaining}',
+    other: '{count} Titel, noch {remaining}',
+  },
+  'queue.endsAt': 'fertig {time}',
 
   'recap.weeklyTitle': 'Wöchentlicher Musikrückblick',
   'recap.totalPlays7d': 'Wiedergaben gesamt (7 Tage)',
@@ -943,7 +941,6 @@ export const de: Catalog = {
   'npcard.set': 'Now-Playing-Karten sind jetzt **{state}**.',
   'cmd.npcard.description': 'Now-Playing-Karte an- oder ausschalten.',
   'ping.title': 'Pong!',
-  'now.statusFooter': 'Wiederholung {loop}, Lautstärke {volume}%, Duplikatschutz {dedupe}, 24/7 {stay}',
   'common.andMore': {
     one: '...und {count} weiterer',
     other: '...und {count} weitere',
@@ -957,7 +954,7 @@ export const de: Catalog = {
   'play.lookingUp': 'Suche: **{query}**',
   'playnext.queueing': 'Kommt als Nächstes: **{query}**',
   'search.searching': 'Suche läuft: **{query}**',
-  'search.title': 'Suchergebnisse für {query}',
+  'search.title': 'Ergebnisse für {query}',
   'lyrics.field': 'Songtext',
   'play.queuedShort': 'In der Warteschlange: {track}',
   'play.position': 'Platz {position}',
@@ -979,4 +976,18 @@ export const de: Catalog = {
   },
   'now.radioSupport': 'Die Songerkennung kostet Geld, {link} halten sie am Laufen.',
   'common.donationsLink': 'Spenden',
+  'queue.title': 'Warteschlange',
+  'queue.playing': 'Läuft',
+  'queue.progressOf': '{position} von {total}',
+  'queue.loopTrack': 'Titel wiederholen',
+  'queue.loopQueue': 'Warteschlange wiederholen',
+  'queue.stayOn': '24/7 an',
+  'queue.dedupeOn': 'Duplikatschutz an',
+  'queue.volume': 'Lautstärke {percent}%',
+  'common.pageOf': 'Seite {current} von {total}',
+  'common.trackCount': {
+    one: '{count} Titel',
+    other: '{count} Titel',
+  },
+  'search.expired': 'Abgelaufen',
 };

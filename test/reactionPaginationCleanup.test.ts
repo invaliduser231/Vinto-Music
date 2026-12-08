@@ -220,6 +220,47 @@ test('expired search picks and idle pagers lose their reactions', async () => {
   assert.equal(router.helpPaginations.has('pager-1'), false);
 });
 
+test('an expired search pick swaps its hint line for the expired note', async () => {
+  const edited: Array<{ messageId: string; payload: unknown }> = [];
+  const router = createRouter({
+    async removeAllReactions() {
+      return null;
+    },
+    async editMessage(_channelId: string, messageId: string, payload: unknown) {
+      edited.push({ messageId, payload });
+      return null;
+    },
+  });
+  const expiredPayload = { embeds: [{ color: 1, description: '**1.** Track 1\n\n-# Expired' }] };
+
+  try {
+    await router._registerSearchReactionSelection({
+      guildId: 'guild-1',
+      channelId: 'channel-1',
+      messageId: 'search-2',
+      userId: 'user-1',
+      tracks: [{ title: 'Track 1' }],
+      timeoutMs: 5_000,
+      expiredPayload,
+    });
+    const searchState = router.searchReactionSelections.get('search-2');
+    assert.ok(searchState);
+    searchState.expiresAt = Date.now() - 1;
+
+    await router.handleReactionAdd({
+      guild_id: 'guild-1',
+      channel_id: 'channel-1',
+      message_id: 'search-2',
+      user_id: 'user-1',
+      emoji: { name: '1️⃣' },
+    });
+  } finally {
+    cleanupRouter(router);
+  }
+
+  assert.deepEqual(edited, [{ messageId: 'search-2', payload: expiredPayload }]);
+});
+
 test('pager and search reactions carry the gateway session id and own echoes stay ignored', async () => {
   const added: Array<{ messageId: string; emoji: string; options: unknown }> = [];
   const removed: Array<{ emoji: string; options: unknown }> = [];

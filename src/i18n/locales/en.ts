@@ -113,9 +113,7 @@ export const en = {
 
   'search.usage': '`{prefix}search <query>`',
   'search.noResults': 'No search results found.',
-  'search.results': 'Results',
-  'search.pick': 'Pick',
-  'search.pickHint': 'React with 1-{max} within {seconds}s.',
+  'search.pickHint': 'React with a number, expires {time}',
 
   'pick.noSelection': 'There is no search to pick from.',
   'pick.outOfRange': 'Index out of range. Choose 1-{max}.',
@@ -151,7 +149,7 @@ export const en = {
   'replay.replaying': 'Replaying: {track}',
 
   'history.empty': 'No playback history yet.',
-  'history.recentlyPlayed': 'Recently Played',
+  'history.recentlyPlayed': 'Recently played',
 
   'common.available': 'Available',
 
@@ -651,11 +649,11 @@ export const en = {
 
   'common.requestedByLower': 'requested by',
   'queue.empty': 'Queue is empty.',
-  'queue.nowPlaying': 'Now Playing',
-  'queue.upNext': 'Up Next (Page {page}/{total})',
-  'queue.summary': '{count} tracks, {remaining} left',
-  'queue.endsAt': 'ends {time}',
-  'history.summary': 'Page {page} of {totalPages}, {count} tracks',
+  'queue.summary': {
+    one: '{count} track, {remaining} left',
+    other: '{count} tracks, {remaining} left',
+  },
+  'queue.endsAt': 'done {time}',
 
   'recap.weeklyTitle': 'Weekly music recap',
   'recap.totalPlays7d': 'Total Plays (7d)',
@@ -941,7 +939,6 @@ export const en = {
   'npcard.set': 'Now playing cards are now **{state}**.',
   'cmd.npcard.description': 'Turn the now playing card on or off.',
   'ping.title': 'Pong!',
-  'now.statusFooter': 'Loop {loop}, volume {volume}%, dedupe {dedupe}, 24/7 {stay}',
   'common.andMore': {
     one: '...and {count} more',
     other: '...and {count} more',
@@ -955,7 +952,7 @@ export const en = {
   'play.lookingUp': 'Looking up: **{query}**',
   'playnext.queueing': 'Queueing next: **{query}**',
   'search.searching': 'Searching: **{query}**',
-  'search.title': 'Search results for {query}',
+  'search.title': 'Results for {query}',
   'lyrics.field': 'Lyrics',
   'play.queuedShort': 'Queued {track}',
   'play.position': 'Position {position}',
@@ -977,4 +974,18 @@ export const en = {
   },
   'now.radioSupport': 'Song recognition costs money to run, {link} keep it going.',
   'common.donationsLink': 'donations',
+  'queue.title': 'Queue',
+  'queue.playing': 'Playing',
+  'queue.progressOf': '{position} of {total}',
+  'queue.loopTrack': 'loop track',
+  'queue.loopQueue': 'loop queue',
+  'queue.stayOn': '24/7 on',
+  'queue.dedupeOn': 'skip duplicates on',
+  'queue.volume': 'volume {percent}%',
+  'common.pageOf': 'Page {current} of {total}',
+  'common.trackCount': {
+    one: '{count} track',
+    other: '{count} tracks',
+  },
+  'search.expired': 'Expired',
 } as const;

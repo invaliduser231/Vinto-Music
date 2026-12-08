@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildProgressBar, formatQueuePage } from '../src/bot/commands/commandHelpers.ts';
-import { buildSessionStatusFooter, joinLinesWithinLimit } from '../src/bot/commands/helpers/formatting.ts';
+import { joinLinesWithinLimit } from '../src/bot/commands/helpers/formatting.ts';
 import { CommandRouter } from '../src/bot/commandRouter.ts';
 import { createTranslator } from '../src/i18n/index.ts';
 import type { MessagePayload } from '../src/types/core.ts';
@@ -15,28 +15,23 @@ test('the progress bar labels live and unknown lengths in the reader language', 
   assert.equal(buildProgressBar(65, Number.NaN, 12, { isLive: true }), '1:05, live');
 });
 
-test('the session footer and hidden line count are translated', () => {
-  const session = {
-    player: { loopMode: 'queue', volumePercent: 80 },
-    settings: { dedupeEnabled: true, stayInVoiceEnabled: false },
-  };
-  assert.equal(buildSessionStatusFooter(session, de), 'Wiederholung queue, Lautstärke 80%, Duplikatschutz an, 24/7 aus');
-  assert.equal(buildSessionStatusFooter(session), 'Loop queue, volume 80%, dedupe on, 24/7 off');
-
+test('the queue summary and hidden line count are translated', () => {
   const lines = Array.from({ length: 20 }, (_, i) => `${i + 1}. ${'x'.repeat(80)}`);
   assert.match(joinLinesWithinLimit(lines, 400, de), /\.\.\.und \d+ weitere$/);
 
   const page = formatQueuePage({
     player: {
       currentTrack: { title: 'Song', duration: '3:00' },
-      pendingTracks: [],
+      pendingTracks: [{ title: 'Next', duration: '2:00' }],
       getProgressSeconds: () => 0,
-      loopMode: 'off',
-      volumePercent: 100,
+      loopMode: 'queue',
+      volumePercent: 80,
     },
-    settings: {},
+    settings: { dedupeEnabled: true },
   }, 1, de);
-  assert.equal(page.footer, 'Wiederholung off, Lautstärke 100%, Duplikatschutz aus, 24/7 aus');
+  assert.equal(page.title, 'Warteschlange');
+  assert.equal(page.footer, null);
+  assert.match(page.description, /\n-# 1 Titel, noch 2:00, fertig <t:\d+:R>, Warteschlange wiederholen, Duplikatschutz an, Lautstärke 80%$/);
 });
 
 test('a bare mention is answered in the community language', async () => {

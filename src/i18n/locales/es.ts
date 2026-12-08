@@ -115,9 +115,7 @@ export const es: Catalog = {
 
   'search.usage': '`{prefix}search <búsqueda>`',
   'search.noResults': 'No se encontraron resultados.',
-  'search.results': 'Resultados',
-  'search.pick': 'Elegir',
-  'search.pickHint': 'Reacciona con 1-{max} en {seconds}s.',
+  'search.pickHint': 'Reacciona con un número, caduca {time}',
 
   'pick.noSelection': 'No hay ninguna búsqueda para elegir.',
   'pick.outOfRange': 'Número fuera de rango. Elige 1-{max}.',
@@ -653,11 +651,11 @@ export const es: Catalog = {
 
   'common.requestedByLower': 'pedido por',
   'queue.empty': 'La cola está vacía.',
-  'queue.nowPlaying': 'Sonando ahora',
-  'queue.upNext': 'A continuación (página {page}/{total})',
-  'queue.summary': '{count} canciones, quedan {remaining}',
+  'queue.summary': {
+    one: '{count} canción, quedan {remaining}',
+    other: '{count} canciones, quedan {remaining}',
+  },
   'queue.endsAt': 'termina {time}',
-  'history.summary': 'Página {page} de {totalPages}, {count} canciones',
 
   'recap.weeklyTitle': 'Resumen musical de la semana',
   'recap.totalPlays7d': 'Reproducciones (7 d)',
@@ -943,7 +941,6 @@ export const es: Catalog = {
   'npcard.set': 'Tarjetas de reproducción ahora: **{state}**.',
   'cmd.npcard.description': 'Activa o desactiva la tarjeta de reproducción.',
   'ping.title': '¡Pong!',
-  'now.statusFooter': 'Repetir {loop}, volumen {volume}%, duplicados {dedupe}, 24/7 {stay}',
   'common.andMore': {
     one: '...y {count} más',
     other: '...y {count} más',
@@ -979,4 +976,18 @@ export const es: Catalog = {
   },
   'now.radioSupport': 'Reconocer canciones cuesta dinero, las {link} lo mantienen en marcha.',
   'common.donationsLink': 'donaciones',
+  'queue.title': 'Cola',
+  'queue.playing': 'Sonando',
+  'queue.progressOf': '{position} de {total}',
+  'queue.loopTrack': 'repetir canción',
+  'queue.loopQueue': 'repetir cola',
+  'queue.stayOn': '24/7 activado',
+  'queue.dedupeOn': 'omitir duplicados activado',
+  'queue.volume': 'volumen {percent}%',
+  'common.pageOf': 'Página {current} de {total}',
+  'common.trackCount': {
+    one: '{count} canción',
+    other: '{count} canciones',
+  },
+  'search.expired': 'Caducado',
 };

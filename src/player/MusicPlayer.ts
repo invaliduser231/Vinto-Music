@@ -260,6 +260,7 @@ export class MusicPlayer extends EventEmitter {
   pitchSemitones: number;
   normalizeEnabled: boolean;
   volumePercent: number;
+  defaultVolumePercent: number;
   streamAppliedVolumePercent: number;
   loopMode: string;
   ffmpeg: PipelineProcess | null;
@@ -399,6 +400,7 @@ export class MusicPlayer extends EventEmitter {
     this.pitchSemitones = 0;
     this.normalizeEnabled = false;
     this.volumePercent = options.defaultVolumePercent ?? 100;
+    this.defaultVolumePercent = this.volumePercent;
     this.streamAppliedVolumePercent = 100;
     this.loopMode = LOOP_OFF;
 

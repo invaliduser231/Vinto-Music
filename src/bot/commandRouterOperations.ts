@@ -44,6 +44,7 @@ type SearchSelectionState = {
   userId: string;
   tracks: unknown[];
   expiresAt?: number;
+  expiredPayload?: MessagePayload | null;
 };
 
 type ReactionRequestOptions = { sessionId?: string };
@@ -142,12 +143,18 @@ function scheduleHelpPaginationExpiry(router: RouterLike, messageId: string, del
   timer.unref?.();
 }
 
+export async function expireSearchSelection(router: Pick<RouterLike, 'rest' | 'gateway'>, state: SearchSelectionState): Promise<void> {
+  await clearReactionControls(router, state.channelId, state.messageId, searchPickEmojis(state.tracks.length));
+  if (!state.expiredPayload || !router.rest?.editMessage) return;
+  await router.rest.editMessage(state.channelId, state.messageId, state.expiredPayload).catch(() => null);
+}
+
 function scheduleSearchSelectionExpiry(router: RouterLike, messageId: string, delayMs: number) {
   const timer = setTimeout(() => {
     const state = router.searchReactionSelections.get(messageId);
     if (!state || (state.expiresAt ?? 0) > Date.now()) return;
     router.searchReactionSelections.delete(messageId);
-    void clearReactionControls(router, state.channelId, messageId, searchPickEmojis(state.tracks.length));
+    void expireSearchSelection(router, state);
   }, delayMs);
   timer.unref?.();
 }
@@ -261,6 +268,7 @@ export async function registerSearchReactionSelection(router: RouterLike, {
   userId,
   tracks,
   timeoutMs = null,
+  expiredPayload = null,
 }: {
   guildId: string;
   channelId: string;
@@ -268,6 +276,7 @@ export async function registerSearchReactionSelection(router: RouterLike, {
   userId: string;
   tracks: unknown[];
   timeoutMs?: number | null;
+  expiredPayload?: MessagePayload | null;
 }) {
   const safeMessageId = String(messageId ?? '').trim();
   const safeGuildId = String(guildId ?? '').trim();
@@ -286,6 +295,7 @@ export async function registerSearchReactionSelection(router: RouterLike, {
     userId: safeUserId,
     tracks: items,
     expiresAt: Date.now() + ttlMs,
+    expiredPayload,
   });
   scheduleSearchSelectionExpiry(router, safeMessageId, ttlMs);
 

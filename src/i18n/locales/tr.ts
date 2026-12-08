@@ -115,9 +115,7 @@ export const tr: Catalog = {
 
   'search.usage': '`{prefix}search <arama>`',
   'search.noResults': 'Arama sonucu bulunamadı.',
-  'search.results': 'Sonuçlar',
-  'search.pick': 'Seç',
-  'search.pickHint': '{seconds} sn içinde 1-{max} ile tepki ver.',
+  'search.pickHint': 'Bir sayıyla tepki ver, {time} sona eriyor',
 
   'pick.noSelection': 'Seçim yapılacak bir arama yok.',
   'pick.outOfRange': 'Numara geçersiz. 1-{max} arasında seç.',
@@ -653,11 +651,11 @@ export const tr: Catalog = {
 
   'common.requestedByLower': 'isteyen',
   'queue.empty': 'Sıra boş.',
-  'queue.nowPlaying': 'Şimdi çalıyor',
-  'queue.upNext': 'Sıradakiler (Sayfa {page}/{total})',
-  'queue.summary': '{count} parça, {remaining} kaldı',
-  'queue.endsAt': 'bitiş {time}',
-  'history.summary': 'Sayfa {page}/{totalPages}, {count} parça',
+  'queue.summary': {
+    one: '{count} parça, {remaining} kaldı',
+    other: '{count} parça, {remaining} kaldı',
+  },
+  'queue.endsAt': '{time} biter',
 
   'recap.weeklyTitle': 'Haftalık müzik özeti',
   'recap.totalPlays7d': 'Toplam çalma (7 gün)',
@@ -943,7 +941,6 @@ export const tr: Catalog = {
   'npcard.set': 'Şimdi çalıyor kartları artık **{state}**.',
   'cmd.npcard.description': 'Şimdi çalıyor kartını açar veya kapatır.',
   'ping.title': 'Pong!',
-  'now.statusFooter': 'Döngü {loop}, ses düzeyi %{volume}, tekrar engelleme {dedupe}, 7/24 {stay}',
   'common.andMore': {
     one: '...ve {count} tane daha',
     other: '...ve {count} tane daha',
@@ -957,7 +954,7 @@ export const tr: Catalog = {
   'play.lookingUp': 'Aranıyor: **{query}**',
   'playnext.queueing': 'Sıradaki olarak ekleniyor: **{query}**',
   'search.searching': 'Arama yapılıyor: **{query}**',
-  'search.title': '{query} için arama sonuçları',
+  'search.title': '{query} için sonuçlar',
   'lyrics.field': 'Şarkı sözleri',
   'play.queuedShort': 'Sıraya eklendi: {track}',
   'play.position': '{position}. sırada',
@@ -979,4 +976,18 @@ export const tr: Catalog = {
   },
   'now.radioSupport': 'Şarkı tanıma para gerektiriyor, {link} bunu ayakta tutuyor.',
   'common.donationsLink': 'bağışlar',
+  'queue.title': 'Sıra',
+  'queue.playing': 'Çalıyor',
+  'queue.progressOf': '{position} / {total}',
+  'queue.loopTrack': 'parça döngüsü',
+  'queue.loopQueue': 'sıra döngüsü',
+  'queue.stayOn': '7/24 açık',
+  'queue.dedupeOn': 'tekrar engelleme açık',
+  'queue.volume': 'ses düzeyi %{percent}',
+  'common.pageOf': 'Sayfa {current}/{total}',
+  'common.trackCount': {
+    one: '{count} parça',
+    other: '{count} parça',
+  },
+  'search.expired': 'Süresi doldu',
 };

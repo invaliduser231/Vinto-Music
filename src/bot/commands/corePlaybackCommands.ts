@@ -37,10 +37,11 @@ import {
   parseRequiredInteger,
   formatQueuePage,
   formatHistoryPage,
+  formatHistoryLines,
   requireLibrary,
 } from './commandHelpers.ts';
 import { buildEmbed, sourceColor } from '../messageFormatter.ts';
-import { escapeMarkdown, maskedLink, subtext } from '../fluxerMarkdown.ts';
+import { escapeMarkdown, maskedLink, relativeFromNow, subtext } from '../fluxerMarkdown.ts';
 import { buildCardDetails, buildNowPlayingCardFile, isCardEnabled, type CardTrack } from '../cards/cardService.ts';
 import type { Translator } from '../../i18n/index.ts';
 import { buildExportFilename, buildQueueCsv } from './helpers/csvExport.ts';
@@ -63,7 +64,7 @@ import { clearAutoPause } from '../sessionManager/autoPause.ts';
 import { resolvePlayAttachmentQuery } from './helpers/attachments.ts';
 import type { EmbedField, MessagePayload } from '../../types/core.ts';
 import type { CommandContextLike, SessionLike, TrackDataLike } from './helpers/types.ts';
-import { buildCommandUsage, buildHelpPayload } from './helpers/formatting.ts';
+import { buildCommandUsage, buildHelpPayload, formatSearchResult } from './helpers/formatting.ts';
 
 async function sendNowPlayingCard(
   ctx: PlaybackCommandContext,
@@ -101,7 +102,6 @@ async function sendNowPlayingCard(
 const DIRECT_YOUTUBE_METADATA_GRACE_MS = 150;
 const DIRECT_YOUTUBE_MESSAGE_GRACE_MS = 500;
 
-type SearchTrack = { title?: string | null; duration?: string | null; thumbnailUrl?: string | null };
 type SentMessageLike = { id?: string | null; message?: { id?: string | null } | null };
 type GatewayLike = {
   getHeartbeatLatencyMs?: () => number | null;
@@ -121,7 +121,7 @@ type PlaybackCommandContext = CommandContextLike & {
   withGuildOpLock: (label: string, task: () => Promise<void>) => Promise<void>;
   safeTyping: () => Promise<unknown>;
   registerHelpPagination?: (channelId: string, messageId: string, pages: MessagePayload[], index?: number) => Promise<unknown>;
-  registerSearchReactionSelection?: (messageId: string, results: TrackDataLike[], ttlMs: number) => Promise<unknown>;
+  registerSearchReactionSelection?: (messageId: string, results: TrackDataLike[], ttlMs: number, expiredPayload?: MessagePayload | null) => Promise<unknown>;
   sessions: CommandContextLike['sessions'] & {
     markSnapshotDirty?: (session: unknown, flushSoon?: boolean) => void;
     registerVoteSkip?: (
@@ -427,35 +427,6 @@ function buildPingPayload(ctx: CommandContextLike, fields: EmbedField[]): Messag
   };
 }
 
-function chunkLines(lines: unknown[], maxChars: number = 1000) {
-  const normalized = Array.isArray(lines) ? lines.map((line) => String(line ?? '')) : [];
-  if (!normalized.length) return ['-'];
-
-  const pages = [];
-  let current = '';
-  for (const line of normalized) {
-    const candidate = current ? `${current}\n${line}` : line;
-    if (candidate.length <= maxChars) {
-      current = candidate;
-      continue;
-    }
-
-    if (current) pages.push(current);
-    if (line.length <= maxChars) {
-      current = line;
-      continue;
-    }
-
-    for (let i = 0; i < line.length; i += maxChars) {
-      pages.push(line.slice(i, i + maxChars));
-    }
-    current = '';
-  }
-
-  if (current) pages.push(current);
-  return pages.length ? pages : ['-'];
-}
-
 function toSearchSelectionContext(ctx: PlaybackCommandContext) {
   return {
     guildId: ctx.guildId,
@@ -468,12 +439,6 @@ function toSearchSelectionContext(ctx: PlaybackCommandContext) {
   };
 }
 
-function formatSearchResultLine(track: SearchTrack, index: number) {
-  const title = String(track?.title ?? 'Unknown title').trim() || 'Unknown title';
-  const shortTitle = title.length > 72 ? `${title.slice(0, 69)}...` : title;
-  const duration = String(track?.duration ?? 'Unknown');
-  return `${index}. **${escapeMarkdown(shortTitle)}** (${duration})`;
-}
 
 function formatRadioStationSummary(station: ResolvedRadioStation, index: number, t: Translator) {
   const scope = t(station.scope === 'guild' ? 'radio.scopeCommunity' : 'radio.scopeBuiltIn');
@@ -1267,17 +1232,14 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
               : {}),
           },
         }, results);
-        const lines = results.map((track: TrackDataLike, idx: number) => formatSearchResultLine(track, idx + 1));
+        const resultLines = results.map((track: TrackDataLike, idx: number) => formatSearchResult(track, idx + 1)).join('\n');
+        const title = ctx.t('search.title', { query: escapeMarkdown(query) });
         const payload = buildInfoPayload(
           ctx,
-          ctx.t('search.title', { query: escapeMarkdown(query) }),
-          '',
-          [
-            { name: ctx.t('search.results'), value: lines.join('\n').slice(0, 1000) || '-' },
-            { name: ctx.t('search.pick'), value: ctx.t('search.pickHint', { max: results.length, seconds: Math.ceil(ttlMs / 1000) }) },
-          ],
-          { thumbnailUrl: results[0]?.thumbnailUrl ?? null }
+          title,
+          `${resultLines}\n\n${subtext(ctx.t('search.pickHint', { time: relativeFromNow(ttlMs / 1000) }))}`,
         );
+        const expiredPayload = buildInfoPayload(ctx, title, `${resultLines}\n\n${subtext(ctx.t('search.expired'))}`);
         let messageId = await progress.replace(payload);
         if (!messageId) {
           if (!ctx.rest.sendMessage) {
@@ -1287,7 +1249,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
           messageId = sent?.id ?? sent?.message?.id ?? null;
         }
         if (messageId && ctx.registerSearchReactionSelection) {
-          await ctx.registerSearchReactionSelection(String(messageId), results, ttlMs);
+          await ctx.registerSearchReactionSelection(String(messageId), results, ttlMs, expiredPayload);
         }
       });
     },
@@ -1676,25 +1638,22 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
       ensureGuild(ctx);
       const session = getSessionOrThrow(ctx);
 
+      const toPayload = (page: number) => {
+        const queueData = formatQueuePage(session, page, ctx.t);
+        return buildInfoPayload(ctx, queueData.title, queueData.description, [], { footer: queueData.footer });
+      };
+
       if (ctx.args.length) {
         const page = parseRequiredInteger(ctx.args[0], 'field.page', ctx.t);
-        const queueData = formatQueuePage(session, page, ctx.t);
-        await ctx.reply.info(queueData.description, queueData.fields, { footer: queueData.footer ?? null });
+        await ctx.sendPaginated([toPayload(page)]);
         return;
       }
 
       const pendingCount = session.player.pendingTracks.length;
       const totalPages = Math.max(1, Math.ceil(pendingCount / PENDING_PAGE_SIZE));
-      if (totalPages <= 1) {
-        const queueData = formatQueuePage(session, 1, ctx.t);
-        await ctx.reply.info(queueData.description, queueData.fields, { footer: queueData.footer ?? null });
-        return;
-      }
-
       const pages = [];
       for (let page = 1; page <= totalPages; page += 1) {
-        const queueData = formatQueuePage(session, page, ctx.t);
-        pages.push(buildInfoPayload(ctx, 'Queue', queueData.description, queueData.fields, { footer: queueData.footer ?? null }));
+        pages.push(toPayload(page));
       }
       await ctx.sendPaginated(pages);
     },
@@ -1777,7 +1736,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
       });
       if (session?.player?.historyTracks?.length) {
         const historyData = formatHistoryPage(session, page, ctx.t);
-        await ctx.reply.info(historyData.description, historyData.fields);
+        await ctx.sendPaginated([buildInfoPayload(ctx, historyData.title, historyData.description, [], { footer: historyData.footer })]);
         return;
       }
 
@@ -1788,25 +1747,14 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
         return;
       }
 
-      const lines = persisted.items.map(
-        (track: TrackDataLike, idx: number) => `${(persisted.page - 1) * persisted.pageSize + idx + 1}. ${trackLabel(track)}`
-      );
-      const linePages = chunkLines(lines, 1000);
-      if (linePages.length === 1) {
-        await ctx.reply.info(
-          ctx.t('history.summary', { page: persisted.page, totalPages: persisted.totalPages, count: persisted.total }),
-          [{ name: ctx.t('history.recentlyPlayed'), value: linePages[0] ?? '-' }]
-        );
-        return;
-      }
-
-      const pages = linePages.map((value, idx) => buildInfoPayload(
-        ctx,
-        `Persistent history ${idx + 1}/${linePages.length}`,
-        ctx.t('history.summary', { page: persisted.page, totalPages: persisted.totalPages, count: persisted.total }),
-        [{ name: ctx.t('history.recentlyPlayed'), value }]
-      ));
-      await ctx.sendPaginated(pages);
+      const description = [
+        formatHistoryLines(persisted.items, (persisted.page - 1) * persisted.pageSize, ctx.t),
+        '',
+        subtext(ctx.t('common.trackCount', { count: persisted.total })),
+      ].join('\n');
+      await ctx.sendPaginated([buildInfoPayload(ctx, ctx.t('history.recentlyPlayed'), description, [], {
+        footer: persisted.totalPages > 1 ? ctx.t('common.pageOf', { current: persisted.page, total: persisted.totalPages }) : null,
+      })]);
     },
   }));
 }

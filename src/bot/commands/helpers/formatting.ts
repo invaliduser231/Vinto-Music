@@ -2,8 +2,9 @@ import { ValidationError } from '../../../core/errors.ts';
 import { buildEmbed, knownSourceLabel } from '../../messageFormatter.ts';
 import { escapeMarkdown, maskedLink, relativeFromNow, subtext } from '../../fluxerMarkdown.ts';
 import type { CommandDefinition, EmbedAuthor, MessagePayload } from '../../../types/core.ts';
-import type { TranslationKey, Translator } from '../../../i18n/index.ts';
+import { createTranslator, type TranslationKey, type Translator } from '../../../i18n/index.ts';
 import {
+  DESCRIPTION_TEXT_LIMIT,
   EMBED_FIELD_TEXT_LIMIT,
   HISTORY_PAGE_SIZE,
   PENDING_PAGE_SIZE,
@@ -31,6 +32,7 @@ type SessionLike = {
     getProgressSeconds?: () => number;
     loopMode?: string;
     volumePercent?: number;
+    defaultVolumePercent?: number;
     historyTracks?: TrackLike[];
   };
   settings?: {
@@ -67,11 +69,13 @@ function formatTrackListLine(
   const requesterLabel = options.t ? options.t('common.requestedByLower') : 'requested by';
   const by = options.includeRequester !== false && track?.requestedBy ? `, ${requesterLabel} <@${track.requestedBy}>` : '';
   const duration = String(track?.duration ?? (options.t ? options.t('common.unknown') : 'Unknown'));
-  const titleRaw = compactTrackTitle(track?.title);
-  const staticLength = prefix.length + by.length + duration.length + 7;
+  const artistRaw = String(track?.artist ?? '').trim();
+  const titleRaw = cleanTrackTitle(track);
+  const artist = artistRaw ? `, ${escapeMarkdown(truncateWithEllipsis(artistRaw, 40))}` : '';
+  const staticLength = prefix.length + by.length + duration.length + artist.length + 7;
   const titleBudget = Math.max(16, Number.parseInt(String(maxChars), 10) - staticLength);
   const safeTitle = escapeMarkdown(truncateWithEllipsis(titleRaw, titleBudget));
-  return `${prefix}**${safeTitle}** (${duration})${by}`;
+  return `${prefix}**${safeTitle}**${artist} (${duration})${by}`;
 }
 
 export function joinLinesWithinLimit(lines: unknown[], maxChars: number = EMBED_FIELD_TEXT_LIMIT, t?: Translator) {
@@ -128,10 +132,22 @@ export function cleanTrackTitle(track: TrackLike | null | undefined) {
 }
 
 export function trackHeadline(track: TrackLike | null | undefined) {
-  const title = escapeMarkdown(cleanTrackTitle(track));
+  const title = escapeMarkdown(truncateWithEllipsis(cleanTrackTitle(track), 200));
   const linked = maskedLink(`**${title}**`, track?.url ?? null) || `**${title}**`;
   const artist = String(track?.artist ?? '').trim();
   return artist ? `${linked}, ${escapeMarkdown(artist)}` : linked;
+}
+
+export function formatSearchResult(track: TrackLike, index: number): string {
+  const title = cleanTrackTitle(track);
+  const safeTitle = escapeMarkdown(truncateWithEllipsis(title, 72));
+  const details = [
+    escapeMarkdown(String(track?.artist ?? '').trim()),
+    String(track?.duration ?? '').trim(),
+    knownSourceLabel(track?.source),
+  ].filter(Boolean).join(', ');
+  const line = `**${index}.** ${maskedLink(safeTitle, track?.url ?? null) || safeTitle}`;
+  return details ? `${line}\n${subtext(details)}` : line;
 }
 
 export function trackLabel(track: TrackLike) {
@@ -175,14 +191,6 @@ export function queuedTrackText(t: Translator, player: QueuePlayerLike | null | 
   return detail ? `${line}\n${detail}` : line;
 }
 
-export function trackLabelWithLink(track: TrackLike, t?: Translator) {
-  const duration = String(track?.duration ?? (t ? t('common.unknown') : 'Unknown'));
-  const title = escapeMarkdown(compactTrackTitle(track?.title));
-  const linkedTitle = maskedLink(`**${title}**`, track?.url ?? null) || `**${title}**`;
-  const requesterLabel = t ? t('common.requestedByLower') : 'requested by';
-  const by = track?.requestedBy ? `, ${requesterLabel} <@${track.requestedBy}>` : '';
-  return `${linkedTitle} (${duration})${by}`;
-}
 
 export function formatEta(remainingSeconds: number | null | undefined): string {
   const remaining = Number(remainingSeconds);
@@ -307,73 +315,91 @@ function sumTrackDurationsSeconds(tracks: TrackLike[]) {
   return total;
 }
 
-export function buildSessionStatusFooter(session: SessionLike, t?: Translator) {
-  const onOff = (value: boolean | undefined) => (t ? t(value ? 'common.on' : 'common.off') : (value ? 'on' : 'off'));
-  const params = {
-    loop: String(session.player?.loopMode ?? 'off'),
-    volume: session.player?.volumePercent ?? 100,
-    dedupe: onOff(session.settings?.dedupeEnabled),
-    stay: onOff(session.settings?.stayInVoiceEnabled),
-  };
-  if (t) return t('now.statusFooter', params);
-  return `Loop ${params.loop}, volume ${params.volume}%, dedupe ${params.dedupe}, 24/7 ${params.stay}`;
+export type ListPage = {
+  title: string;
+  description: string;
+  footer: string | null;
+};
+
+function nonDefaultQueueSettings(session: SessionLike, t: Translator): string[] {
+  const player = session.player;
+  const settings: string[] = [];
+  if (player?.loopMode === 'track') settings.push(t('queue.loopTrack'));
+  if (player?.loopMode === 'queue') settings.push(t('queue.loopQueue'));
+  if (session.settings?.stayInVoiceEnabled) settings.push(t('queue.stayOn'));
+  if (session.settings?.dedupeEnabled) settings.push(t('queue.dedupeOn'));
+  const volume = player?.volumePercent ?? 100;
+  if (volume !== (player?.defaultVolumePercent ?? 100)) settings.push(t('queue.volume', { percent: volume }));
+  return settings;
 }
 
-export function formatQueuePage(session: SessionLike, page: number, t?: Translator) {
+function playingLine(session: SessionLike, current: TrackLike, t: Translator): string {
+  const totalSec = parseDurationToSeconds(current.duration);
+  const progressSec = session.player?.getProgressSeconds?.() ?? 0;
+  const progress = current.isLive || totalSec == null
+    ? buildProgressBar(progressSec, Number.NaN, 0, { isLive: Boolean(current.isLive), t })
+    : t('queue.progressOf', { position: formatSeconds(Math.min(progressSec, totalSec)), total: formatSeconds(totalSec) });
+  const requester = String(current.requestedBy ?? '').trim();
+  return [
+    t('queue.playing'),
+    progress,
+    requester ? t('np.requestedBy', { user: `<@${requester}>` }) : '',
+  ].filter(Boolean).join(', ');
+}
+
+export function formatQueuePage(session: SessionLike, page: number, t: Translator = createTranslator()): ListPage {
   const pending = session.player?.pendingTracks ?? [];
   const current = session.player?.displayTrack ?? session.player?.currentTrack;
-  if (!current && pending.length === 0) return { description: t ? t('queue.empty') : 'Queue is empty.', fields: [] };
+  const title = t('queue.title');
+  if (!current && pending.length === 0) return { title, description: t('queue.empty'), footer: null };
 
   const totalPages = Math.max(1, Math.ceil(pending.length / PENDING_PAGE_SIZE));
   const safePage = Math.max(1, Math.min(page, totalPages));
   const start = (safePage - 1) * PENDING_PAGE_SIZE;
   const pageItems = pending.slice(start, start + PENDING_PAGE_SIZE);
-  const fields = [];
+  const lines: string[] = [];
 
   if (current) {
-    const durationSec = parseDurationToSeconds(current.duration);
-    const progressSec = session.player?.getProgressSeconds?.() ?? 0;
-    fields.push({
-      name: t ? t('queue.nowPlaying') : 'Now Playing',
-      value: joinLinesWithinLimit([
-        trackLabelWithLink(current, t),
-        buildProgressBar(progressSec, durationSec ?? Number.NaN, 12, { isLive: Boolean(current?.isLive), ...(t ? { t } : {}) }),
-      ], EMBED_FIELD_TEXT_LIMIT, t),
-    });
+    lines.push(trackHeadline(current), subtext(playingLine(session, current, t)));
   }
 
   if (pageItems.length) {
-    fields.push({
-      name: t ? t('queue.upNext', { page: safePage, total: totalPages }) : `Up Next (Page ${safePage}/${totalPages})`,
-      value: joinLinesWithinLimit(
-        pageItems.map((track, i) => formatTrackListLine(track, start + i + 1, TRACK_LINE_MAX_CHARS, { includeRequester: false, ...(t ? { t } : {}) })),
-        EMBED_FIELD_TEXT_LIMIT,
-        t,
-      ),
-    });
+    if (lines.length) lines.push('');
+    lines.push(`**${t('card.upNext')}**`);
+    lines.push(...pageItems.map((track, i) => formatTrackListLine(track, start + i + 1, TRACK_LINE_MAX_CHARS, { includeRequester: false, t })));
   }
 
   const pendingDurationSec = sumTrackDurationsSeconds(pending);
-  const footer = buildSessionStatusFooter(session, t);
   const currentRemainingSec = current?.isLive
     ? 0
     : Math.max(0, (parseDurationToSeconds(current?.duration) ?? 0) - (session.player?.getProgressSeconds?.() ?? 0));
   const endsAt = current?.isLive ? '' : formatEta(pendingDurationSec + currentRemainingSec);
-  const summary = t
-    ? t('queue.summary', { count: pending.length, remaining: formatSeconds(pendingDurationSec) })
-    : `${pending.length} tracks, ${formatSeconds(pendingDurationSec)} left`;
-  const endsSuffix = endsAt ? `, ${t ? t('queue.endsAt', { time: endsAt }) : `ends ${endsAt}`}` : '';
+  const summary = [
+    pending.length ? t('queue.summary', { count: pending.length, remaining: formatSeconds(pendingDurationSec) }) : '',
+    pending.length && endsAt ? t('queue.endsAt', { time: endsAt }) : '',
+    ...nonDefaultQueueSettings(session, t),
+  ].filter(Boolean).join(', ');
 
+  const body = joinLinesWithinLimit(lines, DESCRIPTION_TEXT_LIMIT, t);
   return {
-    description: `${summary}${endsSuffix}`,
-    footer,
-    fields,
+    title,
+    description: summary ? `${body}\n\n${subtext(summary)}` : body,
+    footer: totalPages > 1 ? t('common.pageOf', { current: safePage, total: totalPages }) : null,
   };
 }
 
-export function formatHistoryPage(session: SessionLike, page: number, t?: Translator) {
+export function formatHistoryLines(tracks: TrackLike[], start: number, t: Translator): string {
+  return joinLinesWithinLimit(
+    tracks.map((track, idx) => formatTrackListLine(track, start + idx + 1, TRACK_LINE_MAX_CHARS, { t })),
+    DESCRIPTION_TEXT_LIMIT,
+    t,
+  );
+}
+
+export function formatHistoryPage(session: SessionLike, page: number, t: Translator = createTranslator()): ListPage {
   const history = session.player?.historyTracks ?? [];
-  if (!history.length) return { description: t ? t('history.empty') : 'No playback history yet.', fields: [] };
+  const title = t('history.recentlyPlayed');
+  if (!history.length) return { title, description: t('history.empty'), footer: null };
 
   const totalPages = Math.max(1, Math.ceil(history.length / HISTORY_PAGE_SIZE));
   const safePage = Math.max(1, Math.min(page, totalPages));
@@ -381,17 +407,9 @@ export function formatHistoryPage(session: SessionLike, page: number, t?: Transl
   const pageItems = history.slice().reverse().slice(start, start + HISTORY_PAGE_SIZE);
 
   return {
-    description: t
-      ? t('history.summary', { page: safePage, totalPages, count: history.length })
-      : `Page ${safePage} of ${totalPages}, ${history.length} tracks`,
-    fields: [{
-      name: t ? t('history.recentlyPlayed') : 'Recently Played',
-      value: joinLinesWithinLimit(
-        pageItems.map((track, idx) => formatTrackListLine(track, start + idx + 1, TRACK_LINE_MAX_CHARS, t ? { t } : {})),
-        EMBED_FIELD_TEXT_LIMIT,
-        t,
-      ),
-    }],
+    title,
+    description: `${formatHistoryLines(pageItems, start, t)}\n\n${subtext(t('common.trackCount', { count: history.length }))}`,
+    footer: totalPages > 1 ? t('common.pageOf', { current: safePage, total: totalPages }) : null,
   };
 }
 

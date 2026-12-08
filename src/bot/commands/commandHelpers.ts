@@ -25,7 +25,7 @@ export {
   parseRequiredInteger,
   parseVoiceChannelArgument,
   trackLabel,
-  trackLabelWithLink,
+  formatHistoryLines,
   trackHeadline,
   cleanTrackTitle,
   compactTrackTitle,
