@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.20.0] - 2026-12-08
+
+- Stages:
+  - on a stage only speakers and stage moderators control playback, the audience gets a short notice
+  - `stageradio [on|off]` lets Vinto start a stage that is not live and keep the current track as its topic, on by default, needs a stage moderator role
+  - notices ask for Moderate Stage instead of Mute Members
+  - the audience list comes from the gateway, so commands from the audience need no REST lookup
+- Stats: `wrapped [@user] [period]` shows a personal recap with listening time, top tracks, top artist, usual listening hour and DJ rank; `charts` (alias `top`) takes 24h, week, month, year, all or days plus `global` and lists top artists. Both read a new play log in `play_events` that starts counting with this version
+- Commands: `npthread [on|off]` keeps now playing messages in one thread per session, `channelbitrate [on|off]` streams at the voice channel bitrate
+- Search: `adm:` (Audiomack), `au:` (Audius) and `mc:` (Mixcloud) prefixes
+- Monitoring: `STATUS_CHANNEL_ID` posts a status card that updates every minute, plus outage and resolved messages
+- Gateway:
+  - waits for `retry_after` when Fluxer limits session starts
+  - skips 18 dispatch events the bot never reads
+  - shows a notice while Fluxer reports a community as degraded
+- Config: `PLAY_LOG_RETENTION_DAYS` (default 400)
+- Fixes:
+  - only the primary shard reads the guild list at startup, the weekly recap uses the gateway's guilds, which ends the 429s after each deploy
+- Tests: gateway rate limit and health, stage access, stage radio, audience list, now playing threads, play log, status channel
+
 ## [0.19.0] - 2026-12-06
 
 - Commands: `normalize [on|off]` evens out loudness differences between tracks, off by default
