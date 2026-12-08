@@ -3,6 +3,7 @@ import { normalizeThumbnailUrl, toDurationLabel } from './trackUtils.ts';
 import type { MusicPlayer } from '../MusicPlayer.ts';
 import type { Track } from '../../types/domain.ts';
 import type { NodeLinkLoadResult, NodeLinkTrackData, NodeLinkTrackInfo } from './NodeLinkClient.ts';
+import { nodeLinkSourceLabel, reportStabilitySignal } from '../../monitoring/stabilitySignals.ts';
 
 type NodeLinkRuntime = MusicPlayer & {
   _buildTrack(input: Record<string, unknown>): Track;
@@ -152,6 +153,20 @@ function readResultSource(result: NodeLinkLoadResult): string | null {
   return null;
 }
 
+type IdentifierBuilder = {
+  buildIdentifier?: (query: string, options?: { searchIdentifier?: string | null }) => string;
+};
+
+function reportLoadFailure(client: IdentifierBuilder, query: string, options: { searchIdentifier?: string | null }) {
+  let identifier: string = query;
+  try {
+    identifier = client.buildIdentifier?.(query, options) ?? query;
+  } catch {
+    identifier = query;
+  }
+  reportStabilitySignal({ type: 'nodelink_load_failed', source: nodeLinkSourceLabel(identifier) });
+}
+
 export const nodeLinkMethods: NodeLinkMethods & ThisType<NodeLinkRuntime> = {
   isNodeLinkStreamingEnabled() {
     return Boolean(this.nodeLinkEnabled && this.nodeLinkClient?.enabled);
@@ -177,8 +192,15 @@ export const nodeLinkMethods: NodeLinkMethods & ThisType<NodeLinkRuntime> = {
     }
 
     if (!result) {
-      result = await this.nodeLinkClient.loadTracks(query, options);
+      const client = this.nodeLinkClient;
+      try {
+        result = await client.loadTracks(query, options);
+      } catch (err) {
+        reportLoadFailure(client as IdentifierBuilder, query, options);
+        throw err;
+      }
       const loadType = String(result?.loadType ?? '').trim().toLowerCase();
+      if (loadType === 'error') reportLoadFailure(client as IdentifierBuilder, query, options);
       if (cache && loadType && loadType !== 'empty' && loadType !== 'error') {
         if (cache.size >= NODELINK_RESOLVE_CACHE_MAX_ENTRIES) {
           const oldestKey = cache.keys().next().value;

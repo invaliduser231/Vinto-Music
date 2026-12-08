@@ -65,11 +65,15 @@ import {
   type PumpStats,
 } from './voiceStats.ts';
 import {
+  GATEWAY_OFFLINE_MESSAGE,
+  STAGE_SPEAKER_TIMEOUT_MESSAGE,
   VOICE_P2P_CONSENT_REQUIRED,
+  VOICE_SERVER_TIMEOUT_MESSAGE,
   isFinalVoiceJoinRefusal,
   isVoiceJoinRefusal,
   p2pJoinRefusal,
   parseVoiceJoinRefusal,
+  reportVoiceConnectFailure,
   voiceJoinQueueDelayMs,
   withVoiceJoinSlot,
   type GatewayErrorPayload,
@@ -77,6 +81,7 @@ import {
   type VoiceP2pChannelState,
 } from './voiceJoin.ts';
 import type { EarrapeProfileSnapshot, EarrapeProfileStoreLike } from '../types/domain.ts';
+import { reportStabilitySignal } from '../monitoring/stabilitySignals.ts';
 
 const VOICE_STATE_RESET_SETTLE_MS = 400;
 const RECONNECT_MAX_ATTEMPTS = 5;
@@ -94,8 +99,7 @@ export { toVoiceRoomUrl, FRAME_DURATION_MS };
 export { VoiceJoinRefusedError, isVoiceJoinRefusal } from './voiceJoin.ts';
 export type { EarrapeDetectionEvent };
 
-export const GATEWAY_OFFLINE_MESSAGE = 'Gateway socket is not open, voice join was not sent.';
-export const STAGE_SPEAKER_TIMEOUT_MESSAGE = 'Not allowed to speak on this stage yet.';
+export { GATEWAY_OFFLINE_MESSAGE, STAGE_SPEAKER_TIMEOUT_MESSAGE };
 
 type VoiceConnectionOptions = {
   logger?: {
@@ -391,7 +395,10 @@ export class VoiceConnection {
       return this.connectingPromise;
     }
 
-    const attempt = this._connect(channelId).finally(() => {
+    const attempt = this._connect(channelId).catch((err: unknown) => {
+      reportVoiceConnectFailure(err);
+      throw err;
+    }).finally(() => {
       this.connectingPromise = null;
     });
     this.connectingPromise = attempt;
@@ -711,12 +718,14 @@ export class VoiceConnection {
         previousChannelId,
         moved: channelId !== previousChannelId,
       });
+      reportStabilitySignal({ type: 'voice_grant_swap', kind: channelId !== previousChannelId ? 'move' : 'region', ok: true });
     } catch (err) {
       this.logger?.warn?.('Following a new voice grant failed, rejoining', {
         guildId: this.guildId,
         channelId,
         error: err instanceof Error ? err.message : String(err),
       });
+      reportStabilitySignal({ type: 'voice_grant_swap', kind: channelId !== previousChannelId ? 'move' : 'region', ok: false });
       this._pendingGrant = null;
       if (channelId) this._rejoinAfterGrantSwap = channelId;
     }
@@ -824,6 +833,7 @@ export class VoiceConnection {
             channelId,
             attempt,
           });
+          reportStabilitySignal({ type: 'voice_reconnect', outcome: 'restored', guildId: this.guildId, reason: null });
           return;
         } catch (err) {
           if (token !== this._reconnectToken) return;
@@ -857,12 +867,14 @@ export class VoiceConnection {
 
       if (token !== this._reconnectToken) return;
 
+      const gaveUpReason = refused ? 'join_refused' : gaveUpWaitingForGateway ? 'gateway_unavailable' : 'attempts_exhausted';
       this.logger?.error?.('Voice reconnect gave up', {
         guildId: this.guildId,
         channelId,
         attempts: this._reconnectMaxAttempts,
-        reason: refused ? 'join_refused' : gaveUpWaitingForGateway ? 'gateway_unavailable' : 'attempts_exhausted',
+        reason: gaveUpReason,
       });
+      reportStabilitySignal({ type: 'voice_reconnect', outcome: 'failed', guildId: this.guildId, reason: gaveUpReason });
       this._notifyReconnectFailed(lastError, channelId);
     } finally {
       if (token === this._reconnectToken) {
@@ -1461,7 +1473,7 @@ export class VoiceConnection {
             timeoutMs: this.connectTimeoutMs,
             ...(this.gateway.describeConnectionState?.() ?? {}),
           });
-          reject(new Error('Timeout waiting for VOICE_SERVER_UPDATE.'));
+          reject(new Error(VOICE_SERVER_TIMEOUT_MESSAGE));
         }, this.connectTimeoutMs);
       };
 

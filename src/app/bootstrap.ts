@@ -47,7 +47,16 @@ import { fetchGlobalGuildCount } from '../bot/commands/helpers/guildStats.ts';
 import { sanitizeBrokenLocalProxyEnv } from './proxy.ts';
 import { setPrivateUrlPolicy } from '../utils/safeHttp.ts';
 import { verifyApiConnectivity, resolveGatewayUrl } from './connectivity.ts';
-import { bindGatewayMetrics, bindSessionMetrics, createAppMetrics } from './metrics.ts';
+import {
+  bindGatewayMetrics,
+  bindSessionMetrics,
+  bindStabilitySignalMetrics,
+  createAppMetrics,
+  recordNodeLinkProbe,
+  setProcessInfo,
+} from './metrics.ts';
+import { startHealthProbe } from './healthProbe.ts';
+import { getAppVersion } from '../utils/appVersion.ts';
 import { isGatewayRecovering, unhealthyExitThresholdMs } from './unhealthyExit.ts';
 import {
   AUDIO_THREAD_WATCHDOG_INTERVAL_MS,
@@ -63,6 +72,7 @@ import { PresenceController, type PresenceStats } from './presence.ts';
 import type { SessionManagerOptions } from '../types/domain.ts';
 const PRESENCE_ROTATION_INTERVAL_MS = 10 * 60 * 1000;
 const NODELINK_PRESENCE_PROBE_MS = 60 * 1000;
+const NODELINK_HEALTH_PROBE_MS = 60 * 1000;
 const RSS_EXIT_CONSECUTIVE_BREACHES = 3;
 
 type DnsWithDefaultOrder = typeof dns & {
@@ -86,6 +96,8 @@ export async function startApp() {
   sanitizeBrokenLocalProxyEnv(logger);
 
   const metricSet = createAppMetrics();
+  setProcessInfo(metricSet, { startedAtMs: startedAt, version: getAppVersion() });
+  const unbindStabilityMetrics = bindStabilitySignalMetrics(metricSet);
   let gatewayConnected = false;
   let shuttingDown = false;
   let unhealthySince = 0;
@@ -766,6 +778,15 @@ export async function startApp() {
         requestTimeoutMs: Math.min(config.nodeLinkRequestTimeoutMs, 5_000),
       })
     : null;
+  const stopNodeLinkProbe = monitoringNodeLinkClient
+    ? startHealthProbe({
+      check: () => monitoringNodeLinkClient.getInfo(),
+      intervalMs: NODELINK_HEALTH_PROBE_MS,
+      onResult: (up) => {
+        recordNodeLinkProbe(metricSet, up);
+      },
+    })
+    : null;
 
   const monitoringServer = new MonitoringServer({
     enabled: config.monitoringEnabled,
@@ -1114,6 +1135,8 @@ export async function startApp() {
     stageSpeaker.stop();
     unbindSessionMetrics();
     unbindGatewayMetrics();
+    unbindStabilityMetrics();
+    stopNodeLinkProbe?.();
     if (presenceUpdateHandle) {
       clearInterval(presenceUpdateHandle);
       presenceUpdateHandle = null;

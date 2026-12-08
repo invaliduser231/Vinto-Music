@@ -1,3 +1,5 @@
+import { reportStabilitySignal, type VoiceConnectFailureKind } from '../monitoring/stabilitySignals.ts';
+
 export const VOICE_JOIN_REFUSAL_CODES = [
   'VOICE_PERMISSION_DENIED',
   'VOICE_MEMBER_TIMED_OUT',
@@ -18,6 +20,10 @@ export const VOICE_JOIN_REFUSAL_CODES = [
 export type VoiceJoinRefusalCode = typeof VOICE_JOIN_REFUSAL_CODES[number];
 
 export const VOICE_JOIN_QUEUE_JITTER_MS = 250;
+
+export const GATEWAY_OFFLINE_MESSAGE = 'Gateway socket is not open, voice join was not sent.';
+export const STAGE_SPEAKER_TIMEOUT_MESSAGE = 'Not allowed to speak on this stage yet.';
+export const VOICE_SERVER_TIMEOUT_MESSAGE = 'Timeout waiting for VOICE_SERVER_UPDATE.';
 
 const RETRYABLE_REFUSAL_CODES: ReadonlySet<string> = new Set(['VOICE_TOKEN_FAILED']);
 const NON_JOIN_GATEWAY_ERROR_CODES: ReadonlySet<string> = new Set(['VOICE_MISSING_CONNECTION_ID']);
@@ -67,6 +73,24 @@ export function isVoiceJoinRefusal(error: unknown): error is VoiceJoinRefusedErr
 
 export function isFinalVoiceJoinRefusal(error: unknown): error is VoiceJoinRefusedError {
   return isVoiceJoinRefusal(error) && !error.retryable;
+}
+
+export function classifyVoiceConnectFailure(error: unknown): VoiceConnectFailureKind {
+  if (isVoiceJoinRefusal(error)) return 'refused';
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  if (message === GATEWAY_OFFLINE_MESSAGE) return 'gateway';
+  if (message === VOICE_SERVER_TIMEOUT_MESSAGE) return 'timeout';
+  if (message === STAGE_SPEAKER_TIMEOUT_MESSAGE) return 'stage';
+  return 'livekit';
+}
+
+export function reportVoiceConnectFailure(error: unknown): void {
+  const kind = classifyVoiceConnectFailure(error);
+  reportStabilitySignal({
+    type: 'voice_connect_failed',
+    kind,
+    code: isVoiceJoinRefusal(error) ? error.code : null,
+  });
 }
 
 export function parseVoiceJoinRefusal(data: unknown): VoiceJoinRefusedError | null {

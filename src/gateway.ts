@@ -504,6 +504,7 @@ export class Gateway extends EventEmitter {
 
       case Op.INVALID_SESSION:
         this.logger?.warn?.('Gateway invalid session', { canResume: Boolean(d) });
+        this.emit('invalid_session', { canResume: Boolean(d) });
         if (!d) {
           this.sessionId = null;
           this.sequence = null;
@@ -695,6 +696,7 @@ export class Gateway extends EventEmitter {
     }
 
     this._send(Op.IDENTIFY, payload);
+    this.emit('identify');
   }
 
   _resume() {
@@ -703,6 +705,7 @@ export class Gateway extends EventEmitter {
       session_id: this.sessionId,
       seq: this.sequence,
     });
+    this.emit('resume');
   }
 
   _startHeartbeat() {
