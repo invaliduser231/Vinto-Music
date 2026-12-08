@@ -14,9 +14,22 @@ type VoiceStatePayload = {
   connection_id?: string | null;
 };
 
+type ChannelPayload = {
+  id?: string | null;
+  guild_id?: string | null;
+  type?: number | null;
+  bitrate?: number | null;
+};
+
+type VoiceChannelInfo = { guildId: string; stage: boolean; bitrate: number | null };
+
+const GUILD_VOICE = 2;
+const GUILD_STAGE_VOICE = 13;
+
 type GatewayPayload = {
   id?: string | null;
   guild_id?: string | null;
+  channels?: ChannelPayload[] | null;
   stage_counts?: Array<{ channel_id?: string | null; listener_count?: number | null }> | null;
   guilds?: Array<{ id?: string | null; voice_states?: VoiceStatePayload[] | null }> | null;
   voice_states?: VoiceStatePayload[] | null;
@@ -34,6 +47,13 @@ type RestLike = {
   getVoiceState?: (guildId: string, userId: string) => Promise<unknown>;
 };
 
+type StageAudienceListPayload = {
+  guild_id?: string | null;
+  channel_id?: string | null;
+  count?: number | null;
+  ops?: Array<{ op?: string; range?: number[]; items?: Array<{ user_id?: string | null }> }> | null;
+};
+
 type StageCountsPayload = {
   guild_id?: string | null;
   channel_id?: string | null;
@@ -48,6 +68,8 @@ export class VoiceStateStore extends EventEmitter {
   stageAudience: Map<string, Map<string, number>>;
   stageChannels: Map<string, Set<string>>;
   audienceMembers: Map<string, { channelId: string; expiresAt: number }>;
+  audienceLists: Map<string, Array<string | undefined>>;
+  voiceChannels: Map<string, VoiceChannelInfo>;
 
   constructor(logger?: LoggerLike) {
     super();
@@ -58,6 +80,8 @@ export class VoiceStateStore extends EventEmitter {
     this.stageAudience = new Map();
     this.stageChannels = new Map();
     this.audienceMembers = new Map();
+    this.audienceLists = new Map();
+    this.voiceChannels = new Map();
   }
 
   register(gateway: { on: (event: string, listener: BivariantCallback<[GatewayPayload], void>) => void }) {
@@ -82,6 +106,7 @@ export class VoiceStateStore extends EventEmitter {
     gateway.on('GUILD_CREATE', (payload: GatewayPayload) => {
       const guildId = payload?.id;
       const count = this._seedGuildStates(guildId, payload?.voice_states ?? undefined);
+      for (const channel of payload?.channels ?? []) this._upsertChannel(channel, guildId ?? null);
       for (const counts of payload?.stage_counts ?? []) {
         this.setStageAudience(guildId ?? null, counts?.channel_id ?? null, counts?.listener_count ?? 0);
       }
@@ -115,11 +140,31 @@ export class VoiceStateStore extends EventEmitter {
       this.setStageAudience(payload?.guild_id ?? null, payload?.channel_id ?? null, payload?.listener_count ?? 0);
     });
 
+    gateway.on('CHANNEL_CREATE', (payload: GatewayPayload & ChannelPayload) => this._upsertChannel(payload, null));
+    gateway.on('CHANNEL_UPDATE', (payload: GatewayPayload & ChannelPayload) => this._upsertChannel(payload, null));
+    gateway.on('CHANNEL_UPDATE_BULK', (payload: GatewayPayload) => {
+      for (const channel of payload?.channels ?? []) this._upsertChannel(channel, payload?.guild_id ?? null);
+    });
+    gateway.on('CHANNEL_DELETE', (payload: GatewayPayload & ChannelPayload) => {
+      const channelId = String(payload?.id ?? '').trim();
+      if (channelId) this.voiceChannels.delete(channelId);
+    });
+
+    gateway.on('STAGE_AUDIENCE_LIST_UPDATE', (payload: GatewayPayload & StageAudienceListPayload) => {
+      this.applyAudienceList(payload);
+    });
+
     gateway.on('GUILD_DELETE', (payload: GatewayPayload) => {
       const guildId = payload?.id ?? payload?.guild_id;
       if (!guildId) return;
       this.guildVoiceStates.delete(guildId);
       this.stageAudience.delete(guildId);
+      for (const key of [...this.audienceLists.keys()]) {
+        if (key.startsWith(`${guildId}:`)) this.audienceLists.delete(key);
+      }
+      for (const [channelId, info] of [...this.voiceChannels]) {
+        if (info.guildId === guildId) this.voiceChannels.delete(channelId);
+      }
     });
   }
 
@@ -134,15 +179,16 @@ export class VoiceStateStore extends EventEmitter {
 
     const known = this.guildVoiceStates.get(guildId)?.get(userId) ?? null;
     if (known) return known;
-    const audience = this.audienceMembers.get(`${guildId}:${userId}`);
-    if (!audience || audience.expiresAt < Date.now()) return null;
-    return audience.channelId;
+    return this.stageAudienceChannel(guildId, userId);
   }
 
   setStageChannel(guildId: string, channelId: string, active: boolean) {
     const channels = this.stageChannels.get(guildId) ?? new Set<string>();
     if (active) channels.add(channelId);
-    else channels.delete(channelId);
+    else {
+      channels.delete(channelId);
+      this.audienceLists.delete(`${guildId}:${channelId}`);
+    }
     if (channels.size) this.stageChannels.set(guildId, channels);
     else this.stageChannels.delete(guildId);
   }
@@ -161,8 +207,75 @@ export class VoiceStateStore extends EventEmitter {
 
   stageAudienceChannel(guildId: string, userId: string): string | null {
     const audience = this.audienceMembers.get(`${guildId}:${userId}`);
-    if (!audience || audience.expiresAt < Date.now()) return null;
-    return audience.channelId;
+    if (audience && audience.expiresAt >= Date.now()) return audience.channelId;
+    const prefix = `${guildId}:`;
+    for (const [key, members] of this.audienceLists) {
+      if (key.startsWith(prefix) && members.includes(userId)) return key.slice(prefix.length);
+    }
+    return null;
+  }
+
+  isStageChannel(channelId: string | null | undefined): boolean {
+    return Boolean(channelId && this.voiceChannels.get(channelId)?.stage);
+  }
+
+  guildHasStageChannel(guildId: string): boolean {
+    for (const info of this.voiceChannels.values()) {
+      if (info.guildId === guildId && info.stage) return true;
+    }
+    return false;
+  }
+
+  channelBitrate(channelId: string | null | undefined): number | null {
+    return channelId ? this.voiceChannels.get(channelId)?.bitrate ?? null : null;
+  }
+
+  _upsertChannel(channel: ChannelPayload | null | undefined, fallbackGuildId: string | null) {
+    const channelId = String(channel?.id ?? '').trim();
+    if (!channelId) return;
+    const type = Number(channel?.type);
+    if (type !== GUILD_VOICE && type !== GUILD_STAGE_VOICE) {
+      this.voiceChannels.delete(channelId);
+      return;
+    }
+    const guildId = String(channel?.guild_id ?? fallbackGuildId ?? '').trim();
+    if (!guildId) return;
+    const bitrate = Number(channel?.bitrate);
+    this.voiceChannels.set(channelId, {
+      guildId,
+      stage: type === GUILD_STAGE_VOICE,
+      bitrate: Number.isFinite(bitrate) && bitrate > 0 ? bitrate : null,
+    });
+  }
+
+  isStageAudience(guildId: string, userId: string): boolean {
+    if (this.guildVoiceStates.get(guildId)?.get(userId)) return false;
+    return this.stageAudienceChannel(guildId, userId) != null;
+  }
+
+  async lookupVoiceChannel(guildId: string, userId: string, rest: RestLike | null | undefined) {
+    const known = this.guildVoiceStates.get(guildId)?.get(userId) ?? this.stageAudienceChannel(guildId, userId);
+    if (known) return known;
+    return this._voiceChannelFromVoiceStateRoute(guildId, userId, rest);
+  }
+
+  applyAudienceList(payload: StageAudienceListPayload) {
+    const guildId = String(payload?.guild_id ?? '').trim();
+    const channelId = String(payload?.channel_id ?? '').trim();
+    if (!guildId || !channelId) return;
+    const key = `${guildId}:${channelId}`;
+    const members = this.audienceLists.get(key) ?? [];
+    for (const op of payload?.ops ?? []) {
+      const [start, end] = Array.isArray(op?.range) ? op.range : [];
+      if (op?.op !== 'SYNC' || !Number.isInteger(start) || !Number.isInteger(end)) continue;
+      for (let index = start as number; index <= (end as number); index += 1) {
+        const userId = op.items?.[index - (start as number)]?.user_id;
+        members[index] = userId ? String(userId) : undefined;
+      }
+    }
+    const count = Math.max(0, Number(payload?.count ?? members.length) || 0);
+    members.length = Math.min(members.length, count);
+    this.audienceLists.set(key, members);
   }
 
   async lookupStageAudience(guildId: string, userId: string, rest: RestLike | null | undefined) {
@@ -170,6 +283,8 @@ export class VoiceStateStore extends EventEmitter {
     if (this.guildVoiceStates.get(guildId)?.get(userId)) return null;
     const cached = this.audienceMembers.get(`${guildId}:${userId}`);
     if (cached && cached.expiresAt - Date.now() > 30_000) return cached.channelId;
+    const listed = this.stageAudienceChannel(guildId, userId);
+    if (listed) return listed;
     return this._voiceChannelFromVoiceStateRoute(guildId, userId, rest);
   }
 

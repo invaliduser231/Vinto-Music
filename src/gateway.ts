@@ -14,7 +14,9 @@ const Op = {
   HELLO: 10,
   HEARTBEAT_ACK: 11,
   GATEWAY_ERROR: 12,
+  LAZY_REQUEST: 14,
 };
+const STAGE_AUDIENCE_RANGES = [[0, 99], [100, 199], [200, 299]];
 
 const NON_RECOVERABLE_CLOSE_CODES = new Set([
   4004, // authentication failed
@@ -176,6 +178,7 @@ export class Gateway extends EventEmitter {
   ownGuildIds: Set<string>;
   degradedGuildIds: Set<string>;
   identifyNotBefore: number;
+  stageAudienceSubscriptions: Map<string, string>;
   constructor(options: GatewayOptions) {
     super();
 
@@ -192,6 +195,7 @@ export class Gateway extends EventEmitter {
     this.ownGuildIds = new Set();
     this.degradedGuildIds = new Set();
     this.identifyNotBefore = 0;
+    this.stageAudienceSubscriptions = new Map();
 
     this.reconnectBaseDelayMs = options.reconnectBaseDelayMs ?? 1_000;
     this.reconnectMaxDelayMs = options.reconnectMaxDelayMs ?? 30_000;
@@ -463,6 +467,7 @@ export class Gateway extends EventEmitter {
           this.reconnectAttempts = 0;
           this.degradedGuildIds.clear();
           this._seedOwnGuilds(ready);
+          this._resendStageAudienceSubscriptions();
           this.logger?.info?.('Gateway ready', {
             user: String(ready?.user?.username ?? 'unknown'),
           });
@@ -549,6 +554,34 @@ export class Gateway extends EventEmitter {
       this.degradedGuildIds.add(guildId);
     } else {
       this.degradedGuildIds.delete(guildId);
+    }
+  }
+
+  subscribeStageAudience(guildId: string, channelId: string | null) {
+    const safeGuildId = String(guildId ?? '').trim();
+    if (!safeGuildId) return;
+    const safeChannelId = String(channelId ?? '').trim();
+    if (safeChannelId) {
+      if (this.stageAudienceSubscriptions.get(safeGuildId) === safeChannelId) return;
+      this.stageAudienceSubscriptions.set(safeGuildId, safeChannelId);
+    } else if (!this.stageAudienceSubscriptions.delete(safeGuildId)) {
+      return;
+    }
+    this._sendStageAudienceSubscription(safeGuildId, safeChannelId || null);
+  }
+
+  _sendStageAudienceSubscription(guildId: string, channelId: string | null) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    this._send(Op.LAZY_REQUEST, {
+      subscriptions: {
+        [guildId]: { stage_audience: channelId ? { [channelId]: STAGE_AUDIENCE_RANGES } : {} },
+      },
+    });
+  }
+
+  _resendStageAudienceSubscriptions() {
+    for (const [guildId, channelId] of this.stageAudienceSubscriptions) {
+      this._sendStageAudienceSubscription(guildId, channelId);
     }
   }
 
