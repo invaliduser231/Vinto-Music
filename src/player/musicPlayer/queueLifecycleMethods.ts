@@ -3,6 +3,7 @@ import { LOOP_QUEUE, LOOP_TRACK } from './constants.ts';
 import { isHttpUrl, isYouTubeUrl } from './trackUtils.ts';
 import type { MusicPlayer } from '../MusicPlayer.ts';
 import type { Track } from '../../types/domain.ts';
+import { resolveTrackEndReason, type TrackEndReason } from '../trackEndReason.ts';
 
 const EARLY_CLOSE_MIN_REMAINING_SEC = 10;
 const RECOVERY_WINDOW_MS = 10 * 60_000;
@@ -55,8 +56,8 @@ export type QueueLifecycleMethods = {
   pause(): boolean;
   resume(): boolean;
   _setPipelinePaused(paused: unknown): boolean;
-  skip(): boolean;
-  stop(): void;
+  skip(reason?: TrackEndReason): boolean;
+  stop(reason?: TrackEndReason): void;
   _handleTrackClose(track: Track, code: unknown, signal: unknown, playbackToken?: number | null): Promise<void>;
 };
 type QueueLifecycleRuntime = MusicPlayer & QueueLifecycleMethods & {
@@ -305,8 +306,9 @@ export const queueLifecycleMethods: QueueLifecycleMethods & ThisType<QueueLifecy
     return changed;
   },
 
-  skip(this: QueueLifecycleRuntime) {
+  skip(this: QueueLifecycleRuntime, reason = 'skipped') {
     if (!this.playing) return false;
+    this.pendingEndReason = reason;
     this._invalidatePlaybackStartup();
     this.nextPlaybackStartupHint = 'skip';
     this.skipRequested = true;
@@ -316,7 +318,8 @@ export const queueLifecycleMethods: QueueLifecycleMethods & ThisType<QueueLifecy
     return true;
   },
 
-  stop(this: QueueLifecycleRuntime) {
+  stop(this: QueueLifecycleRuntime, reason = 'stopped') {
+    this.pendingEndReason = reason;
     this._invalidatePlaybackStartup();
     this.skipRequested = true;
     this.consecutiveStartupFailures = 0;
@@ -422,6 +425,19 @@ export const queueLifecycleMethods: QueueLifecycleMethods & ThisType<QueueLifecy
       && liveRestartDelayMs == null
     );
     this.pendingSeekTrack = null;
+    const requestedEndReason = this.pendingEndReason;
+    this.pendingEndReason = null;
+    const voiceConnected = this.voice && typeof this.voice.connected === 'boolean' ? this.voice.connected : null;
+    const endReason = continuationTrack
+      ? null
+      : resolveTrackEndReason({
+        skipRequested: wasSkip,
+        requestedReason: requestedEndReason,
+        voiceConnected,
+        isLive: isLiveStream,
+        elapsedSeconds,
+        durationSeconds: expectedDurationSeconds,
+      });
 
     this._cleanupProcesses();
     this.playing = false;
@@ -436,6 +452,8 @@ export const queueLifecycleMethods: QueueLifecycleMethods & ThisType<QueueLifecy
       skipped: wasSkip,
       seekRestart: Boolean(continuationTrack),
       elapsedSeconds,
+      durationSeconds: expectedDurationSeconds,
+      endReason,
     });
 
     if (endedEarly) {

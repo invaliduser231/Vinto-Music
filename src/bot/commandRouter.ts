@@ -171,6 +171,7 @@ type SessionEventPayload = {
   reason?: string | null;
   seekRestart?: boolean;
   skipped?: boolean;
+  sessionEnded?: boolean;
   restoredFromPersistentSession?: boolean;
 };
 
@@ -1007,8 +1008,8 @@ export class CommandRouter {
     });
 
     this.sessions.on('trackEnd', async (payload?: SessionEventPayload) => {
-      const { session, track, seekRestart, skipped } = payload ?? {};
-      if (!session?.guildId || !track) return;
+      const { session, track, seekRestart, skipped, sessionEnded } = payload ?? {};
+      if (!session?.guildId || !track || sessionEnded) return;
       if (seekRestart) {
         const url = String(track.url ?? '').trim();
         if (url) this.restartingTrackUrls.set(this._nowPlayingKey(session), url);

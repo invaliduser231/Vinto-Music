@@ -888,7 +888,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
         }
 
         if (shouldInterruptLivePlayback) {
-          session.player.skip();
+          session.player.skip('replaced');
           await progress.success(ctx.t('radio.interruptedTuning', { track: trackLabel(added[0] ?? track) }));
         } else if (!session.player.playing) {
           await session.player.play();
@@ -990,7 +990,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
         }
 
         if (shouldInterruptLivePlayback) {
-          session.player.skip();
+          session.player.skip('replaced');
         } else if (!session.player.playing) {
           await session.player.play();
         }

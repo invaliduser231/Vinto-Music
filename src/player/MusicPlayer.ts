@@ -60,6 +60,7 @@ import {
   type AttachmentUrlRefresher,
 } from './musicPlayer/attachmentUrls.ts';
 import type { PipelineProcess, Track } from '../types/domain.ts';
+import type { TrackEndReason } from './trackEndReason.ts';
 
 const NORMALIZED_INPUT_URL_CACHE_MAX_SIZE = 500;
 const DEEZER_STREAM_META_CACHE_MAX_SIZE = 1_000;
@@ -279,6 +280,7 @@ export class MusicPlayer extends EventEmitter {
   playing: boolean;
   paused: boolean;
   skipRequested: boolean;
+  pendingEndReason: TrackEndReason | null;
   pendingSeekTrack: Track | null;
   trackHistory: Track[];
   maxHistorySize: number;
@@ -419,6 +421,7 @@ export class MusicPlayer extends EventEmitter {
     this.playing = false;
     this.paused = false;
     this.skipRequested = false;
+    this.pendingEndReason = null;
 
     this.pendingSeekTrack = null;
     this.trackHistory = [];
@@ -782,6 +785,7 @@ export class MusicPlayer extends EventEmitter {
     this.playing = true;
     this.paused = false;
     this.skipRequested = false;
+    this.pendingEndReason = null;
     let ffmpegStartupStderr = '';
     let onFfmpegStartupStderr = null;
     let ffmpegProc = null;

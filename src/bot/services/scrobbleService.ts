@@ -28,6 +28,7 @@ type SessionEventPayload = {
   session?: SessionLike | null;
   track?: Record<string, unknown> | null;
   seekRestart?: boolean;
+  sessionEnded?: boolean;
   restoredFromPersistentSession?: boolean;
 };
 
@@ -284,7 +285,7 @@ export class ScrobbleService {
 
     const playback = this.active.get(sessionId);
     if (!playback) return;
-    if (payload?.seekRestart === true) return;
+    if (payload?.seekRestart === true || payload?.sessionEnded === true) return;
 
     this.active.delete(sessionId);
     this._accumulate(playback, Date.now());

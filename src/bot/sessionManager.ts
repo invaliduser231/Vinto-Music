@@ -2,6 +2,7 @@ import { EventEmitter } from 'events';
 import { guildBelongsToShard, shardAssignmentFromConfig } from '../core/sharding.ts';
 import { VoiceConnection, type EarrapeDetectionEvent } from '../voice/VoiceConnection.ts';
 import { MusicPlayer } from '../player/MusicPlayer.ts';
+import { parseTrackDurationSeconds, trackEndReasonForDestroy } from '../player/trackEndReason.ts';
 import { createTranslator, resolveLocale, type Translator } from '../i18n/index.ts';
 import type {
   GuildConfig,
@@ -36,6 +37,33 @@ import {
   type PendingRestore,
   type WatchdogHost,
 } from './sessionManager/voiceWatchdog.ts';
+
+export function interruptedTrackEndPayload(session: Session, destroyReason: string): Record<string, unknown> | null {
+  const player = session?.player as (Session['player'] & { trackStartedAtMs?: unknown }) | null | undefined;
+  const track = player?.currentTrack as { duration?: unknown } | null | undefined;
+  if (!player?.playing || !track || player.trackStartedAtMs == null) return null;
+
+  let elapsedSeconds: number | null = null;
+  try {
+    const progress = Number(player.getProgressSeconds?.());
+    elapsedSeconds = Number.isFinite(progress) ? progress : null;
+  } catch {
+    elapsedSeconds = null;
+  }
+
+  return {
+    session,
+    track,
+    code: null,
+    signal: null,
+    skipped: true,
+    seekRestart: false,
+    sessionEnded: true,
+    elapsedSeconds,
+    durationSeconds: parseTrackDurationSeconds(track.duration),
+    endReason: trackEndReasonForDestroy(destroyReason),
+  };
+}
 
 const PERSISTENT_RESTORE_CONNECT_RETRY_ATTEMPTS = 3;
 const PERSISTENT_RESTORE_CONNECT_RETRY_DELAY_MS = 2_000;
@@ -1117,6 +1145,8 @@ export class SessionManager extends EventEmitter {
       this._clearKickTimer(session);
       this._clearVoiceRetryTimer(session);
 
+      const interruptedTrackEnd = interruptedTrackEndPayload(session, reason);
+
       try {
         session.player.stop?.();
       } catch {
@@ -1126,6 +1156,7 @@ export class SessionManager extends EventEmitter {
       this._detachPlayerListeners(session);
 
       await session.connection.disconnect?.().catch(() => null);
+      if (interruptedTrackEnd) this.emit('trackEnd', interruptedTrackEnd);
       this.emit('destroyed', { session, reason });
 
       if (reason !== 'shutdown' && voiceChannelId) {

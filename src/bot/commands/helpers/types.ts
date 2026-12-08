@@ -10,6 +10,7 @@ import type { ScrobbleService } from '../../services/scrobbleService.ts';
 import type { LastFmCrownStore } from '../../services/lastFmCrownStore.ts';
 import type { ShardTotals } from '../../services/shardRegistry.ts';
 import type { SessionAutoPauseState } from '../../../types/domain.ts';
+import type { TrackEndReason } from '../../../player/trackEndReason.ts';
 
 export type LastFmBundle = {
   client: LastFmClient;
@@ -130,7 +131,7 @@ export type SessionLike = {
     ) => Promise<void>;
     enqueueResolvedTracks: (tracks: unknown[], options?: Record<string, unknown>) => TrackDataLike[];
     play: () => Promise<unknown>;
-    skip: () => Promise<unknown> | unknown;
+    skip: (reason?: TrackEndReason) => Promise<unknown> | unknown;
     pause: () => unknown;
     resume: () => unknown;
     stop: () => Promise<unknown> | unknown;

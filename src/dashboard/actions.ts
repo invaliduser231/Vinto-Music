@@ -1,5 +1,6 @@
 import type { Session, Track } from '../types/domain.ts';
 import { clearAutoPause } from '../bot/sessionManager/autoPause.ts';
+import type { TrackEndReason } from '../player/trackEndReason.ts';
 
 const MAX_ENQUEUE_QUERY_LENGTH = 500;
 
@@ -8,7 +9,7 @@ type LoopMode = 'off' | 'track' | 'queue';
 type PlayerControl = Session['player'] & {
   pause?: () => boolean;
   resume?: () => boolean;
-  skip?: () => boolean;
+  skip?: (reason?: TrackEndReason) => boolean;
   playing?: boolean;
   seekTo?: (seconds: number) => number;
   setVolumePercent?: (value: number) => number;
@@ -229,7 +230,7 @@ export async function runDashboardAction(
     if (!added.length) return { ok: false };
 
     if (player.playing) {
-      return { ok: Boolean(player.skip?.()) };
+      return { ok: Boolean(player.skip?.('replaced')) };
     }
     if (typeof player.play !== 'function') return { ok: false };
     try {
@@ -251,7 +252,7 @@ export async function runDashboardAction(
       dedupe: false,
     });
     if (!added.length) return { ok: false };
-    if (player.playing) return { ok: Boolean(player.skip?.()), added: added.length };
+    if (player.playing) return { ok: Boolean(player.skip?.('replaced')), added: added.length };
     if (typeof player.play !== 'function') return { ok: false };
     try {
       await player.play();

@@ -1,4 +1,5 @@
 import { buildTrackId } from './trackUtils.ts';
+import { parseTrackDurationSeconds } from '../trackEndReason.ts';
 import type { MusicPlayer } from '../MusicPlayer.ts';
 import type { Track } from '../../types/domain.ts';
 
@@ -54,19 +55,6 @@ export const trackRuntimeMethods: TrackRuntimeMethods & ThisType<TrackRuntime> =
   },
 
   _parseDurationSeconds(value: unknown) {
-    if (!value || typeof value !== 'string') return null;
-    if (value.toLowerCase() === 'unknown') return null;
-
-    const parts = value.split(':').map((part) => Number.parseInt(part, 10));
-    if (!parts.every((part) => Number.isFinite(part))) return null;
-
-    if (parts.length === 2) {
-      return (parts[0] ?? 0) * 60 + (parts[1] ?? 0);
-    }
-    if (parts.length === 3) {
-      return (parts[0] ?? 0) * 3600 + (parts[1] ?? 0) * 60 + (parts[2] ?? 0);
-    }
-
-    return null;
+    return parseTrackDurationSeconds(value);
   },
 };
