@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 
 import { VoteReminderService } from '../src/bot/services/voteReminderService.ts';
+import { createTranslator } from '../src/i18n/index.ts';
+import { SUPPORTED_LOCALES } from '../src/i18n/types.ts';
+
+test('every language opens the reminder with exactly one heart', () => {
+  for (const locale of SUPPORTED_LOCALES) {
+    const text = createTranslator(locale)('vote.reminder', { user: 'u', link: 'l' });
+    assert.ok(text.startsWith('💜 '), locale);
+    assert.equal(text.split('💜').length, 2, locale);
+  }
+});
 
 const USER = '100000000000000001';
 const OTHER = '100000000000000002';
@@ -65,7 +75,10 @@ test('the reminder goes out once after the fifth finished track of a requester',
   await settle();
   assert.equal(sent.length, 1);
   assert.equal(sent[0]?.channelId, '222222222');
-  assert.match(sent[0]?.content ?? '', new RegExp(`<@${USER}>.*<https://fluxerlist\\.com/bots/vinto>`));
+  assert.equal(
+    sent[0]?.content,
+    `💜 Thanks for listening, <@${USER}>. If Vinto is useful to you, a [vote on FluxerList](<https://fluxerlist.com/bots/vinto>) helps other communities find it and unlocks voter perks.\n-# You only get this message once.`,
+  );
   assert.deepEqual(sent[0]?.allowed, { parse: [], users: [], roles: [], replied_user: false });
 
   for (let index = 0; index < 10; index += 1) finish(sessions, USER);

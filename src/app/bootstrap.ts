@@ -10,6 +10,7 @@ import { Gateway } from '../gateway.ts';
 import { RestClient } from '../rest.ts';
 import { CommandRouter, SessionManager, VoiceStateStore } from '../commands.ts';
 import { LyricsService } from '../bot/services/lyricsService.ts';
+import { subtext } from '../bot/fluxerMarkdown.ts';
 import { GuildConfigStore } from '../bot/services/guildConfigStore.ts';
 import { MongoService } from '../storage/mongo.ts';
 import { initializePlayDlAuth } from '../integrations/playDlAuth.ts';
@@ -663,7 +664,10 @@ export async function startApp() {
       if (!textChannelId) return;
       const t = await guildTranslator(guildId);
       await rest.sendMessage(textChannelId, {
-        content: t('stage.needsSpeaker', { channel: `<#${channelId}>` }),
+        content: [
+          t('stage.needsSpeaker', { channel: `<#${channelId}>` }),
+          subtext(t('stage.needsSpeakerHint')),
+        ].join('\n'),
         allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
       }).catch(() => null);
     },

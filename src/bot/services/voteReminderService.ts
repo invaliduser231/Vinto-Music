@@ -1,6 +1,7 @@
 import { createTranslator, resolveLocale } from '../../i18n/index.ts';
 import type { LoggerLike, MessagePayload } from '../../types/core.ts';
 import { SUPPRESS_NOTIFICATIONS_FLAG } from '../messageFormatter.ts';
+import { maskedLink, subtext } from '../fluxerMarkdown.ts';
 
 const MAX_TRACKED_USERS = 20_000;
 
@@ -125,7 +126,10 @@ export class VoteReminderService {
 
     const t = await this._translator(guildId);
     await this.rest.sendMessage(channelId, {
-      content: t('vote.reminder', { user: `<@${userId}>`, url: `<${this.voteUrl}>` }),
+      content: [
+        t('vote.reminder', { user: `<@${userId}>`, link: maskedLink(t('vote.reminderLink'), this.voteUrl) }),
+        subtext(t('vote.reminderOnce')),
+      ].join('\n'),
       allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
       flags: SUPPRESS_NOTIFICATIONS_FLAG,
     });

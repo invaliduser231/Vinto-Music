@@ -504,7 +504,10 @@ export class CommandRouter {
         });
         if (stageChannelId) {
           this.metrics?.commandsTotal?.inc?.(1, { command: String(command.name), outcome: 'stage_audience' });
-          await context.reply.warning(context.t('stage.audienceNoControl', { channel: `<#${stageChannelId}>` }));
+          await context.reply.warning([
+            context.t('stage.audienceNoControl', { channel: `<#${stageChannelId}>` }),
+            subtext(context.t('stage.audienceNoControlHint')),
+          ].join('\n'));
           return;
         }
       }
