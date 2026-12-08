@@ -61,8 +61,8 @@ test('destroy reasons split into stopped and disconnected', () => {
   assert.equal(trackEndReasonForDestroy('manual_command'), 'stopped');
   assert.equal(trackEndReasonForDestroy('dashboard'), 'stopped');
   assert.equal(trackEndReasonForDestroy('idle_timeout'), 'stopped');
+  assert.equal(trackEndReasonForDestroy('shutdown'), 'stopped');
   assert.equal(trackEndReasonForDestroy('voice_reconnect_failed'), 'disconnected');
-  assert.equal(trackEndReasonForDestroy('shutdown'), 'disconnected');
   assert.equal(trackEndReasonForDestroy(undefined), 'disconnected');
 });
 

@@ -11,6 +11,7 @@ const STOPPING_DESTROY_REASONS: ReadonlySet<string> = new Set([
   'manual_command',
   'dashboard',
   'idle_timeout',
+  'shutdown',
 ]);
 
 export function isTrackEndReason(value: unknown): value is TrackEndReason {
