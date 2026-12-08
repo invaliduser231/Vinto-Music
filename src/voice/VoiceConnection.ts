@@ -64,8 +64,10 @@ import {
 import {
   isFinalVoiceJoinRefusal,
   parseVoiceJoinRefusal,
+  voiceJoinQueueDelayMs,
   withVoiceJoinSlot,
   type GatewayErrorPayload,
+  type VoiceJoinQueuedPayload,
 } from './voiceJoin.ts';
 import type { EarrapeProfileSnapshot, EarrapeProfileStoreLike } from '../types/domain.ts';
 
@@ -133,7 +135,7 @@ type GatewayLike = {
   off: (event: string, listener: (data: GatewayEventPayload) => void) => void;
 };
 
-type GatewayEventPayload = VoiceServerUpdate & GatewayErrorPayload;
+type GatewayEventPayload = VoiceServerUpdate & VoiceJoinQueuedPayload & GatewayErrorPayload;
 
 type RemoteParticipantLike = {
   identity?: unknown;
@@ -476,11 +478,11 @@ export class VoiceConnection {
   }
 
   async _sendJoinAndWait(channelId: string): Promise<VoiceServerUpdate> {
-    const joinSent = this.gateway.joinVoice(this.guildId, channelId, {
+    const join = () => this.gateway.joinVoice(this.guildId, channelId, {
       selfDeaf: !this.earrapeProtectionEnabled,
     });
 
-    if (joinSent === false) {
+    if (join() === false) {
       this._needsVoiceStateReset = false;
       this.logger?.warn?.('Voice join was not sent because the gateway socket is not open', {
         guildId: this.guildId,
@@ -490,7 +492,7 @@ export class VoiceConnection {
       throw new Error(GATEWAY_OFFLINE_MESSAGE);
     }
 
-    return this._waitForVoiceServer(channelId, true);
+    return this._waitForVoiceServer(channelId, join);
   }
 
   async forceRejoin(channelId: string) {
@@ -1228,18 +1230,23 @@ export class VoiceConnection {
 
   _waitForVoiceServer(
     channelId: string | null = null,
-    joinPending = false,
+    resendJoin: (() => boolean | void) | null = null,
   ): Promise<VoiceServerUpdate> {
     const startedAt = Date.now();
 
     return new Promise((resolve, reject) => {
       let timeout: ReturnType<typeof setTimeout> | null = null;
+      let resendTimer: ReturnType<typeof setTimeout> | null = null;
 
       const finish = () => {
         if (timeout) clearTimeout(timeout);
+        if (resendTimer) clearTimeout(resendTimer);
         timeout = null;
+        resendTimer = null;
         this.gateway.off('VOICE_SERVER_UPDATE', onUpdate);
-        if (joinPending) this.gateway.off('GATEWAY_ERROR', onGatewayError);
+        if (!resendJoin) return;
+        this.gateway.off('GATEWAY_ERROR', onGatewayError);
+        this.gateway.off('VOICE_JOIN_QUEUED', onQueued);
       };
 
       const armTimeout = () => {
@@ -1278,8 +1285,36 @@ export class VoiceConnection {
         reject(refusal);
       };
 
+      const onQueued = (data: VoiceJoinQueuedPayload) => {
+        if (data?.guild_id !== this.guildId) return;
+        if (channelId && data.channel_id && data.channel_id !== channelId) return;
+
+        if (timeout) clearTimeout(timeout);
+        if (resendTimer) clearTimeout(resendTimer);
+        timeout = null;
+        const delayMs = voiceJoinQueueDelayMs(data.retry_after_ms);
+        this.logger?.info?.('Voice join was queued, sending it again', {
+          guildId: this.guildId,
+          channelId,
+          retryAfterMs: data.retry_after_ms ?? null,
+          delayMs,
+        });
+        resendTimer = setTimeout(() => {
+          resendTimer = null;
+          if (resendJoin?.() === false) {
+            finish();
+            reject(new Error(GATEWAY_OFFLINE_MESSAGE));
+            return;
+          }
+          armTimeout();
+        }, delayMs);
+      };
+
       this.gateway.on('VOICE_SERVER_UPDATE', onUpdate);
-      if (joinPending) this.gateway.on('GATEWAY_ERROR', onGatewayError);
+      if (resendJoin) {
+        this.gateway.on('GATEWAY_ERROR', onGatewayError);
+        this.gateway.on('VOICE_JOIN_QUEUED', onQueued);
+      }
       armTimeout();
     });
   }

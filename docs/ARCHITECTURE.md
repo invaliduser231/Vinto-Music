@@ -119,6 +119,7 @@ Important behavior:
 - when the gateway reports the bot's own voice state as gone for the `connection_id` a session still holds, an admin removed it. A regular session ends with a notice. A 24/7 session rejoins, and after three removals within 15 minutes it ends as well
 - each `VoiceConnection` keeps the Fluxer `connection_id` from its `VOICE_SERVER_UPDATE` grant and matches grants by channel as well as guild. Voice state updates and leaves carry that id, so a session only ever changes or drops its own connection. Without a known id no leave is sent, since Fluxer refuses a guild leave without one (`VOICE_MISSING_CONNECTION_ID`)
 - Fluxer answers a refused join with Gateway Error (op 12), which names no guild or channel. Voice joins on one gateway therefore run one at a time (`src/voice/voiceJoin.ts`): the next join is only sent once the previous one got its `VOICE_SERVER_UPDATE`, a refusal, or timed out, so an op 12 always belongs to the join that is waiting. A refusal fails the connect at once with a `VoiceJoinRefusedError` carrying the code. Commands show a message for that code and do not retry it, and auto reconnect gives up on it; only `VOICE_TOKEN_FAILED` is retried
+- a stage join that Fluxer puts in line answers with `VOICE_JOIN_QUEUED`. The connection sends the same join again after `retry_after_ms` plus up to 250 ms of jitter and keeps waiting, the connect timeout only starts again after that resend
 
 ### Stage channels
 

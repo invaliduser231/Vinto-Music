@@ -5,7 +5,9 @@ import { EventEmitter } from 'node:events';
 import { Gateway } from '../src/gateway.ts';
 import { VoiceConnection, VoiceJoinRefusedError } from '../src/voice/VoiceConnection.ts';
 import {
+  VOICE_JOIN_QUEUE_JITTER_MS,
   parseVoiceJoinRefusal,
+  voiceJoinQueueDelayMs,
   withVoiceJoinSlot,
 } from '../src/voice/voiceJoin.ts';
 import {
@@ -74,6 +76,7 @@ test('a refused join fails at once with the refusal code instead of timing out',
   assert.ok(Date.now() - startedAt < 1_000, 'the refusal must not wait for the connect timeout');
   assert.deepEqual(gateway.leaves, [], 'a refused join holds no connection to leave');
   assert.equal(gateway.listenerCount('GATEWAY_ERROR'), 0);
+  assert.equal(gateway.listenerCount('VOICE_JOIN_QUEUED'), 0);
   assert.equal(gateway.listenerCount('VOICE_SERVER_UPDATE'), 0);
 });
 
@@ -81,7 +84,7 @@ test('a gateway error about a missing connection id is not taken as a join refus
   const gateway = createGateway();
   const connection = createConnection(gateway);
 
-  const pending = connection._waitForVoiceServer('voice-a', true);
+  const pending = connection._waitForVoiceServer('voice-a', () => true);
   gateway.emit('GATEWAY_ERROR', { code: 'VOICE_MISSING_CONNECTION_ID' });
   gateway.emit('VOICE_SERVER_UPDATE', { guild_id: 'guild-1', channel_id: 'voice-a', connection_id: 'conn-a', endpoint: 'wss://a', token: 't' });
 
@@ -138,6 +141,44 @@ test('the join slot is released when the waiting join throws', async () => {
   await assert.rejects(withVoiceJoinSlot(gateway, async () => { throw new Error('boom'); }), /boom/);
   const value = await withVoiceJoinSlot(gateway, async () => 'next');
   assert.equal(value, 'next');
+});
+
+test('a queued stage join is sent again after the given wait and keeps waiting past the timeout', async () => {
+  const gateway = createGateway();
+  const connection = createConnection(gateway, 'guild-1', 80);
+
+  const pending = connection._connect('stage-a');
+  await waitFor(() => gateway.joins.length === 1);
+  const queuedAt = Date.now();
+  gateway.emit('VOICE_JOIN_QUEUED', { guild_id: 'guild-1', channel_id: 'stage-a', retry_after_ms: 120 });
+
+  await waitFor(() => gateway.joins.length === 2, 1_000);
+  const resentAfter = (gateway.joins[1]?.at ?? 0) - queuedAt;
+  assert.ok(resentAfter >= 115, `the join was sent again after ${resentAfter}ms, before retry_after_ms`);
+  assert.ok(resentAfter < 120 + VOICE_JOIN_QUEUE_JITTER_MS + 100, `the join was sent again after ${resentAfter}ms`);
+  assert.equal(gateway.joins[1]?.channelId, 'stage-a');
+
+  gateway.emit('VOICE_SERVER_UPDATE', { guild_id: 'guild-1', channel_id: 'stage-a', connection_id: 'conn-a', endpoint: '', token: '' });
+  await assert.rejects(pending, /missing endpoint or token/, 'the queued join must end with the grant, not a timeout');
+});
+
+test('a queue notice for another channel does not touch the pending join', async () => {
+  const gateway = createGateway();
+  const connection = createConnection(gateway, 'guild-1', 60);
+
+  const pending = connection._connect('voice-a');
+  await waitFor(() => gateway.joins.length === 1);
+  gateway.emit('VOICE_JOIN_QUEUED', { guild_id: 'guild-1', channel_id: 'stage-b', retry_after_ms: 10 });
+
+  await assert.rejects(pending, /Timeout waiting for VOICE_SERVER_UPDATE/);
+  assert.equal(gateway.joins.length, 1);
+});
+
+test('the queue delay adds at most the documented jitter', () => {
+  assert.equal(voiceJoinQueueDelayMs(1_000, () => 0), 1_000);
+  assert.equal(voiceJoinQueueDelayMs(1_000, () => 0.999_999), 1_000 + VOICE_JOIN_QUEUE_JITTER_MS);
+  assert.equal(voiceJoinQueueDelayMs('nonsense', () => 0), 0);
+  assert.equal(voiceJoinQueueDelayMs(-5, () => 0), 0);
 });
 
 test('only a token failure counts as a refusal worth retrying', () => {
@@ -229,12 +270,18 @@ test('auto reconnect gives up at once when the join is refused for good', async 
   assert.equal((failures[0] as VoiceJoinRefusedError).code, 'VOICE_PERMISSION_DENIED');
 });
 
-test('the gateway passes a refusal on to listeners', () => {
+test('the gateway passes a voice join queue notice on to listeners', () => {
   const gateway = new Gateway({ url: 'wss://gateway.example/', token: 'token', logger: null });
   const received: unknown[] = [];
+  gateway.on('VOICE_JOIN_QUEUED', (data) => received.push(data));
   gateway.on('GATEWAY_ERROR', (data) => received.push(data));
+  (gateway as unknown as { _send: () => boolean })._send = () => true;
 
+  gateway._handlePacket({ op: 0, t: 'VOICE_JOIN_QUEUED', s: 1, d: { guild_id: 'guild-1', channel_id: 'stage-a', retry_after_ms: 500 } });
   gateway._handlePacket({ op: 12, d: { code: 'STAGE_FULL', message: 'This stage is full' } });
 
-  assert.deepEqual(received, [{ code: 'STAGE_FULL', message: 'This stage is full' }]);
+  assert.deepEqual(received, [
+    { guild_id: 'guild-1', channel_id: 'stage-a', retry_after_ms: 500 },
+    { code: 'STAGE_FULL', message: 'This stage is full' },
+  ]);
 });

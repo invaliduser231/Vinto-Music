@@ -17,8 +17,16 @@ export const VOICE_JOIN_REFUSAL_CODES = [
 
 export type VoiceJoinRefusalCode = typeof VOICE_JOIN_REFUSAL_CODES[number];
 
+export const VOICE_JOIN_QUEUE_JITTER_MS = 250;
+
 const RETRYABLE_REFUSAL_CODES: ReadonlySet<string> = new Set(['VOICE_TOKEN_FAILED']);
 const NON_JOIN_GATEWAY_ERROR_CODES: ReadonlySet<string> = new Set(['VOICE_MISSING_CONNECTION_ID']);
+
+export type VoiceJoinQueuedPayload = {
+  guild_id?: string;
+  channel_id?: string;
+  retry_after_ms?: number;
+};
 
 export type GatewayErrorPayload = {
   code?: unknown;
@@ -51,6 +59,12 @@ export function parseVoiceJoinRefusal(data: unknown): VoiceJoinRefusedError | nu
   if (!code || NON_JOIN_GATEWAY_ERROR_CODES.has(code)) return null;
   const detail = String(payload?.message ?? '').trim() || null;
   return new VoiceJoinRefusedError(code, detail);
+}
+
+export function voiceJoinQueueDelayMs(retryAfterMs: unknown, random: () => number = Math.random): number {
+  const parsed = Number(retryAfterMs);
+  const base = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  return Math.round(base + random() * VOICE_JOIN_QUEUE_JITTER_MS);
 }
 
 const joinSlots = new WeakMap<object, Promise<void>>();
