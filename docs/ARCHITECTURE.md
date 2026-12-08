@@ -179,7 +179,7 @@ The guild config store keeps a TTL cache in memory to reduce repeated reads for 
 
 ## Dashboard API
 
-`DashboardServer` exposes authenticated HTTP snapshots and a WebSocket control channel on the separately configured dashboard bind address. It derives voice membership and role permissions server-side before returning session data or applying an action.
+`DashboardServer` exposes authenticated HTTP snapshots and a WebSocket control channel on the separately configured dashboard bind address. It derives voice membership and role permissions server-side before returning session data or applying an action. The guild directory for managers takes roles and channels from `GuildStateCache` and only pages members over REST, 1000 per request and at most 5000 members.
 
 The HTTP hub combines playlists, favorites, stations, queue templates, recaps, taste data and optional Last.fm views. WebSocket actions cover playback, queue changes, effects, vote skip, temporary DJ handoff, personal Last.fm operations and party battles. Party state lives in a shared in-memory store so the dashboard and `party` command operate on the same guild battle; it expires after 12 hours and is intentionally not persisted across restarts.
 

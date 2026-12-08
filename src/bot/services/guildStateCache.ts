@@ -303,6 +303,16 @@ export class GuildStateCache {
     return { id: guild.id, owner_id: guild.ownerId, roles: [...guild.roles.values()] };
   }
 
+  guildRoles(guildId: unknown): CachedRole[] | null {
+    const guild = this.guilds.get(String(guildId ?? '').trim());
+    return guild?.complete ? [...guild.roles.values()] : null;
+  }
+
+  guildChannels(guildId: unknown): CachedChannel[] | null {
+    const guild = this.guilds.get(String(guildId ?? '').trim());
+    return guild?.complete ? [...guild.channels.values()] : null;
+  }
+
   channelPermissions(guildId: unknown, channelId: unknown): CachedChannel | null {
     const guild = this.guilds.get(String(guildId ?? '').trim());
     if (!guild?.complete) return null;

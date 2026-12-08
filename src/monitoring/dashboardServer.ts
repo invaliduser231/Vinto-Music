@@ -127,6 +127,8 @@ type TtlCache<T> = Map<string, TtlCacheEntry<T>>;
 
 const NAME_CACHE_TTL_MS = 10 * 60 * 1000;
 const NAME_CACHE_MAX_ENTRIES = 2_000;
+const DIRECTORY_MEMBER_PAGE_SIZE = 1_000;
+const DIRECTORY_MEMBER_PAGES = 5;
 const MEMBER_PROFILE_CACHE_TTL_MS = 5 * 60 * 1000;
 const MEMBER_PROFILE_CACHE_MAX_ENTRIES = 2_000;
 
@@ -644,14 +646,14 @@ export class DashboardServer {
     const members: unknown[] = [];
     let after: string | undefined;
     if (this.listGuildMembers) {
-      for (let page = 0; page < 20; page += 1) {
+      for (let page = 0; page < DIRECTORY_MEMBER_PAGES; page += 1) {
         const value = await this.listGuildMembers(guildId, {
-          limit: 200,
+          limit: DIRECTORY_MEMBER_PAGE_SIZE,
           ...(after ? { after } : {}),
         }).catch(() => []);
         const pageMembers = Array.isArray(value) ? value : [];
         members.push(...pageMembers);
-        if (pageMembers.length < 200) break;
+        if (pageMembers.length < DIRECTORY_MEMBER_PAGE_SIZE) break;
         const last = pageMembers[pageMembers.length - 1] as Record<string, unknown> | undefined;
         const user = last?.user && typeof last.user === 'object'
           ? last.user as Record<string, unknown>
@@ -660,9 +662,11 @@ export class DashboardServer {
         if (!after) break;
       }
     }
+    const cachedRoles = this.guildStateCache?.guildRoles(guildId) ?? null;
+    const cachedChannels = this.guildStateCache?.guildChannels(guildId) ?? null;
     const [roles, channels] = await Promise.all([
-      this.listGuildRoles ? this.listGuildRoles(guildId).catch(() => []) : Promise.resolve([]),
-      this.listGuildChannels ? this.listGuildChannels(guildId).catch(() => []) : Promise.resolve([]),
+      cachedRoles ?? (this.listGuildRoles ? this.listGuildRoles(guildId).catch(() => []) : Promise.resolve([])),
+      cachedChannels ?? (this.listGuildChannels ? this.listGuildChannels(guildId).catch(() => []) : Promise.resolve([])),
     ]);
     return buildGuildDirectory(roles, channels, members);
   }
