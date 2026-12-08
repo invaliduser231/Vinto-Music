@@ -304,7 +304,7 @@ export async function startApp() {
 
   const connectivityRest = rest as ConnectivityRest;
   const gatewayUrl = await resolveGatewayUrl({ config, rest: connectivityRest, logger });
-  const initialGuildCount = await fetchGlobalGuildCount(rest).catch(() => null);
+  const initialGuildCount = isPrimaryShard(config) ? await fetchGlobalGuildCount(rest).catch(() => null) : null;
   let presenceRotationIndex = 0;
   let presenceUpdateHandle: NodeJS.Timeout | null = null;
   let fluxerlistStatsHandle: NodeJS.Timeout | null = null;

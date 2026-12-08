@@ -85,3 +85,26 @@ test('commands in a degraded guild get one notice per interval', async () => {
 
   assert.deepEqual(warnings, ['errors.guildDegraded']);
 });
+
+test('the weekly recap sweep reads guilds from the gateway instead of the api', async () => {
+  const { runWeeklyRecapSweep } = await import('../src/bot/commandRouterOperations.ts');
+  let apiCalls = 0;
+  const checked: string[] = [];
+  await runWeeklyRecapSweep({
+    config: { shardId: 0, shardCount: 1 },
+    gateway: { ownGuildIds: new Set(['10', '20']) },
+    rest: {
+      async sendMessage() { return null; },
+      async listCurrentUserGuilds() { apiCalls += 1; return []; },
+    },
+    library: {
+      buildGuildRecap: async () => null,
+      getRecapState: async () => null,
+      markRecapSent: async () => null,
+      getGuildFeatureConfig: async (guildId: string) => { checked.push(guildId); return null; },
+    },
+  } as never);
+
+  assert.equal(apiCalls, 0);
+  assert.deepEqual(checked, ['10', '20']);
+});

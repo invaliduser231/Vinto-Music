@@ -213,6 +213,7 @@ const COMMAND_CHANNEL_EXEMPT = new Set(['musicchannel', 'settings', 'prefix', 'l
 const COMMAND_CHANNEL_NOTICE_COOLDOWN_MS = 30_000;
 const COMMAND_CHANNEL_NOTICE_LIFETIME_MS = 10_000;
 const DEGRADED_NOTICE_INTERVAL_MS = 10 * 60_000;
+const WEEKLY_SWEEP_START_DELAY_MS = 2 * 60_000;
 const AUTOPLAY_RESOLVE_TIMEOUT_MS = 3000;
 const DEFERRED_TRACK_START_MESSAGE_GRACE_MS = 1200;
 
@@ -1281,7 +1282,7 @@ export class CommandRouter {
     };
     this.weeklySweepHandle = setInterval(run, 60 * 60 * 1000);
     this.weeklySweepHandle.unref?.();
-    run();
+    setTimeout(run, WEEKLY_SWEEP_START_DELAY_MS).unref?.();
   }
 
   async _registerHelpPagination(channelId: string, messageId: string, pages: MessagePayload[], index?: number) {

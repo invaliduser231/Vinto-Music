@@ -67,6 +67,7 @@ type RouterLike = {
     updatedAt: number;
   }>;
   searchReactionSelections: Map<string, SearchSelectionState>;
+  gateway?: { ownGuildIds?: unknown } | null;
   voiceStateStore: {
     resolveMemberVoiceChannel?: (message: Record<string, unknown>) => string | null;
   };
@@ -105,8 +106,12 @@ export async function registerHelpPagination(router: RouterLike, channelId: stri
   await router.rest.addReactionToMessage(channelId, messageId, '\u27A1\uFE0F').catch(() => null);
 }
 
-export async function runWeeklyRecapSweep(router: RouterLike) {
-  if (!router.rest?.listCurrentUserGuilds || !router.library?.buildGuildRecap) return;
+async function listRecapGuilds(router: RouterLike): Promise<GuildLike[]> {
+  const ownGuildIds = router.gateway?.ownGuildIds;
+  if (ownGuildIds instanceof Set && ownGuildIds.size > 0) {
+    return [...ownGuildIds].map((id) => ({ id: String(id) }));
+  }
+  if (!router.rest?.listCurrentUserGuilds) return [];
 
   const guilds: GuildLike[] = [];
   let after: string | null = null;
@@ -122,7 +127,13 @@ export async function runWeeklyRecapSweep(router: RouterLike) {
     if (!lastId) break;
     after = String(lastId);
   }
+  return guilds;
+}
 
+export async function runWeeklyRecapSweep(router: RouterLike) {
+  if (!router.library?.buildGuildRecap) return;
+
+  const guilds = await listRecapGuilds(router);
   const assignment = shardAssignmentFromConfig(router.config);
   for (const guild of guilds) {
     const guildId = String(guild?.id ?? '').trim();
