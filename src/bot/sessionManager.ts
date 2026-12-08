@@ -2,6 +2,7 @@ import { EventEmitter } from 'events';
 import { guildBelongsToShard, shardAssignmentFromConfig } from '../core/sharding.ts';
 import { VoiceConnection, type EarrapeDetectionEvent } from '../voice/VoiceConnection.ts';
 import { MusicPlayer } from '../player/MusicPlayer.ts';
+import { createTranslator, resolveLocale, type Translator } from '../i18n/index.ts';
 import type {
   GuildConfig,
   GuildConfigStoreLike,
@@ -314,6 +315,16 @@ export class SessionManager extends EventEmitter {
     }
   }
 
+  async _guildTranslator(guildId: string): Promise<Translator> {
+    const guildConfig = this.guildConfigs
+      ? await this.guildConfigs.get(guildId).catch(() => null)
+      : null;
+    return createTranslator(resolveLocale({
+      guildLocale: (guildConfig?.settings as { language?: string | null } | undefined)?.language ?? null,
+      fallbackLocale: this.config?.defaultLanguage ?? null,
+    }));
+  }
+
   async _handleEarrapeDetected(event: EarrapeDetectionEvent): Promise<void> {
     const guildId = String(event?.guildId ?? '').trim();
     const userId = String(event?.participantId ?? '').trim();
@@ -333,10 +344,8 @@ export class SessionManager extends EventEmitter {
         channelId,
         participantId: userId,
       });
-      await this._notifySessionChannel(
-        session,
-        `Earrape protection detected <@${userId}>, but I cannot disconnect users because the voice moderation API is unavailable.`
-      );
+      const t = await this._guildTranslator(guildId);
+      await this._notifySessionChannel(session, t('earrape.moderationUnavailable', { user: `<@${userId}>` }));
       return;
     }
 
@@ -357,16 +366,16 @@ export class SessionManager extends EventEmitter {
         participantId: userId,
         error: err instanceof Error ? err.message : String(err),
       });
-      if (this._isVoiceModerationPermissionError(err)) {
-        await this._notifySessionChannel(
-          session,
-          `Earrape protection detected <@${userId}>, but I am missing the **Move Members** permission and could not disconnect them.`
-        );
-      } else {
-        await this._notifySessionChannel(
-          session,
-          `Earrape protection detected <@${userId}>, but disconnecting them failed due to an API error.`
-        );
+      const t = await this._guildTranslator(guildId);
+      const key = this._isVoiceModerationPermissionError(err) ? 'earrape.missingMoveMembers' : 'earrape.disconnectFailed';
+      const delivered = await this._notifySessionChannel(session, t(key, { user: `<@${userId}>` }));
+      if (!delivered) {
+        this.logger?.warn?.('Earrape protection could not report the failed disconnect', {
+          guildId,
+          channelId,
+          participantId: userId,
+          reason: key,
+        });
       }
     }
   }

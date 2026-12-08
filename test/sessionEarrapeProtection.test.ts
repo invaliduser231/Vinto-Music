@@ -243,3 +243,76 @@ test('earrape detection notifies channel when disconnect fails due to missing pe
   assert.equal(notifications[0]?.[0], 'text-7');
   assert.match(String(notifications[0]?.[1] ?? ''), /Move Members/i);
 });
+
+test('earrape missing move members notice uses the guild language', async () => {
+  const notifications: Array<[string, unknown]> = [];
+  const manager = new SessionManager({
+    gateway: { joinVoice() {}, leaveVoice() {}, on() {}, off() {} },
+    config: { sessionIdleMs: 20_000, defaultLanguage: 'en' },
+    guildConfigs: {
+      async get() {
+        return { guildId: 'guild-1', prefix: '!', settings: { language: 'de' } } as never;
+      },
+    },
+    rest: {
+      async disconnectMemberFromVoice() {
+        const err = new Error('Missing Permissions') as Error & { status?: number };
+        err.status = 403;
+        throw err;
+      },
+      async sendMessage(channelId: string, payload: unknown) {
+        notifications.push([channelId, payload]);
+        return null;
+      },
+    } as never,
+    logger: null,
+    voiceStateStore: null,
+    botUserId: 'bot-1',
+  });
+  const session = createSession({ textChannelId: 'text-3' });
+  (session.settings as { earrapeProtectionEnabled: boolean }).earrapeProtectionEnabled = true;
+  manager.sessions.set('guild-1:voice-1', session as never);
+
+  await manager._handleEarrapeDetected({
+    guildId: 'guild-1',
+    channelId: 'voice-1',
+    participantId: 'user-5',
+    peak: 0.9,
+    threshold: 0.38,
+  });
+
+  assert.equal(notifications.length, 1);
+  const text = String(notifications[0]?.[1] ?? '');
+  assert.match(text, /Mitglieder verschieben/);
+  assert.match(text, /<@user-5>/);
+});
+
+test('earrape api failure notice is not the permission notice', async () => {
+  const notifications: unknown[] = [];
+  const manager = createManager({
+    async disconnectMemberFromVoice() {
+      const err = new Error('Internal') as Error & { status?: number };
+      err.status = 500;
+      throw err;
+    },
+    async sendMessage(_channelId: string, payload: unknown) {
+      notifications.push(payload);
+      return null;
+    },
+  });
+  const session = createSession({ textChannelId: 'text-3' });
+  (session.settings as { earrapeProtectionEnabled: boolean }).earrapeProtectionEnabled = true;
+  manager.sessions.set('guild-1:voice-1', session as never);
+
+  await manager._handleEarrapeDetected({
+    guildId: 'guild-1',
+    channelId: 'voice-1',
+    participantId: 'user-6',
+    peak: 0.9,
+    threshold: 0.38,
+  });
+
+  assert.equal(notifications.length, 1);
+  assert.doesNotMatch(String(notifications[0]), /Move Members/);
+  assert.match(String(notifications[0]), /failed/);
+});
