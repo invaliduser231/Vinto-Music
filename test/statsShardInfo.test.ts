@@ -87,7 +87,7 @@ test('stats show when the bot started as a relative timestamp', async () => {
 
 test('the footer carries version, shard, ping and memory instead of separate fields', async () => {
   const { fields, footer } = await runStats({ shardId: 1, shardCount: 2 }, 1234, { latencyMs: 41.6 });
-  assert.match(footer, /^v\d+\.\d+\.\d+ \| Shard 2 of 2 \| Ping 42 ms \| \d+ MB heap$/);
+  assert.match(footer, /^v\d+\.\d+\.\d+, Shard 2 of 2, Ping 42 ms, \d+ MB heap$/);
   assert.equal('Shard' in fields, false);
   assert.equal('Heap Used' in fields, false);
 });

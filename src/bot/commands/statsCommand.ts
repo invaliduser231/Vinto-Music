@@ -49,7 +49,7 @@ function buildFooter(ctx: StatsContext): string {
     shardCount > 1 ? ctx.t('stats.footerShard', { position: shardId + 1, count: shardCount }) : null,
     pingMs != null ? ctx.t('stats.footerPing', { ms: Math.round(pingMs) }) : null,
     ctx.t('stats.footerMemory', { mb: heapMb }),
-  ].filter(Boolean).join(' | ');
+  ].filter(Boolean).join(', ');
 }
 
 export function registerStatsCommand(registry: CommandRegistry) {

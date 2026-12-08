@@ -14,6 +14,7 @@ import {
   trackLabel,
 } from './commandHelpers.ts';
 import { buildInfoPayload } from './responseUtils.ts';
+import { COLORS } from '../messageFormatter.ts';
 import { escapeMarkdown, relativeTimestamp, timestampTag } from '../fluxerMarkdown.ts';
 import { LastFmApiError } from '../../integrations/lastfm/LastFmClient.ts';
 import { toLastFmTrack, trackIdentity } from '../../integrations/lastfm/trackMetadata.ts';
@@ -441,10 +442,10 @@ async function handleConnect(ctx: CommandContextLike, lastfm: LastFmBundle): Pro
   const token = await withLastFmErrors(ctx, () => lastfm.client.getToken());
   pendingTokens.set(userId, { token, createdAt: Date.now() });
 
-  await ctx.reply.info(ctx.t('lastfm.connectStart'), [
+  await ctx.reply.info('', [
     { name: ctx.t('lastfm.connectStep1'), value: lastfm.client.buildAuthUrl(token) },
     { name: ctx.t('lastfm.connectStep2'), value: `\`${ctx.prefix}lastfm connect\`` },
-  ], { footer: ctx.t('lastfm.connectFooter') });
+  ], { color: COLORS.lastfm, title: ctx.t('lastfm.connectStart'), footer: ctx.t('lastfm.connectFooter') });
 }
 
 async function handleStatus(ctx: CommandContextLike, lastfm: LastFmBundle): Promise<void> {
@@ -470,7 +471,7 @@ async function handleStatus(ctx: CommandContextLike, lastfm: LastFmBundle): Prom
     fields.push({ name: ctx.t('lastfm.fieldLastScrobble'), value: formatRelative(account.lastScrobbleAt, ctx.t), inline: true });
   }
 
-  await ctx.reply.info(ctx.t('lastfm.statusTitle', { user: account.username }), fields);
+  await ctx.reply.info(ctx.t('lastfm.statusTitle', { user: account.username }), fields, { color: COLORS.lastfm });
 }
 
 async function handleProfile(ctx: CommandContextLike, lastfm: LastFmBundle): Promise<void> {
@@ -500,6 +501,7 @@ async function handleProfile(ctx: CommandContextLike, lastfm: LastFmBundle): Pro
   }
 
   await ctx.reply.info('', fields, {
+    color: COLORS.lastfm,
     title: ctx.t('lastfm.profileTitle', { user: info.name }),
     url: info.url,
     thumbnailUrl: info.imageUrl,
@@ -524,7 +526,7 @@ async function handleRecent(ctx: CommandContextLike, lastfm: LastFmBundle): Prom
 
   await ctx.reply.info('', [
     { name: ctx.t('common.tracks'), value: lines.join('\n').slice(0, 1000) },
-  ], { title: ctx.t('lastfm.recentTitle', { user: username }) });
+  ], { color: COLORS.lastfm, title: ctx.t('lastfm.recentTitle', { user: username }) });
 }
 
 async function handleTop(ctx: CommandContextLike, lastfm: LastFmBundle): Promise<void> {
@@ -572,7 +574,7 @@ async function handleTop(ctx: CommandContextLike, lastfm: LastFmBundle): Promise
   await ctx.reply.info(
     '',
     [{ name: kindLabel, value: formatRankedList(entries, ctx.t) }],
-    { title: ctx.t('lastfm.topTitle', { user: username, kind: kindLabel, period: ctx.t(PERIOD_KEYS[period]) }) },
+    { color: COLORS.lastfm, title: ctx.t('lastfm.topTitle', { user: username, kind: kindLabel, period: ctx.t(PERIOD_KEYS[period]) }) },
   );
 }
 
@@ -608,7 +610,7 @@ async function handleCompare(ctx: CommandContextLike, lastfm: LastFmBundle): Pro
     });
   }
 
-  await ctx.reply.info('', fields, { title: ctx.t('lastfm.compareTitle', { left: ownName, right: otherName }) });
+  await ctx.reply.info('', fields, { color: COLORS.lastfm, title: ctx.t('lastfm.compareTitle', { left: ownName, right: otherName }) });
 }
 
 type LastFmPlayList = 'loved' | 'top' | 'recent';
@@ -753,7 +755,7 @@ async function handleLeaderboard(ctx: CommandContextLike, lastfm: LastFmBundle):
       title,
       '',
       [{ name: ctx.t('lastfm.fieldRanking'), value: lines.join('\n') }],
-      { footer: ctx.t('lastfm.leaderboardFooter') },
+      { color: COLORS.lastfm, footer: ctx.t('lastfm.leaderboardFooter') },
     ),
   ]);
 }
@@ -825,7 +827,7 @@ async function handleWhoKnows(ctx: CommandContextLike, lastfm: LastFmBundle): Pr
     fields.push({ name: ctx.t('lastfm.fieldCrown'), value: ctx.t('lastfm.crownThreshold', { min: CROWN_MIN_PLAYS }) });
   }
 
-  await ctx.reply.info('', fields, { title: ctx.t('lastfm.whoknowsTitle', { artist: escapeMarkdown(artistName) }) });
+  await ctx.reply.info('', fields, { color: COLORS.lastfm, title: ctx.t('lastfm.whoknowsTitle', { artist: escapeMarkdown(artistName) }) });
 }
 
 async function handleCrowns(ctx: CommandContextLike, lastfm: LastFmBundle): Promise<void> {
@@ -850,7 +852,7 @@ async function handleCrowns(ctx: CommandContextLike, lastfm: LastFmBundle): Prom
   const lines = crowns.map((crown, index) => `${index + 1}. ${escapeMarkdown(crown.artist)} ${formatCount(crown.playcount, ctx.t)}`);
   await ctx.reply.info('', [
     { name: ctx.t('lastfm.fieldArtists'), value: lines.join('\n').slice(0, 1000) },
-  ], { title: ctx.t('lastfm.crownsTitle', { user: name, count }) });
+  ], { color: COLORS.lastfm, title: ctx.t('lastfm.crownsTitle', { user: name, count }) });
 }
 
 async function collectGuildUserIds(ctx: CommandContextLike): Promise<string[]> {

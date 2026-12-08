@@ -889,7 +889,7 @@ export class CommandRouter {
       }
       const requester = String(track?.requestedBy ?? '').trim();
       await this._emitWebhookEvent(session, 'track_start', `Now playing${voiceChannelTag}: ${plainTrackSummary(track)}`, {
-        markdown: requester ? `${nowPlayingText} | <@${requester}>` : nowPlayingText,
+        markdown: requester ? `${nowPlayingText}, <@${requester}>` : nowPlayingText,
         track,
       });
     });
@@ -1355,7 +1355,7 @@ export class CommandRouter {
       requestedBy ? eventT('card.requestedBy', { user: `<@${requestedBy}>` }) : eventT('card.autoplay'),
       voiceChannelId ? `<#${voiceChannelId}>` : null,
       scrobblerFooter,
-    ].filter(Boolean).join(' | ');
+    ].filter(Boolean).join(', ');
 
     const cardPayload: MessagePayload = {
       content: subtext(details),

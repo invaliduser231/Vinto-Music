@@ -92,7 +92,7 @@ async function sendNowPlayingCard(
     requestedBy ? ctx.t('card.requestedBy', { user: `<@${requestedBy}>` }) : null,
     `${ctx.t('now.loop')} ${String(session.player.loopMode ?? 'off')}`,
     `${ctx.t('common.volume')} ${session.player.volumePercent ?? 100}%`,
-  ].filter(Boolean).join(' | ');
+  ].filter(Boolean).join(', ');
 
   const sent = await ctx.rest.sendFile(ctx.channelId, {
     ...card,
@@ -1799,7 +1799,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
       const linePages = chunkLines(lines, 1000);
       if (linePages.length === 1) {
         await ctx.reply.info(
-          `Persistent history page ${persisted.page}/${persisted.totalPages} | Total tracks: ${persisted.total}`,
+          ctx.t('history.summary', { page: persisted.page, totalPages: persisted.totalPages, count: persisted.total }),
           [{ name: ctx.t('history.recentlyPlayed'), value: linePages[0] ?? '-' }]
         );
         return;
@@ -1808,7 +1808,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
       const pages = linePages.map((value, idx) => buildInfoPayload(
         ctx,
         `Persistent history ${idx + 1}/${linePages.length}`,
-        `Page ${persisted.page}/${persisted.totalPages} | Total tracks: ${persisted.total}`,
+        ctx.t('history.summary', { page: persisted.page, totalPages: persisted.totalPages, count: persisted.total }),
         [{ name: ctx.t('history.recentlyPlayed'), value }]
       ));
       await ctx.sendPaginated(pages);

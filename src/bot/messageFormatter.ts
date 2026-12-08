@@ -17,6 +17,7 @@ const COLORS = {
   success: 0x2dd4a7,
   warning: 0xffb020,
   error: 0xff4d5e,
+  lastfm: 0xd51007,
 };
 
 const SOURCE_COLORS: Record<string, number> = {

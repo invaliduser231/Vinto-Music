@@ -65,7 +65,7 @@ function formatTrackListLine(
 ) {
   const prefix = Number.isFinite(index) ? `${index}. ` : '';
   const requesterLabel = options.t ? options.t('common.requestedByLower') : 'requested by';
-  const by = options.includeRequester !== false && track?.requestedBy ? ` | ${requesterLabel} <@${track.requestedBy}>` : '';
+  const by = options.includeRequester !== false && track?.requestedBy ? `, ${requesterLabel} <@${track.requestedBy}>` : '';
   const duration = String(track?.duration ?? (options.t ? options.t('common.unknown') : 'Unknown'));
   const titleRaw = compactTrackTitle(track?.title);
   const staticLength = prefix.length + by.length + duration.length + 7;
@@ -180,7 +180,7 @@ export function trackLabelWithLink(track: TrackLike, t?: Translator) {
   const title = escapeMarkdown(compactTrackTitle(track?.title));
   const linkedTitle = maskedLink(`**${title}**`, track?.url ?? null) || `**${title}**`;
   const requesterLabel = t ? t('common.requestedByLower') : 'requested by';
-  const by = track?.requestedBy ? ` | ${requesterLabel} <@${track.requestedBy}>` : '';
+  const by = track?.requestedBy ? `, ${requesterLabel} <@${track.requestedBy}>` : '';
   return `${linkedTitle} (${duration})${by}`;
 }
 
@@ -268,7 +268,7 @@ export function buildProgressBar(
   if (!Number.isFinite(totalSec) || totalSec <= 0) {
     const t = options?.t;
     const label = isLive ? (t ? t('card.live') : 'Live') : (t ? t('common.unknown') : 'Unknown');
-    return `${formatSeconds(positionSec)} | ${label}`;
+    return `${formatSeconds(positionSec)}, ${label.toLocaleLowerCase()}`;
   }
 
   const clamped = Math.max(0, Math.min(positionSec, totalSec));
@@ -297,7 +297,7 @@ export function buildSessionStatusFooter(session: SessionLike, t?: Translator) {
     stay: onOff(session.settings?.stayInVoiceEnabled),
   };
   if (t) return t('now.statusFooter', params);
-  return `Loop ${params.loop} | Vol ${params.volume}% | Dedupe ${params.dedupe} | 24/7 ${params.stay}`;
+  return `Loop ${params.loop}, volume ${params.volume}%, dedupe ${params.dedupe}, 24/7 ${params.stay}`;
 }
 
 export function formatQueuePage(session: SessionLike, page: number, t?: Translator) {
@@ -342,8 +342,8 @@ export function formatQueuePage(session: SessionLike, page: number, t?: Translat
   const endsAt = current?.isLive ? '' : formatEta(pendingDurationSec + currentRemainingSec);
   const summary = t
     ? t('queue.summary', { count: pending.length, remaining: formatSeconds(pendingDurationSec) })
-    : `Queue: ${pending.length} tracks | Remaining: ${formatSeconds(pendingDurationSec)}`;
-  const endsSuffix = endsAt ? ` | ${t ? t('queue.endsAt', { time: endsAt }) : `ends ${endsAt}`}` : '';
+    : `${pending.length} tracks, ${formatSeconds(pendingDurationSec)} left`;
+  const endsSuffix = endsAt ? `, ${t ? t('queue.endsAt', { time: endsAt }) : `ends ${endsAt}`}` : '';
 
   return {
     description: `${summary}${endsSuffix}`,
@@ -364,7 +364,7 @@ export function formatHistoryPage(session: SessionLike, page: number, t?: Transl
   return {
     description: t
       ? t('history.summary', { page: safePage, totalPages, count: history.length })
-      : `History page ${safePage}/${totalPages} | Total tracks: ${history.length}`,
+      : `Page ${safePage} of ${totalPages}, ${history.length} tracks`,
     fields: [{
       name: t ? t('history.recentlyPlayed') : 'Recently Played',
       value: joinLinesWithinLimit(
@@ -432,7 +432,7 @@ export function buildHelpPayload(ctx: HelpPayloadContext): MessagePayload {
       buildEmbed({
         title: ctx.title,
         description: ctx.description,
-        footer: `Support: ${SUPPORT_SERVER_URL} | Donate: ${DONATE_PAGE_URL}`,
+        footer: `Support: ${SUPPORT_SERVER_URL}, donate: ${DONATE_PAGE_URL}`,
       }),
     ],
     allowed_mentions: {

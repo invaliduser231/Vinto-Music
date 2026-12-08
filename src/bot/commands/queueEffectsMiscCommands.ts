@@ -12,7 +12,7 @@ import {
   formatSeconds,
 } from './commandHelpers.ts';
 import { escapeMarkdown, relativeTimestamp } from '../fluxerMarkdown.ts';
-import { MESSAGE_CONTENT_LIMIT } from '../messageFormatter.ts';
+import { COLORS, MESSAGE_CONTENT_LIMIT } from '../messageFormatter.ts';
 import type { CommandRegistry } from '../commandRegistry.ts';
 import type { CommandContextLike, SessionLike, TrackDataLike } from './helpers/types.ts';
 import type { MessagePayload } from '../../types/core.ts';
@@ -355,7 +355,7 @@ function buildLyricsPagePayload(
 
   return {
     embeds: [{
-      color: 0x5865F2,
+      color: COLORS.brand,
       title: `${title} (${pageIndex}/${totalPages})`,
       fields: [
         { name: ctx.t('common.source'), value: String(source), inline: true },

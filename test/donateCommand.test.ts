@@ -64,5 +64,5 @@ test('help pages point to the donate page in the footer', () => {
   registerCommands(registry);
   const pages = buildHelpPages({ prefix: '!', registry, t: createTranslator('en') });
   const footer = (pages[0]?.embeds?.[0] as Embed | undefined)?.footer?.text ?? '';
-  assert.match(footer, /Donate: https:\/\/vinto\.music\/donate$/);
+  assert.match(footer, /donate: https:\/\/vinto\.music\/donate$/);
 });

@@ -10,9 +10,9 @@ import type { MessagePayload } from '../src/types/core.ts';
 const de = createTranslator('de');
 
 test('the progress bar labels live and unknown lengths in the reader language', () => {
-  assert.equal(buildProgressBar(65, Number.NaN, 12, { isLive: true, t: createTranslator('es') }), '1:05 | En vivo');
-  assert.equal(buildProgressBar(65, Number.NaN, 12, { isLive: false, t: de }), '1:05 | Unbekannt');
-  assert.equal(buildProgressBar(65, Number.NaN, 12, { isLive: true }), '1:05 | Live');
+  assert.equal(buildProgressBar(65, Number.NaN, 12, { isLive: true, t: createTranslator('es') }), '1:05, en vivo');
+  assert.equal(buildProgressBar(65, Number.NaN, 12, { isLive: false, t: de }), '1:05, unbekannt');
+  assert.equal(buildProgressBar(65, Number.NaN, 12, { isLive: true }), '1:05, live');
 });
 
 test('the session footer and hidden line count are translated', () => {
@@ -20,8 +20,8 @@ test('the session footer and hidden line count are translated', () => {
     player: { loopMode: 'queue', volumePercent: 80 },
     settings: { dedupeEnabled: true, stayInVoiceEnabled: false },
   };
-  assert.equal(buildSessionStatusFooter(session, de), 'Wiederholung queue | Lautstärke 80% | Duplikatschutz an | 24/7 aus');
-  assert.equal(buildSessionStatusFooter(session), 'Loop queue | Vol 80% | Dedupe on | 24/7 off');
+  assert.equal(buildSessionStatusFooter(session, de), 'Wiederholung queue, Lautstärke 80%, Duplikatschutz an, 24/7 aus');
+  assert.equal(buildSessionStatusFooter(session), 'Loop queue, volume 80%, dedupe on, 24/7 off');
 
   const lines = Array.from({ length: 20 }, (_, i) => `${i + 1}. ${'x'.repeat(80)}`);
   assert.match(joinLinesWithinLimit(lines, 400, de), /\.\.\.und \d+ weitere$/);
@@ -36,7 +36,7 @@ test('the session footer and hidden line count are translated', () => {
     },
     settings: {},
   }, 1, de);
-  assert.equal(page.footer, 'Wiederholung off | Lautstärke 100% | Duplikatschutz aus | 24/7 aus');
+  assert.equal(page.footer, 'Wiederholung off, Lautstärke 100%, Duplikatschutz aus, 24/7 aus');
 });
 
 test('a bare mention is answered in the community language', async () => {
