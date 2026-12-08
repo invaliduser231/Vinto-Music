@@ -63,12 +63,16 @@ import {
   type PumpStats,
 } from './voiceStats.ts';
 import {
+  VOICE_P2P_CONSENT_REQUIRED,
   isFinalVoiceJoinRefusal,
+  isVoiceJoinRefusal,
+  p2pJoinRefusal,
   parseVoiceJoinRefusal,
   voiceJoinQueueDelayMs,
   withVoiceJoinSlot,
   type GatewayErrorPayload,
   type VoiceJoinQueuedPayload,
+  type VoiceP2pChannelState,
 } from './voiceJoin.ts';
 import type { EarrapeProfileSnapshot, EarrapeProfileStoreLike } from '../types/domain.ts';
 
@@ -105,6 +109,7 @@ type VoiceConnectionOptions = {
   earrapeProfileStore?: EarrapeProfileStoreLike | null;
   autoReconnectEnabled?: boolean;
   awaitSpeaker?: ((channelId: string) => Promise<boolean | 'promoted'>) | null;
+  p2pChannelState?: ((channelId: string) => VoiceP2pChannelState | null) | null;
 };
 
 type VoiceServerUpdate = {
@@ -149,6 +154,7 @@ export class VoiceConnection {
   channelId: string | null;
   connectionId: string | null;
   awaitSpeaker: ((channelId: string) => Promise<boolean | 'promoted'>) | null;
+  p2pChannelState: ((channelId: string) => VoiceP2pChannelState | null) | null;
   logger: VoiceConnectionOptions['logger'];
   connectTimeoutMs: number;
   voiceMaxBitrate: number;
@@ -204,6 +210,7 @@ export class VoiceConnection {
     this.channelId = null;
     this.connectionId = null;
     this.awaitSpeaker = options.awaitSpeaker ?? null;
+    this.p2pChannelState = options.p2pChannelState ?? null;
     this.audioSource = null;
     this.audioTrack = null;
     this.audioTrackSid = null;
@@ -409,6 +416,16 @@ export class VoiceConnection {
   }
 
   async _connect(channelId: string) {
+    const p2pRefusal = p2pJoinRefusal(this.p2pChannelState?.(channelId));
+    if (p2pRefusal) {
+      this.logger?.warn?.('Skipped a voice join into a peer-to-peer channel', {
+        guildId: this.guildId,
+        channelId,
+        rtcP2p: p2pRefusal.rtcP2p,
+      });
+      throw p2pRefusal;
+    }
+
     const hadStaleRoom = await this._discardStaleRoom();
 
     if ((hadStaleRoom || this._needsVoiceStateReset) && this._resetGatewayVoiceState()) {
@@ -422,6 +439,9 @@ export class VoiceConnection {
       update = await withVoiceJoinSlot(this.gateway, () => this._sendJoinAndWait(channelId));
     } catch (err) {
       if (!(err instanceof Error && err.message === GATEWAY_OFFLINE_MESSAGE)) this._resetGatewayVoiceState();
+      if (isVoiceJoinRefusal(err) && err.code === VOICE_P2P_CONSENT_REQUIRED) {
+        err.rtcP2p = this.p2pChannelState?.(channelId)?.rtcP2p === true;
+      }
       throw err;
     }
 

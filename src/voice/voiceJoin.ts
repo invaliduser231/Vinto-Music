@@ -33,16 +33,32 @@ export type GatewayErrorPayload = {
   message?: unknown;
 };
 
+export const VOICE_P2P_CONSENT_REQUIRED = 'VOICE_P2P_CONSENT_REQUIRED';
+
+export type VoiceP2pChannelState = {
+  allP2p: boolean;
+  rtcP2p: boolean;
+};
+
 export class VoiceJoinRefusedError extends Error {
   readonly code: string;
   readonly retryable: boolean;
+  rtcP2p: boolean;
 
   constructor(code: string, detail: string | null = null) {
     super(`Voice join refused with ${code}${detail ? `: ${detail}` : ''}`);
     this.name = 'VoiceJoinRefusedError';
     this.code = code;
     this.retryable = RETRYABLE_REFUSAL_CODES.has(code);
+    this.rtcP2p = false;
   }
+}
+
+export function p2pJoinRefusal(state: VoiceP2pChannelState | null | undefined): VoiceJoinRefusedError | null {
+  if (!state?.allP2p) return null;
+  const refusal = new VoiceJoinRefusedError(VOICE_P2P_CONSENT_REQUIRED, 'every connection in the channel is peer-to-peer');
+  refusal.rtcP2p = state.rtcP2p;
+  return refusal;
 }
 
 export function isVoiceJoinRefusal(error: unknown): error is VoiceJoinRefusedError {

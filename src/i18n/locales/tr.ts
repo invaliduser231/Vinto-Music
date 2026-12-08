@@ -431,6 +431,8 @@ export const tr: Catalog = {
   'errors.voiceConnectionLimit': 'Bu ses kanalının izin verdiği bağlantı sayısına zaten ulaştım.',
   'errors.voiceTokenFailed': 'Fluxer şu anda bir ses tokeni veremedi. Birazdan tekrar dene.',
   'errors.voiceStagesUnavailable': 'Bu toplulukta sahne kanalları kullanılamıyor.',
+  'errors.voiceP2pChannel': 'Bu ses kanalı yalnızca kişiler arasında doğrudan bağlantıya (eşler arası) izin veriyor ve botlar bu tür kanallara katılamıyor. Kanal boşaldığında katılabilirim ya da bir moderatör kanal için eşler arası bağlantıyı kapatabilir.',
+  'errors.voiceP2pCall': 'Bu ses kanalındaki herkes birbirine doğrudan bağlı (eşler arası) ve botlar bu tür aramalara katılamıyor. Arama bir ses sunucusuna geçtiğinde ya da kanal boşaldığında katılabilirim.',
   'errors.voiceJoinRefused': 'Fluxer bu ses kanalına katılmamı reddetti ({code}).',
   'errors.notExecutable': '"{command}" komutu çalıştırılamıyor.',
   'errors.rateLimit': 'Hız sınırına ulaşıldı ({scope}). {seconds} sn sonra tekrar dene.',

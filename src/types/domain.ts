@@ -346,6 +346,7 @@ export interface VoiceStateStoreLike {
   countUsersInChannel?: (guildId: string, channelId: string, excludedUserIds?: string[]) => number;
   getUsersInChannel?: (guildId: string, channelId: string) => string[];
   channelBitrate?: (channelId: string | null | undefined) => number | null;
+  p2pChannelState?: (guildId: string, channelId: string, excludedUserIds?: Array<string | null | undefined>) => { allP2p: boolean; rtcP2p: boolean };
   on?: (event: 'change', listener: (change: VoiceStateChange) => void) => unknown;
 }
 

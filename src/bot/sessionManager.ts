@@ -661,6 +661,7 @@ export class SessionManager extends EventEmitter {
       earrapeProfileStore: this.earrapeProfiles,
       onEarrapeDetected: (event: EarrapeDetectionEvent) => this._handleEarrapeDetected(event),
       awaitSpeaker: (channelId: string) => this.awaitStageSpeaker?.(guildId, channelId) ?? Promise.resolve(true),
+      p2pChannelState: (channelId: string) => this.voiceStateStore?.p2pChannelState?.(guildId, channelId, [this.botUserId]) ?? null,
     };
     const connection = new VoiceConnection(this.gateway, guildId, connectionOptions);
 

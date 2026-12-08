@@ -201,6 +201,9 @@ const VOICE_REFUSAL_MESSAGE_KEYS: Readonly<Record<string, TranslationKey>> = {
 
 export function describeVoiceJoinRefusal(t: CommandContextLike['t'], error: unknown): string | null {
   if (!isVoiceJoinRefusal(error)) return null;
+  if (error.code === 'VOICE_P2P_CONSENT_REQUIRED') {
+    return t(error.rtcP2p ? 'errors.voiceP2pChannel' : 'errors.voiceP2pCall');
+  }
   const key = VOICE_REFUSAL_MESSAGE_KEYS[error.code];
   return key ? t(key) : t('errors.voiceJoinRefused', { code: error.code });
 }

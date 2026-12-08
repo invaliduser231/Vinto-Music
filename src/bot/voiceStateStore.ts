@@ -12,6 +12,7 @@ type VoiceStatePayload = {
   self_deaf?: boolean | null;
   mute?: boolean | null;
   connection_id?: string | null;
+  p2p?: boolean | null;
 };
 
 type ChannelPayload = {
@@ -19,6 +20,7 @@ type ChannelPayload = {
   guild_id?: string | null;
   type?: number | null;
   bitrate?: number | null;
+  rtc_p2p?: boolean | null;
 };
 
 type VoiceChannelInfo = { guildId: string; stage: boolean; bitrate: number | null };
@@ -75,6 +77,8 @@ export class VoiceStateStore extends EventEmitter {
   audienceLists: Map<string, Array<string | undefined>>;
   voiceChannels: Map<string, VoiceChannelInfo>;
   channelSource: ChannelSource | null;
+  p2pUsers: Set<string>;
+  rtcP2pChannels: Map<string, string>;
 
   constructor(logger?: LoggerLike) {
     super();
@@ -88,6 +92,8 @@ export class VoiceStateStore extends EventEmitter {
     this.audienceLists = new Map();
     this.voiceChannels = new Map();
     this.channelSource = null;
+    this.p2pUsers = new Set();
+    this.rtcP2pChannels = new Map();
   }
 
   useChannelSource(source: ChannelSource | null) {
@@ -137,6 +143,7 @@ export class VoiceStateStore extends EventEmitter {
         payload?.deaf === true || payload?.self_deaf === true,
       );
       if (!guildId || !userId) return;
+      this._setP2p(guildId, userId, Boolean(payload?.channel_id) && payload?.p2p === true);
       this.emit('change', {
         guildId,
         userId,
@@ -158,7 +165,9 @@ export class VoiceStateStore extends EventEmitter {
     });
     gateway.on('CHANNEL_DELETE', (payload: GatewayPayload & ChannelPayload) => {
       const channelId = String(payload?.id ?? '').trim();
-      if (channelId) this.voiceChannels.delete(channelId);
+      if (!channelId) return;
+      this.voiceChannels.delete(channelId);
+      this.rtcP2pChannels.delete(channelId);
     });
 
     gateway.on('STAGE_AUDIENCE_LIST_UPDATE', (payload: GatewayPayload & StageAudienceListPayload) => {
@@ -170,6 +179,12 @@ export class VoiceStateStore extends EventEmitter {
       if (!guildId) return;
       this.guildVoiceStates.delete(guildId);
       this.stageAudience.delete(guildId);
+      for (const key of [...this.p2pUsers]) {
+        if (key.startsWith(`${guildId}:`)) this.p2pUsers.delete(key);
+      }
+      for (const [channelId, channelGuildId] of [...this.rtcP2pChannels]) {
+        if (channelGuildId === guildId) this.rtcP2pChannels.delete(channelId);
+      }
       for (const key of [...this.audienceLists.keys()]) {
         if (key.startsWith(`${guildId}:`)) this.audienceLists.delete(key);
       }
@@ -242,7 +257,31 @@ export class VoiceStateStore extends EventEmitter {
     return channel && (channel.type === GUILD_VOICE || channel.type === GUILD_STAGE_VOICE) ? channel.bitrate : null;
   }
 
+  p2pChannelState(guildId: string, channelId: string, excludedUserIds: Array<string | null | undefined> = []): { allP2p: boolean; rtcP2p: boolean } {
+    const excluded = new Set(excludedUserIds.filter(Boolean).map(String));
+    const users = this.getUsersInChannel(guildId, channelId).filter((userId) => !excluded.has(String(userId)));
+    return {
+      allP2p: users.length > 0 && users.every((userId) => this.p2pUsers.has(`${guildId}:${userId}`)),
+      rtcP2p: this.rtcP2pChannels.has(channelId),
+    };
+  }
+
+  _setP2p(guildId: string, userId: string, p2p: boolean) {
+    const key = `${guildId}:${userId}`;
+    if (p2p) this.p2pUsers.add(key);
+    else this.p2pUsers.delete(key);
+  }
+
+  _noteRtcP2p(channel: ChannelPayload | null | undefined, fallbackGuildId: string | null) {
+    const channelId = String(channel?.id ?? '').trim();
+    if (!channelId) return;
+    const guildId = String(channel?.guild_id ?? fallbackGuildId ?? '').trim();
+    if (guildId && Number(channel?.type) === GUILD_VOICE && channel?.rtc_p2p === true) this.rtcP2pChannels.set(channelId, guildId);
+    else this.rtcP2pChannels.delete(channelId);
+  }
+
   _upsertChannel(channel: ChannelPayload | null | undefined, fallbackGuildId: string | null) {
+    this._noteRtcP2p(channel, fallbackGuildId);
     if (this.channelSource) return;
     const channelId = String(channel?.id ?? '').trim();
     if (!channelId) return;
@@ -383,10 +422,12 @@ export class VoiceStateStore extends EventEmitter {
 
     const next = new Map<string, string>();
     const deafened: string[] = [];
+    const p2p: string[] = [];
     for (const state of states) {
       if (!state?.user_id) continue;
       if (!state?.channel_id) continue;
       next.set(state.user_id, state.channel_id);
+      if (state.p2p === true) p2p.push(state.user_id);
       if (state.deaf === true || state.self_deaf === true) deafened.push(state.user_id);
     }
 
@@ -397,6 +438,10 @@ export class VoiceStateStore extends EventEmitter {
       if (deafened.includes(userId)) this.deafenedUsers.add(userId);
       else this.deafenedUsers.delete(userId);
     }
+    for (const key of [...this.p2pUsers]) {
+      if (key.startsWith(`${guildId}:`)) this.p2pUsers.delete(key);
+    }
+    for (const userId of p2p) this.p2pUsers.add(`${guildId}:${userId}`);
 
     this.guildVoiceStates.set(guildId, next);
     return next.size;

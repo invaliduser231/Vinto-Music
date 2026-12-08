@@ -431,6 +431,8 @@ export const ptBR: Catalog = {
   'errors.voiceConnectionLimit': 'Já tenho o máximo de conexões que esse canal de voz permite.',
   'errors.voiceTokenFailed': 'O Fluxer não conseguiu emitir um token de voz agora. Tente de novo daqui a pouco.',
   'errors.voiceStagesUnavailable': 'Canais de palco não estão disponíveis nesta comunidade.',
+  'errors.voiceP2pChannel': 'Esse canal de voz só permite conexões diretas entre as pessoas (peer-to-peer), e bots não conseguem entrar nesse tipo de canal. Posso entrar quando o canal estiver vazio, ou um moderador pode desativar o peer-to-peer nele.',
+  'errors.voiceP2pCall': 'Todo mundo nesse canal de voz está conectado diretamente entre si (peer-to-peer), e bots não conseguem entrar nesse tipo de chamada. Posso entrar quando a chamada passar para um servidor de voz ou o canal ficar vazio.',
   'errors.voiceJoinRefused': 'O Fluxer recusou minha entrada nesse canal de voz ({code}).',
   'errors.notExecutable': 'O comando "{command}" não é executável.',
   'errors.rateLimit': 'Limite de uso atingido ({scope}). Tente novamente em {seconds}s.',

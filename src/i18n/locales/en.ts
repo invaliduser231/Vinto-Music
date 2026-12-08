@@ -429,6 +429,8 @@ export const en = {
   'errors.voiceConnectionLimit': 'I already have the most connections this voice channel allows.',
   'errors.voiceTokenFailed': 'Fluxer could not hand out a voice token right now. Try again in a moment.',
   'errors.voiceStagesUnavailable': 'Stage channels are not available in this community.',
+  'errors.voiceP2pChannel': 'That voice channel only allows direct connections between people (peer-to-peer), and bots can\'t join those. I can join once the channel is empty, or a moderator can turn off peer-to-peer for it.',
+  'errors.voiceP2pCall': 'Everyone in that voice channel is connected directly to each other (peer-to-peer), and bots can\'t join that kind of call. I can join once the call switches to a voice server or the channel is empty.',
   'errors.voiceJoinRefused': 'Fluxer refused to let me join that voice channel ({code}).',
   'errors.notExecutable': 'Command "{command}" is not executable.',
   'errors.rateLimit': 'Rate limit hit ({scope}). Please retry in {seconds}s.',

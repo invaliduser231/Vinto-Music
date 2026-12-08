@@ -431,6 +431,8 @@ export const es: Catalog = {
   'errors.voiceConnectionLimit': 'Ya tengo todas las conexiones que permite ese canal de voz.',
   'errors.voiceTokenFailed': 'Fluxer no pudo emitir un token de voz ahora mismo. Inténtalo de nuevo en un momento.',
   'errors.voiceStagesUnavailable': 'Los canales de escenario no están disponibles en esta comunidad.',
+  'errors.voiceP2pChannel': 'Ese canal de voz solo permite conexiones directas entre las personas (peer-to-peer), y los bots no pueden unirse a ese tipo de canal. Puedo entrar cuando el canal esté vacío, o un moderador puede desactivar el peer-to-peer en él.',
+  'errors.voiceP2pCall': 'Todos en ese canal de voz están conectados directamente entre sí (peer-to-peer), y los bots no pueden unirse a ese tipo de llamada. Puedo entrar cuando la llamada pase a un servidor de voz o el canal quede vacío.',
   'errors.voiceJoinRefused': 'Fluxer rechazó mi entrada en ese canal de voz ({code}).',
   'errors.notExecutable': 'El comando "{command}" no se puede ejecutar.',
   'errors.rateLimit': 'Límite de uso alcanzado ({scope}). Inténtalo de nuevo en {seconds}s.',
