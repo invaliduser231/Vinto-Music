@@ -56,6 +56,8 @@ import {
   setProcessInfo,
 } from './metrics.ts';
 import { startHealthProbe } from './healthProbe.ts';
+import { bindBotEvents, type BotEventsBinding } from './botEventsBinding.ts';
+import { BotEventLog } from '../bot/services/botEventLog.ts';
 import { getAppVersion } from '../utils/appVersion.ts';
 import { isGatewayRecovering, unhealthyExitThresholdMs } from './unhealthyExit.ts';
 import {
@@ -163,15 +165,40 @@ export async function startApp() {
   await mongo.connect();
   metricSet.mongoConnected.set(1);
 
+  const botEvents = new BotEventLog({
+    collection: mongo.collection('bot_events') as never,
+    shard: config.shardId,
+    shardCount: config.shardCount,
+    version: getAppVersion(),
+    retentionDays: config.botEventsRetentionDays,
+    logger: logger.child('bot-events'),
+  });
+  await botEvents.init().catch((err) => {
+    logger.warn('Bot event index setup failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  });
+  void botEvents.recordStart().catch(() => null);
+  let botEventsBinding: BotEventsBinding | null = null;
+  let restartExitRequested = false;
+  const exitForRestart = (reason: string) => {
+    if (restartExitRequested) return;
+    restartExitRequested = true;
+    botEvents.record('watchdog_exit', { reason, uptimeSeconds: botEvents.uptimeSeconds() });
+    void botEvents.drain(2_000).finally(() => process.exit(1));
+  };
+
   const pollMongoHealth = async () => {
     const started = Date.now();
     try {
       await mongo.ping();
       metricSet.mongoConnected.set(1);
       metricSet.mongoPingLatencyMs.set(Math.max(0, Date.now() - started));
+      botEventsBinding?.noteMongo(true);
     } catch (err) {
       metricSet.mongoConnected.set(0);
       metricSet.mongoPingFailuresTotal.inc(1);
+      botEventsBinding?.noteMongo(false);
       logger.warn('MongoDB ping failed', {
         error: err instanceof Error ? err.message : String(err),
       });
@@ -379,6 +406,7 @@ export async function startApp() {
   };
   const sessions = new SessionManager(sessionManagerOptions);
 
+  botEventsBinding = bindBotEvents(botEvents, gateway);
   const unbindGatewayMetrics = bindGatewayMetrics(gateway, metricSet, {
     onConnectedChange: (connected) => {
       gatewayConnected = connected;
@@ -490,7 +518,7 @@ export async function startApp() {
       }
 
       memoryLogger.error('Runtime RSS stayed above configured threshold, exiting for supervisor restart', meta);
-      process.exit(1);
+      exitForRestart('rss_limit');
     }, config.memoryTelemetryIntervalMs);
     rssExitHandle.unref?.();
   }
@@ -784,6 +812,7 @@ export async function startApp() {
       intervalMs: NODELINK_HEALTH_PROBE_MS,
       onResult: (up) => {
         recordNodeLinkProbe(metricSet, up);
+        botEventsBinding?.noteNodeLink(up);
       },
     })
     : null;
@@ -1016,7 +1045,7 @@ export async function startApp() {
         gatewayRecovering: isGatewayRecovering(exitState),
         startedAt,
       });
-      process.exit(1);
+      exitForRestart('unhealthy');
     }, config.unhealthyCheckIntervalMs);
     unhealthyExitHandle.unref?.();
   }
@@ -1118,6 +1147,11 @@ export async function startApp() {
     statusChannel?.stop();
 
     logger.warn('Shutdown requested', { signal });
+    botEvents.record(signal.startsWith('SIG') ? 'shutdown' : 'watchdog_exit', {
+      ...(signal.startsWith('SIG') ? { signal } : { reason: signal }),
+      uptimeSeconds: botEvents.uptimeSeconds(),
+    });
+    botEventsBinding?.unbind();
 
     await shardRegistry.stop().catch((err) => {
       logger.warn('Shard registry shutdown failed', {
@@ -1180,6 +1214,8 @@ export async function startApp() {
         error: err instanceof Error ? err.message : String(err),
       });
     });
+    await botEvents.drain(2_000);
+    botEvents.stop();
     await mongo.close().catch((err) => {
       logger.error('MongoDB shutdown failed', {
         error: err instanceof Error ? err.message : String(err),
