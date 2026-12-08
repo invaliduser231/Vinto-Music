@@ -246,8 +246,6 @@ export async function applySearchReactionSelection(router: RouterLike, state: Se
     return;
   }
   const player = session.player;
-  const createTrackFromData = player.createTrackFromData!;
-  const enqueueResolvedTracks = player.enqueueResolvedTracks!;
 
   const selected = state.tracks[pickedIndex - 1];
   if (!selected) return;
@@ -257,8 +255,8 @@ export async function applySearchReactionSelection(router: RouterLike, state: Se
       ? (await router.library.getGuildFeatureConfig(state.guildId).catch(() => null))?.queueGuard ?? null
       : null;
 
-    const track = createTrackFromData(selected, String(userId));
-    const added = enqueueResolvedTracks([track], {
+    const track = player.createTrackFromData!(selected, String(userId));
+    const added = player.enqueueResolvedTracks!([track], {
       dedupe: session.settings?.dedupeEnabled,
       queueGuard,
     });
@@ -270,7 +268,7 @@ export async function applySearchReactionSelection(router: RouterLike, state: Se
     if (!player.playing && player.play) {
       await player.play();
     }
-    await safeReply(router, state.channelId, 'success', `Added to queue: ${summarizeTrack(added[0] as { title?: string; duration?: string; requestedBy?: string | null })}`);
+    await safeReply(router, state.channelId, 'success', pickT('play.status.added', { track: summarizeTrack(added[0] as { title?: string; duration?: string; requestedBy?: string | null }) }));
   });
 }
 

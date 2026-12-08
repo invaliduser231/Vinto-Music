@@ -8,7 +8,8 @@ All notable changes to this project are documented in this file.
 - Languages: Spanish and Turkish
 - Fixes:
   - the voice channel in now playing messages is translated instead of always saying "in"
-- Tests: loudness normalization, new locales in the catalog checks
+  - picking a search result by reaction queues the track again instead of failing silently, and the confirmation is translated
+- Tests: loudness normalization, new locales in the catalog checks, search pick by reaction
 
 ## [0.18.7] - 2026-12-06
 
