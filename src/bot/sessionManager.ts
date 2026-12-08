@@ -709,6 +709,7 @@ export class SessionManager extends EventEmitter {
       ...(this.config.soundcloudClientId != null ? { soundcloudClientId: this.config.soundcloudClientId } : {}),
       ...(this.config.soundcloudAutoClientId != null ? { soundcloudAutoClientId: this.config.soundcloudAutoClientId } : {}),
       ...(this.config.deezerArl != null ? { deezerArl: this.config.deezerArl } : {}),
+      ...(this.rest?.refreshAttachmentUrls ? { refreshAttachmentUrls: (urls: string[]) => this.rest!.refreshAttachmentUrls!(urls) } : {}),
     };
     const player = new MusicPlayer(connection, playerOptions);
     player.setNormalizeEnabled(initialSettings.normalizeEnabled === true);

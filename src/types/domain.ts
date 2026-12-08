@@ -341,6 +341,7 @@ export interface RestAdapterLike {
   getChannel?: (channelId: string) => Promise<unknown>;
   disconnectMemberFromVoice?: (guildId: string, userId: string) => Promise<unknown>;
   sendMessage?: (channelId: string, payload: MessagePayload | string) => Promise<unknown>;
+  refreshAttachmentUrls?: (urls: string[]) => Promise<Map<string, string>>;
 }
 
 export interface VoiceStateStoreLike {

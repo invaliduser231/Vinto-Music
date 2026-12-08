@@ -54,6 +54,11 @@ import {
   stopVoiceStream,
 } from './musicPlayer/processUtils.ts';
 import type { LoggerLike } from '../types/core.ts';
+import {
+  attachmentUrlNeedsRefresh,
+  refreshExpiringAttachmentUrls,
+  type AttachmentUrlRefresher,
+} from './musicPlayer/attachmentUrls.ts';
 import type { PipelineProcess, Track } from '../types/domain.ts';
 
 const NORMALIZED_INPUT_URL_CACHE_MAX_SIZE = 500;
@@ -160,6 +165,7 @@ interface MusicPlayerOptions {
   appleMusicAutoToken?: boolean;
   appleMusicMarket?: string | null;
   deezerArl?: string | null;
+  refreshAttachmentUrls?: AttachmentUrlRefresher | null;
   deezerTrackFormats?: string[] | string | null;
   soundcloudClientId?: string | null;
   soundcloudAutoClientId?: boolean;
@@ -237,6 +243,7 @@ export class MusicPlayer extends EventEmitter {
   _appleMusicMediaApiTokenExpiresAtMs: number;
   _appleMusicMediaApiTokenFetchedAtMs: number;
   deezerArl: string | null;
+  refreshAttachmentUrls: AttachmentUrlRefresher | null;
   _deezerCookieHeader: string | null;
   _deezerSessionTokens: DeezerSessionTokens | null;
   _spotifyAccessToken: string | null;
@@ -366,6 +373,7 @@ export class MusicPlayer extends EventEmitter {
     this._appleMusicMediaApiTokenExpiresAtMs = this.appleMusicMediaApiToken ? Number.MAX_SAFE_INTEGER : 0;
     this._appleMusicMediaApiTokenFetchedAtMs = this.appleMusicMediaApiToken ? Date.now() : 0;
     this.deezerArl = String(options.deezerArl ?? process.env.DEEZER_ARL ?? '').trim() || null;
+    this.refreshAttachmentUrls = options.refreshAttachmentUrls ?? null;
     this.deezerTrackFormats = normalizeDeezerTrackFormats(
       options.deezerTrackFormats ?? process.env.DEEZER_TRACK_FORMATS ?? null
     );
@@ -787,6 +795,12 @@ export class MusicPlayer extends EventEmitter {
       let trackUrl = String(track.url ?? '').trim();
       if (!trackUrl) {
         throw new ValidationError('Track is missing a playable URL.');
+      }
+
+      if (this.refreshAttachmentUrls && attachmentUrlNeedsRefresh(trackUrl)) {
+        await this._refreshAttachmentUrls(track);
+        this._ensurePlaybackStartupActive(startupToken);
+        trackUrl = String(track.url ?? '').trim();
       }
 
       if (!track.nodelinkEncodedTrack && isYouTubeUrl(trackUrl) && this._isNodeLinkOnlyModeForSourceTrack(track, trackUrl)) {
@@ -1583,6 +1597,20 @@ export class MusicPlayer extends EventEmitter {
       guildId,
       channelId: String((this.voice as { channelId?: unknown } | null | undefined)?.channelId ?? '').trim() || null,
     });
+  }
+
+  async _refreshAttachmentUrls(track: Track): Promise<void> {
+    const refresh = this.refreshAttachmentUrls;
+    if (!refresh) return;
+    try {
+      const refreshed = await refreshExpiringAttachmentUrls([track, ...this.queue.list()], refresh);
+      this.logger?.debug?.('Refreshed attachment URLs before playback', { title: track.title, refreshed });
+    } catch (err) {
+      this.logger?.warn?.('Refreshing attachment URLs failed', {
+        title: track.title,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   _startPlaybackClock(offsetSec: number) {

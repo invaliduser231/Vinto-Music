@@ -105,6 +105,7 @@ function toQueryString(query: Record<string, string | number | boolean | null | 
 
 const MAX_RETRY_AFTER_MS = 60_000;
 const MAX_ATTACHMENT_FILE_BYTES = 25 * 1024 * 1024;
+const REFRESH_ATTACHMENT_URLS_PER_REQUEST = 50;
 
 function parseRetryAfterMs(value: unknown): number | null {
   if (value == null) return null;
@@ -633,6 +634,23 @@ export class RestClient {
 
   async getVoiceState(guildId: string, userId: string) {
     return this.request('GET', `/guilds/${guildId}/voice-states/${userId}`);
+  }
+
+  async refreshAttachmentUrls(urls: string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(urls.map((url) => String(url ?? '').trim()).filter(Boolean))];
+    const refreshed = new Map<string, string>();
+    for (let index = 0; index < unique.length; index += REFRESH_ATTACHMENT_URLS_PER_REQUEST) {
+      const batch = unique.slice(index, index + REFRESH_ATTACHMENT_URLS_PER_REQUEST);
+      const response = await this.request('POST', '/attachments/refresh-urls', {
+        body: { attachment_urls: batch },
+      }) as { refreshed_urls?: Array<{ original?: unknown; refreshed?: unknown }> } | null;
+      for (const entry of response?.refreshed_urls ?? []) {
+        const original = String(entry?.original ?? '').trim();
+        const next = String(entry?.refreshed ?? '').trim();
+        if (original && next) refreshed.set(original, next);
+      }
+    }
+    return refreshed;
   }
 
   async modifyCurrentVoiceState(
