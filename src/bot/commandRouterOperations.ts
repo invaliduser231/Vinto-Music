@@ -1,7 +1,7 @@
 import { SEARCH_PICK_EMOJIS, applyReplyOptionsToPayload } from './commandRouterUtils.ts';
 import { createTranslator, type Locale } from '../i18n/index.ts';
-import { escapeMarkdown } from './fluxerMarkdown.ts';
 import { buildStatusPayload } from './commands/responseUtils.ts';
+import { buildRecapContent } from './commands/playLogCommands.ts';
 import { queuedTrackText } from './commands/helpers/formatting.ts';
 import { guildBelongsToShard, shardAssignmentFromConfig } from '../core/sharding.ts';
 import type { MessagePayload, ReplyOptions, ResponderEmbedOptions } from '../types/core.ts';
@@ -223,20 +223,15 @@ export async function runWeeklyRecapSweep(router: RouterLike) {
     if (!recap || recap.playCount <= 0) continue;
 
     const recapT = createTranslator(await router._resolveGuildLocale(guildId));
-    const trackLines = recap.topTracks.slice(0, 5).map((entry, i) => `${i + 1}. ${escapeMarkdown(entry.title ?? '')} (${entry.plays})`);
-    const userLines = recap.topRequesters.slice(0, 5).map((entry, i) => `${i + 1}. <@${entry.userId}> (${entry.plays})`);
+    const content = buildRecapContent(recapT, recap);
     await safeReply(
       router,
       features.recapChannelId,
       'info',
-      recapT('recap.weeklyTitle'),
-      [
-        { name: recapT('recap.totalPlays7d'), value: String(recap.playCount), inline: true },
-        { name: recapT('recap.topTracks'), value: trackLines.join('\n') || recapT('common.noData') },
-        { name: recapT('recap.topRequesters'), value: userLines.join('\n') || recapT('common.noData') },
-      ],
+      content.description,
       null,
-      { silent: true },
+      null,
+      { silent: true, title: content.title },
     );
 
     await router.library.markRecapSent(guildId, new Date()).catch(() => null);

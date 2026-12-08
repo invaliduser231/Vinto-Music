@@ -18,7 +18,7 @@ export type PlayLogEntry = {
 
 export type PlayLogScope = { guildId?: string | null; since?: Date | null };
 
-export type TopEntry = { title: string; url: string | null; plays: number };
+export type TopEntry = { title: string; url: string | null; artist: string | null; plays: number };
 export type ArtistEntry = { artist: string; plays: number };
 
 export type UserRecap = {
@@ -55,6 +55,16 @@ function scopeFilter(scope: PlayLogScope): Record<string, unknown> {
   return filter;
 }
 
+function toTopEntry(row: Record<string, unknown>): TopEntry {
+  const artist = typeof row.artist === 'string' ? row.artist.trim() : '';
+  return {
+    title: String(row.title ?? ''),
+    url: row.url ? String(row.url) : null,
+    artist: artist || null,
+    plays: Number(row.plays ?? 0),
+  };
+}
+
 function trackKey(): Record<string, unknown> {
   return { $ifNull: ['$url', { $toLower: '$title' }] };
 }
@@ -87,11 +97,11 @@ export class PlayLogStore {
   async topTracks(scope: PlayLogScope, limit: number = 10): Promise<TopEntry[]> {
     const rows = await this.collection.aggregate([
       { $match: scopeFilter(scope) },
-      { $group: { _id: trackKey(), title: { $last: '$title' }, url: { $last: '$url' }, plays: { $sum: 1 } } },
+      { $group: { _id: trackKey(), title: { $last: '$title' }, url: { $last: '$url' }, artist: { $first: '$artist' }, plays: { $sum: 1 } } },
       { $sort: { plays: -1, title: 1 } },
       { $limit: limit },
     ]).toArray();
-    return rows.map((row) => ({ title: String(row.title ?? ''), url: row.url ? String(row.url) : null, plays: Number(row.plays ?? 0) }));
+    return rows.map(toTopEntry);
   }
 
   async topArtists(scope: PlayLogScope, limit: number = 10): Promise<ArtistEntry[]> {
@@ -121,7 +131,7 @@ export class PlayLogStore {
     const [topTracks, artists, hours, requestedRows] = await Promise.all([
       this.collection.aggregate([
         { $match: heardFilter },
-        { $group: { _id: trackKey(), title: { $last: '$title' }, url: { $last: '$url' }, plays: { $sum: 1 } } },
+        { $group: { _id: trackKey(), title: { $last: '$title' }, url: { $last: '$url' }, artist: { $first: '$artist' }, plays: { $sum: 1 } } },
         { $sort: { plays: -1, title: 1 } },
         { $limit: 5 },
       ]).toArray(),
@@ -149,7 +159,7 @@ export class PlayLogStore {
       listenedMs: Number(summary?.listenedMs ?? 0),
       heard: Number(summary?.heard ?? 0),
       requested: Number(requestedRows[0]?.requested ?? 0),
-      topTracks: topTracks.map((row) => ({ title: String(row.title ?? ''), url: row.url ? String(row.url) : null, plays: Number(row.plays ?? 0) })),
+      topTracks: topTracks.map(toTopEntry),
       topArtist: artist ? { artist: String(artist.artist ?? ''), plays: Number(artist.plays ?? 0) } : null,
       peakHourUtc: Number.isInteger(hour) ? Number(hour) : null,
       firstPlayedAt: summary?.firstPlayedAt instanceof Date ? summary.firstPlayedAt : null,

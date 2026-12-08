@@ -11,7 +11,7 @@ type Field = { name: string; value: string };
 
 type ShardTotalsStub = { shardCount: number; guildCount: number; memberCount: number; uncountedGuildCount: number } | null;
 
-type StatsEmbed = { description?: string; fields?: Field[]; footer?: { text?: string } };
+type StatsEmbed = { title?: string; description?: string; fields?: Field[]; footer?: { text?: string } };
 type ShardTotalsFull = NonNullable<ShardTotalsStub> & { playingCount?: number | null; listenerCount?: number | null };
 
 async function runStats(
@@ -65,12 +65,14 @@ async function runStats(
 
   const embed = edits.at(-1) ?? {};
   const fields = Object.fromEntries((embed.fields ?? []).map((field) => [field.name, field.value]));
-  return { fields, footer: embed.footer?.text ?? '', description: embed.description ?? '' };
+  return { fields, footer: embed.footer?.text ?? '', description: embed.description ?? '', title: embed.title ?? '', order: (embed.fields ?? []).map((field) => field.name) };
 }
 
-test('stats mention that donations are possible', async () => {
-  const { description } = await runStats({}, 1234);
-  assert.equal(description, 'Vinto is free to use. Donations: <https://vinto.music/donate>');
+test('stats carry the version in the title and a muted donation line', async () => {
+  const { description, title, order } = await runStats({}, 1234);
+  assert.match(title, /^Vinto \d+\.\d+\.\d+$/);
+  assert.equal(description, '-# Free to use, [donations](<https://vinto.music/donate>) keep it running.');
+  assert.deepEqual(order, ['Playing now', 'Listeners', 'Tracks played', 'Communities', 'Users', 'Running since']);
 });
 
 const playing = (guildId: string, channelId: string) => ({
@@ -81,13 +83,13 @@ const playing = (guildId: string, channelId: string) => ({
 
 test('stats show when the bot started as a relative timestamp', async () => {
   const { fields } = await runStats({}, 1234);
-  assert.equal(fields.Started, `<t:${Date.UTC(2026, 10, 7, 12, 0, 0) / 1000}:R>`);
+  assert.equal(fields['Running since'], `<t:${Date.UTC(2026, 10, 7, 12, 0, 0) / 1000}:R>`);
   assert.equal('Uptime' in fields, false);
 });
 
-test('the footer carries version, shard, ping and memory instead of separate fields', async () => {
+test('the footer carries shard, ping and memory instead of separate fields', async () => {
   const { fields, footer } = await runStats({ shardId: 1, shardCount: 2 }, 1234, { latencyMs: 41.6 });
-  assert.match(footer, /^v\d+\.\d+\.\d+, Shard 2 of 2, Ping 42 ms, \d+ MB heap$/);
+  assert.match(footer, /^Shard 2 of 2, Ping 42 ms, \d+ MB heap$/);
   assert.equal('Shard' in fields, false);
   assert.equal('Heap Used' in fields, false);
 });
@@ -105,7 +107,7 @@ test('playing sessions and listeners are counted locally without registry totals
     ['c', { guildId: 'g3', connection: { channelId: 'v3' }, player: { playing: false } }],
   ]);
   const { fields } = await runStats({}, 1234, { sessions, listenersPerChannel: 3 });
-  assert.equal(fields['Playing now'], '2');
+  assert.equal(fields['Playing now'], '2 channels');
   assert.equal(fields.Listeners, '6');
 });
 
@@ -115,7 +117,7 @@ test('playing sessions and listeners come from the registry when every shard rep
       shardCount: 2, guildCount: 1977, memberCount: 250_000, uncountedGuildCount: 0, playingCount: 41, listenerCount: 91,
     },
   });
-  assert.equal(fields['Playing now'], '41');
+  assert.equal(fields['Playing now'], '41 channels');
   assert.equal(fields.Listeners, '91');
 });
 

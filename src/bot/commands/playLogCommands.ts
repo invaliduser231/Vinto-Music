@@ -1,6 +1,8 @@
 import { ValidationError } from '../../core/errors.ts';
-import { escapeMarkdown, timestampTag } from '../fluxerMarkdown.ts';
-import { joinLinesWithinLimit } from './helpers/formatting.ts';
+import { escapeMarkdown, maskedLink, subtext, timestampTag } from '../fluxerMarkdown.ts';
+import { cleanTrackTitle, joinLinesWithinLimit } from './helpers/formatting.ts';
+import { DESCRIPTION_TEXT_LIMIT } from './helpers/constants.ts';
+import type { Translator } from '../../i18n/index.ts';
 import { createCommand, ensureGuild } from './commandHelpers.ts';
 import type { CommandContextLike } from './helpers/types.ts';
 import type { CommandRegistry } from '../commandRegistry.ts';
@@ -61,6 +63,41 @@ function peakHourTag(hourUtc: number, now: Date = new Date()): string {
   return timestampTag(at, 't');
 }
 
+export type ChartTrack = { title?: string | null; url?: string | null; artist?: string | null; plays?: number | null };
+
+export function chartTrackLabel(entry: ChartTrack, options: { bold?: boolean } = {}): string {
+  const title = escapeMarkdown(cleanTrackTitle({ title: entry.title ?? null, artist: entry.artist ?? null }));
+  const linked = maskedLink(title, entry.url ?? null) || title;
+  const shown = options.bold ? `**${linked}**` : linked;
+  const artist = String(entry.artist ?? '').trim();
+  return artist ? `${shown}, ${escapeMarkdown(artist)}` : shown;
+}
+
+export function buildChartDescription(t: Translator, tracks: ChartTrack[], summary: string | null): string {
+  const lines = tracks.map((entry, index) => `${index + 1}. ${chartTrackLabel(entry)} **${Number(entry.plays ?? 0)}**`);
+  const body = joinLinesWithinLimit(lines, DESCRIPTION_TEXT_LIMIT, t);
+  return summary ? `${body}\n\n${subtext(summary)}` : body;
+}
+
+export function buildRecapContent(
+  t: Translator,
+  recap: { playCount: number; topTracks: ChartTrack[]; topRequesters: Array<{ userId?: string | null; plays?: number | null }> },
+): { title: string; description: string } {
+  const requesters = recap.topRequesters
+    .slice(0, 5)
+    .filter((entry) => entry.userId)
+    .map((entry) => `<@${entry.userId}> ${Number(entry.plays ?? 0)}`)
+    .join(', ');
+  const summary = [
+    t('recap.playsTotal', { count: recap.playCount }),
+    requesters ? t('recap.requestersLine', { users: requesters }) : '',
+  ].filter(Boolean).join(', ');
+  return {
+    title: t('recap.thisWeek'),
+    description: buildChartDescription(t, recap.topTracks.slice(0, 5), summary),
+  };
+}
+
 export async function replyPlayLogCharts(ctx: CommandContextLike, playLog: PlayLogStore): Promise<void> {
   ensureGuild(ctx);
   const { days, global } = parseChartArgs(ctx.args, 7);
@@ -71,15 +108,34 @@ export async function replyPlayLogCharts(ctx: CommandContextLike, playLog: PlayL
     return;
   }
 
-  const trackLines = tracks.map((entry, index) => `${index + 1}. ${escapeMarkdown(entry.title)} (${entry.plays})`);
-  const artistLines = artists.map((entry, index) => `${index + 1}. ${escapeMarkdown(entry.artist)} (${entry.plays})`);
-  await ctx.reply.info(
-    ctx.t(global ? 'charts.titleGlobal' : 'charts.titleCommunity', { period: periodLabel(ctx, days) }),
-    [
-      { name: ctx.t('common.tracks'), value: joinLinesWithinLimit(trackLines, 1024, ctx.t) },
-      { name: ctx.t('charts.artists'), value: artistLines.length ? joinLinesWithinLimit(artistLines, 1024, ctx.t) : ctx.t('common.noData') },
-    ],
-  );
+  const artistSummary = artists.length
+    ? `${ctx.t('charts.artists')}: ${artists.map((entry) => `${escapeMarkdown(entry.artist)} ${entry.plays}`).join(', ')}`
+    : null;
+  await ctx.reply.info(buildChartDescription(ctx.t, tracks, artistSummary), [], {
+    title: ctx.t(global ? 'charts.titleGlobal' : 'charts.titleHere', { period: periodLabel(ctx, days) }),
+  });
+}
+
+type MentionLike = { id?: unknown; username?: unknown; global_name?: unknown; member?: { nick?: unknown } | null };
+
+function displayNameFor(ctx: CommandContextLike, userId: string): string | null {
+  const message = (ctx.message ?? {}) as {
+    author?: MentionLike | null;
+    member?: { nick?: unknown } | null;
+    mentions?: MentionLike[] | null;
+  };
+  const pick = (...values: unknown[]) => values.map((value) => String(value ?? '').trim()).find(Boolean) ?? null;
+  if (String(message.author?.id ?? '') === userId) {
+    return pick(message.member?.nick, message.author?.global_name, message.author?.username);
+  }
+  const mention = (Array.isArray(message.mentions) ? message.mentions : []).find((entry) => String(entry?.id ?? '') === userId);
+  return mention ? pick(mention.member?.nick, mention.global_name, mention.username) : null;
+}
+
+function formatHours(listenedMs: number, locale: string): string {
+  const hours = listenedMs / 3_600_000;
+  const digits = hours < 10 ? 1 : 0;
+  return hours.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 export function registerPlayLogCommands(registry: CommandRegistry): void {
@@ -107,37 +163,49 @@ export function registerPlayLogCommands(registry: CommandRegistry): void {
         return;
       }
 
-      const hours = (recap.listenedMs / 3_600_000).toFixed(1);
-      const topTracks = recap.topTracks.map((entry, index) => `${index + 1}. ${escapeMarkdown(entry.title)} (${entry.plays})`);
+      const locale = ctx.t.locale;
+      const hoursValue = recap.listenedMs / 3_600_000;
+      const topTracks = recap.topTracks.map((entry, index) => `${index + 1}. ${chartTrackLabel(entry, { bold: true })} (${entry.plays})`);
+      const noData = ctx.t('common.noData');
       const fields = [
-        { name: ctx.t('wrapped.listened'), value: ctx.t('wrapped.hours', { hours }), inline: true },
-        { name: ctx.t('wrapped.heard'), value: String(recap.heard), inline: true },
-        { name: ctx.t('wrapped.requested'), value: String(recap.requested), inline: true },
         {
           name: ctx.t('wrapped.topArtist'),
-          value: recap.topArtist ? `${escapeMarkdown(recap.topArtist.artist)} (${recap.topArtist.plays})` : ctx.t('common.noData'),
+          value: recap.topArtist
+            ? `${escapeMarkdown(recap.topArtist.artist)}\n${subtext(ctx.t('wrapped.plays', { count: recap.topArtist.plays, amount: recap.topArtist.plays.toLocaleString(locale) }))}`
+            : noData,
           inline: true,
         },
         {
-          name: ctx.t('wrapped.peakHour'),
-          value: recap.peakHourUtc == null ? ctx.t('common.noData') : peakHourTag(recap.peakHourUtc),
+          name: ctx.t('wrapped.usuallyAt'),
+          value: recap.peakHourUtc == null ? noData : `${peakHourTag(recap.peakHourUtc)}\n${subtext(ctx.t('wrapped.localTime'))}`,
           inline: true,
         },
         {
           name: ctx.t('wrapped.djRank'),
-          value: rank ? ctx.t('wrapped.djRankValue', { rank: rank.rank, total: rank.total }) : ctx.t('common.noData'),
+          value: rank ? `#${rank.rank}\n${subtext(ctx.t('wrapped.ofHere', { total: rank.total }))}` : noData,
           inline: true,
         },
-        { name: ctx.t('wrapped.topTracks'), value: topTracks.length ? joinLinesWithinLimit(topTracks, 1024, ctx.t) : ctx.t('common.noData') },
+        { name: ctx.t('wrapped.topTracks'), value: topTracks.length ? joinLinesWithinLimit(topTracks, 1024, ctx.t) : noData },
       ];
 
       const counting = recap.firstPlayedAt && (!since || recap.firstPlayedAt > since)
-        ? `\n${ctx.t('wrapped.countingSince', { date: timestampTag(recap.firstPlayedAt, 'D') })}`
+        ? ` ${ctx.t('wrapped.countingSince', { date: timestampTag(recap.firstPlayedAt, 'D') })}`
         : '';
-      await ctx.reply.info(
-        `${ctx.t('wrapped.title', { user: `<@${userId}>`, period: periodLabel(ctx, days) })}${counting}`,
-        fields,
-      );
+      const counts = ctx.t('wrapped.countsLine', {
+        count: recap.heard,
+        heard: recap.heard.toLocaleString(locale),
+        requested: recap.requested.toLocaleString(locale),
+        user: `<@${userId}>`,
+      });
+      const description = [
+        `## ${ctx.t('wrapped.hours', { count: hoursValue, hours: formatHours(recap.listenedMs, locale) })}`,
+        subtext(`${counts}${counting}`),
+      ].join('\n');
+      const name = displayNameFor(ctx, userId);
+      const period = periodLabel(ctx, days);
+      await ctx.reply.info(description, fields, {
+        title: name ? `${escapeMarkdown(name)}, ${period}` : ctx.t('wrapped.titleNoName', { period }),
+      });
     },
   }));
 }

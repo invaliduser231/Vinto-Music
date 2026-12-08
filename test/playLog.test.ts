@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 import { buildPlayLogEntry, PlayLogRecorder } from '../src/bot/services/playLogRecorder.ts';
 import { PlayLogStore, type PlayLogEntry } from '../src/bot/services/playLogStore.ts';
-import { parseChartArgs, replyPlayLogCharts } from '../src/bot/commands/playLogCommands.ts';
+import { buildRecapContent, parseChartArgs, registerPlayLogCommands, replyPlayLogCharts } from '../src/bot/commands/playLogCommands.ts';
+import { CommandRegistry } from '../src/bot/commandRegistry.ts';
 import { createTranslator } from '../src/i18n/index.ts';
 
 const now = new Date('2026-12-08T20:00:00Z');
@@ -117,30 +118,87 @@ test('chart arguments accept named periods, days, global and a user', () => {
   assert.throws(() => parseChartArgs(['soon'], 7));
 });
 
-test('chart fields end on a whole line when the titles are long', async () => {
-  const fields: Array<{ name: string; value: string }> = [];
+test('charts list tracks with artist and bold plays in the description', async () => {
+  const replies: Array<{ text: string; title?: string | null }> = [];
   const longTitle = 'T'.repeat(150);
   const ctx = {
     guildId: '111111',
     args: [],
     t: createTranslator('en'),
     reply: {
-      async info(_text: string, replyFields: Array<{ name: string; value: string }>) {
-        fields.push(...replyFields);
+      async info(text: string, _fields: unknown, options?: { title?: string | null }) {
+        replies.push({ text, title: options?.title ?? null });
       },
       async warning() {},
     },
   };
   const playLog = {
-    topTracks: async () => Array.from({ length: 10 }, (_, i) => ({ title: `${longTitle}${i}`, url: null, plays: 10 - i })),
-    topArtists: async () => [{ artist: 'Artist', plays: 3 }],
+    topTracks: async () => [
+      { title: 'Kavinsky - Nightcall (Official Video)', url: 'https://example.com/n', artist: 'Kavinsky', plays: 12 },
+      ...Array.from({ length: 9 }, (_, i) => ({ title: `${longTitle}${i}`, url: null, artist: null, plays: 9 - i })),
+    ],
+    topArtists: async () => [{ artist: 'Radiohead', plays: 31 }, { artist: 'Burial', plays: 11 }],
   };
 
   await replyPlayLogCharts(ctx as never, playLog as never);
 
-  const tracks = fields[0]?.value ?? '';
-  assert.ok(tracks.length <= 1024);
-  for (const line of tracks.split('\n')) {
-    assert.match(line, /^(\d+\. T+\d \(\d+\)|\.\.\.and \d+ more)$/);
-  }
+  const reply = replies[0]!;
+  assert.equal(reply.title, 'Most played here, last 7 days');
+  const lines = reply.text.split('\n');
+  assert.equal(lines[0], '1. [Nightcall](<https://example.com/n>), Kavinsky **12**');
+  assert.match(lines[1] ?? '', /^2\. T+0 \*\*9\*\*$/);
+  assert.equal(lines.at(-1), '-# Artists: Radiohead 31, Burial 11');
+  assert.ok(reply.text.length <= 3900);
+});
+
+test('wrapped leads with the hours and fills one row with artist, hour and rank', async () => {
+  const registry = new CommandRegistry();
+  registerPlayLogCommands(registry);
+  const execute = registry.resolve('wrapped')?.execute as ((ctx: unknown) => Promise<void>) | undefined;
+  assert.ok(execute);
+  const replies: Array<{ text: string; fields: Array<{ name: string; value: string; inline?: boolean }>; title?: string | null }> = [];
+
+  await execute({
+    guildId: '111111',
+    authorId: '444444',
+    args: ['year'],
+    message: { author: { id: '444444', username: 'rainer_x', global_name: 'rainer' }, member: { nick: null } },
+    t: createTranslator('en'),
+    playLog: {
+      userRecap: async () => ({
+        listenedMs: 214.3 * 3_600_000,
+        heard: 1820,
+        requested: 312,
+        topTracks: [{ title: 'Teardrop', url: null, artist: 'Massive Attack', plays: 14 }],
+        topArtist: { artist: 'Radiohead', plays: 96 },
+        peakHourUtc: 20,
+        firstPlayedAt: null,
+      }),
+      djRank: async () => ({ rank: 3, total: 41 }),
+    },
+    reply: {
+      async info(text: string, fields: Array<{ name: string; value: string; inline?: boolean }>, options?: { title?: string | null }) {
+        replies.push({ text, fields, title: options?.title ?? null });
+      },
+      async warning() {},
+    },
+  });
+
+  const reply = replies[0]!;
+  assert.equal(reply.title, 'rainer, last 365 days');
+  assert.equal(reply.text, '## 214 hours\n-# 1,820 tracks heard, 312 of them requested by <@444444>.');
+  assert.deepEqual(reply.fields.map((field) => field.name), ['Top artist', 'Usually at', 'DJ rank', 'Top tracks']);
+  assert.equal(reply.fields[0]?.value, 'Radiohead\n-# 96 plays');
+  assert.equal(reply.fields[2]?.value, '#3\n-# of 41 here');
+  assert.equal(reply.fields[3]?.value, '1. **Teardrop**, Massive Attack (14)');
+});
+
+test('the weekly recap uses the chart layout with requesters in the muted line', () => {
+  const content = buildRecapContent(createTranslator('en'), {
+    playCount: 42,
+    topTracks: [{ title: 'Teardrop', plays: 5 }],
+    topRequesters: [{ userId: '1', plays: 7 }, { userId: '2', plays: 3 }],
+  });
+  assert.equal(content.title, 'This week here');
+  assert.equal(content.description, '1. Teardrop **5**\n\n-# 42 plays, most requests from <@1> 7, <@2> 3');
 });

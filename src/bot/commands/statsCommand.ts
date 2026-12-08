@@ -5,7 +5,7 @@ import {
   getCachedGlobalGuildAndUserCounts,
 } from './commandHelpers.ts';
 import { buildInfoPayload, createProgressReporter } from './responseUtils.ts';
-import { relativeTimestamp } from '../fluxerMarkdown.ts';
+import { maskedLink, relativeTimestamp, subtext } from '../fluxerMarkdown.ts';
 import { collectListeningStats, type ListeningStats } from '../services/listeningStats.ts';
 import { shardAssignmentFromConfig } from '../../core/sharding.ts';
 import { getAppVersion } from '../../utils/appVersion.ts';
@@ -41,11 +41,9 @@ function buildFooter(ctx: StatsContext): string {
     shardId: ctx.config.shardId,
     shardCount: ctx.config.shardCount,
   });
-  const version = getAppVersion();
   const pingMs = ctx.gateway?.getHeartbeatLatencyMs?.() ?? null;
   const heapMb = Math.round(process.memoryUsage().heapUsed / 1024 / 1024);
   return [
-    version ? `v${version}` : null,
     shardCount > 1 ? ctx.t('stats.footerShard', { position: shardId + 1, count: shardCount }) : null,
     pingMs != null ? ctx.t('stats.footerPing', { ms: Math.round(pingMs) }) : null,
     ctx.t('stats.footerMemory', { mb: heapMb }),
@@ -72,18 +70,26 @@ export function registerStatsCommand(registry: CommandRegistry) {
         return counts.incompleteGuildCount > 0 ? t('stats.partial', { count: total }) : total;
       };
 
+      const version = getAppVersion();
+      const title = version ? `Vinto ${version}` : 'Vinto';
+      const description = subtext(t('stats.donateShort', { link: maskedLink(t('common.donationsLink'), DONATE_PAGE_URL) }));
       const render = async (guilds: string, users: string, listening: ListeningStats) => {
         const fields = [
+          {
+            name: t('stats.playing'),
+            value: t('stats.channels', { count: listening.playingCount, amount: formatCount(typedCtx, listening.playingCount) }),
+            inline: true,
+          },
+          { name: t('stats.listeners'), value: formatCount(typedCtx, listening.listenerCount), inline: true },
+          { name: t('stats.tracksPlayed'), value: formatCount(typedCtx, totalPlays), inline: true },
           { name: t('stats.communities'), value: guilds, inline: true },
           { name: t('stats.users'), value: users, inline: true },
           { name: t('stats.started'), value: relativeTimestamp(startedAt), inline: true },
-          { name: t('stats.playing'), value: formatCount(typedCtx, listening.playingCount), inline: true },
-          { name: t('stats.listeners'), value: formatCount(typedCtx, listening.listenerCount), inline: true },
-          { name: t('stats.tracksPlayed'), value: formatCount(typedCtx, totalPlays), inline: true },
         ];
-        const payload = buildInfoPayload(typedCtx, t('stats.title'), t('stats.donate', { url: `<${DONATE_PAGE_URL}>` }), fields, { footer: buildFooter(typedCtx) });
+        const footer = buildFooter(typedCtx);
+        const payload = buildInfoPayload(typedCtx, title, description, fields, { footer });
         const replaced = await progress.replace(payload);
-        if (!replaced) await progress.info(t('stats.title'), fields);
+        if (!replaced) await progress.info(description, fields, { title, footer });
       };
 
       const local = localListeningStats(typedCtx);

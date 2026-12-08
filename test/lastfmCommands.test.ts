@@ -324,6 +324,19 @@ test('status shows the linked account with its counters', async () => {
   assert.ok(replyCalls[0]?.includes('12'));
 });
 
+test('profile puts the scrobble count in a sentence and plain numbers in the list', async () => {
+  const execute = resolveExecute('lastfm');
+  const shared = createLastFm();
+  shared.linked.set(AUTHOR_ID, 'listener');
+  const { context, replyCalls } = createContext({ args: ['profile'], lastfm: shared });
+
+  await execute(context);
+
+  assert.deepEqual(replyCalls, [
+    `info:listener|**4,321** scrobbles\n-# Since <t:${Date.UTC(2020, 0, 1) / 1000}:D>, DE:1. **M83**, 120 plays`,
+  ]);
+});
+
 test('an unknown subcommand is rejected', async () => {
   const execute = resolveExecute('lastfm');
   const { context } = createContext({ args: ['nonsense'] });
@@ -339,8 +352,8 @@ test('the leaderboard lists linked accounts by scrobble count', async () => {
 
   assert.equal(paginated.length, 1);
   const rendered = JSON.stringify(paginated[0]);
-  assert.match(rendered, /1\. listener `30`/);
-  assert.match(rendered, /2\. other `10`/);
+  assert.match(rendered, /1\. \*\*listener\*\*, 30/);
+  assert.match(rendered, /2\. \*\*other\*\*, 10/);
 });
 
 test('fmplay queues the last scrobbled track', async () => {
@@ -515,7 +528,7 @@ test('whoknows ranks linked members for the playing artist and hands out the cro
 
   assert.equal(replyCalls.length, 1);
   assert.match(replyCalls[0]!, /^info:Who knows M83 here:/);
-  assert.match(replyCalls[0]!, /1\. \*\*listener\*\* <@100000000000000001> `120`\n2\. \*\*other\*\*/);
+  assert.match(replyCalls[0]!, /1\. \*\*listener\*\* <@100000000000000001>, 120\n2\. \*\*other\*\*/);
   assert.match(replyCalls[0]!, /listener with 120 plays/);
   assert.equal(crowns.crowns.get('M83')?.userId, AUTHOR_ID);
 });
@@ -539,7 +552,7 @@ test('crowns lists the crowns a member holds', async () => {
 
   await execute(context);
 
-  assert.deepEqual(replyCalls, ['info:listener holds 1 crown:1. M83 `120`']);
+  assert.deepEqual(replyCalls, ['info:listener holds 1 crown:1. **M83**, 120']);
 });
 
 test('lastfm play loved queues the loved tracks once each', async () => {

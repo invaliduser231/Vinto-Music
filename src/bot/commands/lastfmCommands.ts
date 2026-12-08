@@ -15,7 +15,7 @@ import {
 } from './commandHelpers.ts';
 import { buildInfoPayload } from './responseUtils.ts';
 import { COLORS } from '../messageFormatter.ts';
-import { escapeMarkdown, relativeTimestamp, timestampTag } from '../fluxerMarkdown.ts';
+import { escapeMarkdown, relativeTimestamp, subtext, timestampTag } from '../fluxerMarkdown.ts';
 import { LastFmApiError } from '../../integrations/lastfm/LastFmClient.ts';
 import { toLastFmTrack, trackIdentity } from '../../integrations/lastfm/trackMetadata.ts';
 import type { LastFmPeriod, LastFmRankedEntry } from '../../integrations/lastfm/LastFmClient.ts';
@@ -150,7 +150,7 @@ function currentTrackIdentity(ctx: CommandContextLike): string | null {
 }
 
 function formatCount(value: number, t: CommandContextLike['t']): string {
-  return `\`${value.toLocaleString(t.locale)}\``;
+  return value.toLocaleString(t.locale);
 }
 
 function formatRankedList(entries: LastFmRankedEntry[], t: CommandContextLike['t']): string {
@@ -158,8 +158,9 @@ function formatRankedList(entries: LastFmRankedEntry[], t: CommandContextLike['t
 
   return entries
     .map((entry, index) => {
-      const label = escapeMarkdown(entry.artist ? `${entry.artist} - ${entry.name}` : entry.name);
-      return `${index + 1}. ${label} ${formatCount(entry.playcount, t)}`;
+      const artist = entry.artist ? `, ${escapeMarkdown(entry.artist)}` : '';
+      const plays = index === 0 ? ` ${t('lastfm.plays', { count: entry.playcount })}` : '';
+      return `${index + 1}. **${escapeMarkdown(entry.name)}**${artist}, ${formatCount(entry.playcount, t)}${plays}`;
     })
     .join('\n')
     .slice(0, 1000);
@@ -489,25 +490,22 @@ async function handleProfile(ctx: CommandContextLike, lastfm: LastFmBundle): Pro
     lastfm.client.userGetTopArtists(username, 'overall', 5),
   ]));
 
-  const fields: EmbedField[] = [
-    { name: ctx.t('lastfm.fieldScrobbles'), value: formatCount(info.playcount, ctx.t), inline: true },
-  ];
+  const fields: EmbedField[] = topArtists.length
+    ? [{ name: ctx.t('lastfm.fieldTopArtists'), value: formatRankedList(topArtists, ctx.t) }]
+    : [];
+  const details = [
+    info.registeredAt ? ctx.t('lastfm.since', { date: timestampTag(info.registeredAt, 'D') }) : '',
+    info.country ? escapeMarkdown(info.country) : '',
+  ].filter(Boolean).join(', ');
+  const description = [
+    ctx.t('lastfm.scrobblesLine', { count: info.playcount, amount: `**${formatCount(info.playcount, ctx.t)}**` }),
+    subtext(details),
+  ].filter(Boolean).join('\n');
 
-  if (info.country) fields.push({ name: ctx.t('lastfm.fieldCountry'), value: info.country, inline: true });
-  if (info.registeredAt) {
-    fields.push({
-      name: ctx.t('lastfm.fieldSince'),
-      value: timestampTag(info.registeredAt, 'D'),
-      inline: true,
-    });
-  }
-  if (topArtists.length) {
-    fields.push({ name: ctx.t('lastfm.fieldTopArtists'), value: formatRankedList(topArtists, ctx.t) });
-  }
-
-  await ctx.reply.info('', fields, {
+  await ctx.reply.info(description, fields, {
     color: COLORS.lastfm,
-    title: ctx.t('lastfm.profileTitle', { user: info.name }),
+    author: { name: 'Last.fm' },
+    title: escapeMarkdown(info.name),
     url: info.url,
     thumbnailUrl: info.imageUrl,
   });
@@ -526,7 +524,7 @@ async function handleRecent(ctx: CommandContextLike, lastfm: LastFmBundle): Prom
 
   const lines = recent.map((entry, index) => {
     const when = entry.nowPlaying ? ctx.t('lastfm.nowPlayingTag') : formatRelative(entry.playedAt, ctx.t);
-    return `${index + 1}. ${escapeMarkdown(`${entry.artist} - ${entry.track}`)} (${when})`;
+    return `${index + 1}. **${escapeMarkdown(entry.track)}**, ${escapeMarkdown(entry.artist)} (${when})`;
   });
 
   await ctx.reply.info('', [
@@ -751,7 +749,7 @@ async function handleLeaderboard(ctx: CommandContextLike, lastfm: LastFmBundle):
     return;
   }
 
-  const lines = top.map((entry, index) => `${index + 1}. ${entry.username} ${formatCount(entry.scrobbleCount, ctx.t)}`);
+  const lines = top.map((entry, index) => `${index + 1}. **${escapeMarkdown(entry.username)}**, ${formatCount(entry.scrobbleCount, ctx.t)}`);
   const title = guildScope ? ctx.t('lastfm.leaderboardGuild') : ctx.t('lastfm.leaderboardGlobal');
 
   await ctx.sendPaginated([
@@ -815,7 +813,7 @@ async function handleWhoKnows(ctx: CommandContextLike, lastfm: LastFmBundle): Pr
 
   const lines = listeners
     .slice(0, WHOKNOWS_LIST_SIZE)
-    .map((entry, index) => `${index + 1}. **${entry.username}** <@${entry.userId}> ${formatCount(entry.playcount, ctx.t)}`);
+    .map((entry, index) => `${index + 1}. **${escapeMarkdown(entry.username)}** <@${entry.userId}>, ${formatCount(entry.playcount, ctx.t)}`);
   const fields: EmbedField[] = [{ name: ctx.t('lastfm.fieldListeners'), value: lines.join('\n').slice(0, 1000) }];
 
   if (outcome && outcome.status !== 'none') {
@@ -854,7 +852,7 @@ async function handleCrowns(ctx: CommandContextLike, lastfm: LastFmBundle): Prom
     return;
   }
 
-  const lines = crowns.map((crown, index) => `${index + 1}. ${escapeMarkdown(crown.artist)} ${formatCount(crown.playcount, ctx.t)}`);
+  const lines = crowns.map((crown, index) => `${index + 1}. **${escapeMarkdown(crown.artist)}**, ${formatCount(crown.playcount, ctx.t)}`);
   await ctx.reply.info('', [
     { name: ctx.t('lastfm.fieldArtists'), value: lines.join('\n').slice(0, 1000) },
   ], { color: COLORS.lastfm, title: ctx.t('lastfm.crownsTitle', { user: name, count }) });

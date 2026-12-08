@@ -2,7 +2,7 @@ import { ValidationError } from '../../core/errors.ts';
 import { createTranslator, type Translator } from '../../i18n/index.ts';
 import { buildSingleFieldInfoPayload } from './responseUtils.ts';
 import { relativeTimestamp } from '../fluxerMarkdown.ts';
-import { replyPlayLogCharts } from './playLogCommands.ts';
+import { buildChartDescription, buildRecapContent, replyPlayLogCharts } from './playLogCommands.ts';
 import type { CommandContextLike, CommandHelperBundle, SessionLike, TrackDataLike } from './helpers/types.ts';
 import { partyStateStore, type PartyTeam } from '../services/partyStateStore.ts';
 
@@ -374,20 +374,9 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
         await ctx.reply.warning(ctx.t('charts.empty'));
         return;
       }
-      const lines = top.map((entry, idx) => `${idx + 1}. ${entry.title} (${entry.plays})`);
-      const pages = chunkLines(lines, 1000);
-      if (pages.length === 1) {
-        await ctx.reply.info('', [{ name: ctx.t('common.tracks'), value: pages[0] ?? '-' }], { title: ctx.t('charts.title', { days }) });
-        return;
-      }
-
-      await ctx.sendPaginated(pages.map((value, idx) => buildSingleFieldInfoPayload(
-        ctx,
-        ctx.t('charts.titlePaged', { days, current: idx + 1, total: pages.length }),
-        '',
-        ctx.t('common.tracks'),
-        value
-      )));
+      await ctx.reply.info(buildChartDescription(ctx.t, top, null), [], {
+        title: ctx.t('charts.titleHere', { period: ctx.t('charts.periodDays', { count: days }) }),
+      });
     },
   }));
 
@@ -413,19 +402,8 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
       if (action === 'now') {
         const recap = await library.buildGuildRecap(ctx.guildId, 7);
-        const tracks = chunkLines(
-          recap.topTracks.slice(0, 5).map((entry, idx) => `${idx + 1}. ${entry.title} (${entry.plays})`),
-          1000
-        )[0] || ctx.t('common.noData');
-        const req = chunkLines(
-          recap.topRequesters.slice(0, 5).map((entry, idx) => `${idx + 1}. <@${entry.userId}> (${entry.plays})`),
-          1000
-        )[0] || ctx.t('common.noData');
-        await ctx.reply.info('', [
-          { name: ctx.t('recap.totalPlays'), value: String(recap.playCount), inline: true },
-          { name: ctx.t('recap.topTracks'), value: tracks },
-          { name: ctx.t('recap.topRequesters'), value: req },
-        ], { title: ctx.t('recap.previewTitle') });
+        const content = buildRecapContent(ctx.t, recap);
+        await ctx.reply.info(content.description, [], { title: content.title });
         return;
       }
 
