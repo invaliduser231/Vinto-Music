@@ -665,6 +665,10 @@ export const de: Catalog = {
   'perm.BYPASS_SLOWMODE': 'Slowmode umgehen',
   'perm.UPDATE_RTC_REGION': 'Sprachregion ändern',
 
+  'perm.REQUEST_TO_SPEAK': 'Zum Sprechen melden',
+  'perm.CREATE_PUBLIC_THREADS': 'Öffentliche Threads erstellen',
+  'perm.SEND_MESSAGES_IN_THREADS': 'Nachrichten in Threads senden',
+  'perm.MODERATE_STAGE': 'Stage moderieren',
   'permcheck.missing': { one: 'Mir fehlt die Berechtigung {permissions}.', other: 'Mir fehlen diese Berechtigungen: {permissions}' },
   'permcheck.missingInChannel': { one: 'Mir fehlt die Berechtigung {permissions} in {channel}.', other: 'Mir fehlen diese Berechtigungen in {channel}: {permissions}' },
   'permcheck.unknown': 'Ich konnte meine Berechtigungen nicht prüfen. {reason}',

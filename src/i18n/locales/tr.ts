@@ -665,6 +665,10 @@ export const tr: Catalog = {
   'perm.BYPASS_SLOWMODE': 'Yavaş Modu Atla',
   'perm.UPDATE_RTC_REGION': 'Ses Bölgesini Değiştir',
 
+  'perm.REQUEST_TO_SPEAK': 'Konuşma İsteği',
+  'perm.CREATE_PUBLIC_THREADS': 'Herkese Açık Konu Oluştur',
+  'perm.SEND_MESSAGES_IN_THREADS': 'Konularda Mesaj Gönder',
+  'perm.MODERATE_STAGE': 'Sahneyi Yönet',
   'permcheck.missing': { one: 'Şu iznim eksik: {permissions}', other: 'Şu izinlerim eksik: {permissions}' },
   'permcheck.missingInChannel': { one: '{channel} kanalında şu iznim eksik: {permissions}', other: '{channel} kanalında şu izinlerim eksik: {permissions}' },
   'permcheck.unknown': 'İzinlerimi doğrulayamadım. {reason}',

@@ -665,6 +665,10 @@ export const ptBR: Catalog = {
   'perm.BYPASS_SLOWMODE': 'Ignorar modo lento',
   'perm.UPDATE_RTC_REGION': 'Alterar região de voz',
 
+  'perm.REQUEST_TO_SPEAK': 'Pedir para falar',
+  'perm.CREATE_PUBLIC_THREADS': 'Criar tópicos públicos',
+  'perm.SEND_MESSAGES_IN_THREADS': 'Enviar mensagens em tópicos',
+  'perm.MODERATE_STAGE': 'Moderar palco',
   'permcheck.missing': { one: 'Falta a permissão {permissions}.', other: 'Faltam estas permissões: {permissions}' },
   'permcheck.missingInChannel': { one: 'Falta a permissão {permissions} em {channel}.', other: 'Faltam estas permissões em {channel}: {permissions}' },
   'permcheck.unknown': 'Não consegui verificar minhas permissões. {reason}',

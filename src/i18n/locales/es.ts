@@ -665,6 +665,10 @@ export const es: Catalog = {
   'perm.BYPASS_SLOWMODE': 'Ignorar modo lento',
   'perm.UPDATE_RTC_REGION': 'Cambiar región de voz',
 
+  'perm.REQUEST_TO_SPEAK': 'Pedir la palabra',
+  'perm.CREATE_PUBLIC_THREADS': 'Crear hilos públicos',
+  'perm.SEND_MESSAGES_IN_THREADS': 'Enviar mensajes en hilos',
+  'perm.MODERATE_STAGE': 'Moderar escenario',
   'permcheck.missing': { one: 'Me falta el permiso {permissions}.', other: 'Me faltan estos permisos: {permissions}' },
   'permcheck.missingInChannel': { one: 'Me falta el permiso {permissions} en {channel}.', other: 'Me faltan estos permisos en {channel}: {permissions}' },
   'permcheck.unknown': 'No pude comprobar mis permisos. {reason}',

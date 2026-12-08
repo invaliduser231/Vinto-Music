@@ -1,6 +1,7 @@
 import {
   ALL_PERMISSIONS,
   PERMISSION_FLAGS,
+  missingPermissions,
   type PermissionFlag,
 } from '../permissions/flags.ts';
 import {
@@ -192,6 +193,23 @@ export class PermissionService {
 
   async canBotMoveMembers(guildId: unknown, channelId: unknown): Promise<boolean | null> {
     return this._legacyCheck(guildId, channelId, ['VIEW_CHANNEL', 'MOVE_MEMBERS']);
+  }
+
+  async canBotModerateStage(guildId: unknown, channelId: unknown): Promise<boolean | null> {
+    if (!this.botUserId) return null;
+    return this.canMemberModerateStage(guildId, channelId, this.botUserId);
+  }
+
+  async canMemberModerateStage(guildId: unknown, channelId: unknown, userId: unknown): Promise<boolean | null> {
+    const resolution = await this.resolveMemberPermissions(guildId, channelId, userId);
+    if (!resolution.known || resolution.bits == null) return null;
+    if (resolution.isAdministrator || resolution.isOwner) return true;
+    return missingPermissions(resolution.bits, ['MODERATE_STAGE']).length === 0
+      || missingPermissions(resolution.bits, ['MANAGE_CHANNELS', 'MUTE_MEMBERS', 'MOVE_MEMBERS']).length === 0;
+  }
+
+  async canBotStartThreads(guildId: unknown, channelId: unknown): Promise<boolean | null> {
+    return this._legacyCheck(guildId, channelId, ['VIEW_CHANNEL', 'CREATE_PUBLIC_THREADS', 'SEND_MESSAGES_IN_THREADS']);
   }
 
   async _legacyCheck(

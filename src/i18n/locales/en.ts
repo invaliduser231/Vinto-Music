@@ -663,6 +663,10 @@ export const en = {
   'perm.BYPASS_SLOWMODE': 'Bypass Slowmode',
   'perm.UPDATE_RTC_REGION': 'Update Voice Region',
 
+  'perm.REQUEST_TO_SPEAK': 'Request to Speak',
+  'perm.CREATE_PUBLIC_THREADS': 'Create Public Threads',
+  'perm.SEND_MESSAGES_IN_THREADS': 'Send Messages in Threads',
+  'perm.MODERATE_STAGE': 'Moderate Stage',
   'permcheck.missing': { one: 'I am missing the {permissions} permission.', other: 'I am missing these permissions: {permissions}' },
   'permcheck.missingInChannel': { one: 'I am missing the {permissions} permission in {channel}.', other: 'I am missing these permissions in {channel}: {permissions}' },
   'permcheck.unknown': 'I could not verify my permissions. {reason}',
