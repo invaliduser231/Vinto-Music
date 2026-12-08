@@ -5,6 +5,7 @@ export type OAuthConfig = {
   apiBase: string;
   authorizeUrl: string;
   tokenUrl: string;
+  revokeUrl: string;
   scope: string;
   cookieSecret: string;
 };
@@ -20,6 +21,7 @@ export function readOAuthConfig(): OAuthConfig | null {
 
   const apiBase = (process.env.FLUXER_API_BASE?.trim() || 'https://api.fluxer.app/v1').replace(/\/+$/, '');
   const oauthApiBase = apiBase.replace(/\/v1$/i, '');
+  const tokenUrl = (process.env.FLUXER_OAUTH_TOKEN_URL?.trim() || `${oauthApiBase}/oauth2/token`).replace(/\/+$/, '');
 
   return {
     clientId,
@@ -27,7 +29,8 @@ export function readOAuthConfig(): OAuthConfig | null {
     redirectUri,
     apiBase,
     authorizeUrl: process.env.FLUXER_OAUTH_AUTHORIZE_URL?.trim() || 'https://web.fluxer.app/oauth2/authorize',
-    tokenUrl: process.env.FLUXER_OAUTH_TOKEN_URL?.trim() || `${oauthApiBase}/oauth2/token`,
+    tokenUrl,
+    revokeUrl: `${tokenUrl}/revoke`,
     scope: process.env.FLUXER_OAUTH_SCOPE?.trim() || 'identify guilds',
     cookieSecret,
   };

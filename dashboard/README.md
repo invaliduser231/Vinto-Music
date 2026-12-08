@@ -48,9 +48,12 @@ Defaults:
 
 - Authorize: `https://web.fluxer.app/oauth2/authorize` (user login + consent in the Fluxer web app)
 - Token: `https://api.fluxer.app/oauth2/token` (not under `/v1`)
+- Revoke: the token URL with `/revoke` appended, called once on logout
 - API: `https://api.fluxer.app/v1` for userinfo and guilds
 
 When OAuth is configured, login replaces manual user ID entry. Guild roles are resolved by the bot API.
+
+Login uses PKCE with `S256`; the verifier stays in the sealed state cookie. Logout revokes the refresh token with a single request and never retries. A refresh token that Fluxer rejects is remembered and not sent again.
 
 ## Dashboard areas
 

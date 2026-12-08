@@ -32,7 +32,7 @@ const MANAGE_GUILD = 1n << 5n;
 const GUILD_PAGE_SIZE = 100;
 const GUILD_PAGE_LIMIT = 20;
 
-export function buildAuthorizeUrl(config: OAuthConfig, state: string): string {
+export function buildAuthorizeUrl(config: OAuthConfig, state: string, codeChallenge?: string | null): string {
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: config.clientId,
@@ -40,6 +40,10 @@ export function buildAuthorizeUrl(config: OAuthConfig, state: string): string {
     scope: config.scope,
     state,
   });
+  if (codeChallenge) {
+    params.set('code_challenge', codeChallenge);
+    params.set('code_challenge_method', 'S256');
+  }
   return `${config.authorizeUrl}?${params.toString()}`;
 }
 
@@ -70,14 +74,50 @@ async function postToken(config: OAuthConfig, body: Record<string, string>): Pro
   return await response.json() as OAuthTokenResponse;
 }
 
-export async function exchangeAuthorizationCode(config: OAuthConfig, code: string): Promise<OAuthTokenResponse> {
+export async function exchangeAuthorizationCode(
+  config: OAuthConfig,
+  code: string,
+  codeVerifier?: string | null,
+): Promise<OAuthTokenResponse> {
   return postToken(config, {
     grant_type: 'authorization_code',
     code,
     redirect_uri: config.redirectUri,
     client_id: config.clientId,
     client_secret: config.clientSecret,
+    ...(codeVerifier ? { code_verifier: codeVerifier } : {}),
   });
+}
+
+const REVOKE_TIMEOUT_MS = 5_000;
+const REVOKED_TOKEN_MEMORY = 500;
+const revokedTokens = new Set<string>();
+
+export async function revokeRefreshToken(config: OAuthConfig, refreshToken: string): Promise<boolean> {
+  const token = String(refreshToken ?? '').trim();
+  if (!token || revokedTokens.has(token)) return false;
+  revokedTokens.add(token);
+  if (revokedTokens.size > REVOKED_TOKEN_MEMORY) {
+    const oldest = revokedTokens.values().next().value;
+    if (oldest !== undefined) revokedTokens.delete(oldest);
+  }
+
+  try {
+    const response = await fetch(config.revokeUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        token,
+        token_type_hint: 'refresh_token',
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+      }).toString(),
+      signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function refreshAccessToken(config: OAuthConfig, refreshToken: string): Promise<OAuthTokenResponse> {

@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import {
   AUTH_SESSION_COOKIE,
   OAUTH_STATE_COOKIE,
-  openValue,
+  readPendingOAuthLogin,
   sealAuthSession,
 } from '@/lib/auth-cookie';
 import { createAuthSessionFromCode } from '@/lib/auth-server';
@@ -22,15 +22,15 @@ export async function GET(request: Request) {
   const state = String(url.searchParams.get('state') ?? '').trim();
   const store = await cookies();
   const stateCookie = store.get(OAUTH_STATE_COOKIE)?.value;
-  const expectedState = stateCookie ? openValue<string>(stateCookie, config.cookieSecret) : null;
+  const pending = stateCookie ? readPendingOAuthLogin(stateCookie, config.cookieSecret) : null;
   store.delete(OAUTH_STATE_COOKIE);
 
-  if (!code || !state || !expectedState || state !== expectedState) {
+  if (!code || !state || !pending || state !== pending.state) {
     return redirectHome();
   }
 
   try {
-    const session = await createAuthSessionFromCode(code);
+    const session = await createAuthSessionFromCode(code, pending.verifier);
     if (!session) return redirectHome();
 
     store.set(AUTH_SESSION_COOKIE, sealAuthSession(session, config.cookieSecret), {

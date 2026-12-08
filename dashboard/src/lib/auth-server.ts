@@ -20,6 +20,16 @@ const FAILURE_CACHE_MAX_ENTRIES = 500;
 
 const inFlightRefreshes = new Map<string, Promise<AuthSession | null>>();
 const transientFailures = new Map<string, number>();
+const rejectedRefreshTokens = new Set<string>();
+
+export function markRefreshTokenRejected(refreshToken: string): void {
+  if (!refreshToken) return;
+  rejectedRefreshTokens.add(refreshToken);
+  if (rejectedRefreshTokens.size > FAILURE_CACHE_MAX_ENTRIES) {
+    const oldest = rejectedRefreshTokens.values().next().value;
+    if (oldest !== undefined) rejectedRefreshTokens.delete(oldest);
+  }
+}
 
 function noteTransientFailure(refreshToken: string): void {
   if (transientFailures.size >= FAILURE_CACHE_MAX_ENTRIES) {
@@ -69,6 +79,10 @@ export async function getAuthSession(): Promise<AuthSession | null> {
   if (!raw) return null;
   const session = openAuthSession(raw, config.cookieSecret);
   if (!session) return null;
+  if (rejectedRefreshTokens.has(session.refreshToken)) {
+    await clearSession();
+    return null;
+  }
   if (session.expiresAt > Date.now() + REFRESH_SKEW_MS) return session;
 
   if (isCoolingDown(session.refreshToken)) {
@@ -82,6 +96,7 @@ export async function refreshAuthSession(
   session: AuthSession,
   config: OAuthConfig,
 ): Promise<AuthSession | null> {
+  if (rejectedRefreshTokens.has(session.refreshToken)) return null;
   const pending = inFlightRefreshes.get(session.refreshToken);
   if (pending) return pending;
 
@@ -115,6 +130,7 @@ export async function refreshAuthSession(
       }
 
       if (err instanceof OAuthTokenError && err.isPermanent) {
+        markRefreshTokenRejected(session.refreshToken);
         await clearSession();
         return null;
       }
@@ -132,10 +148,13 @@ export async function refreshAuthSession(
   }
 }
 
-export async function createAuthSessionFromCode(code: string): Promise<AuthSession | null> {
+export async function createAuthSessionFromCode(
+  code: string,
+  codeVerifier?: string | null,
+): Promise<AuthSession | null> {
   const config = readOAuthConfig();
   if (!config) return null;
-  const token = await exchangeAuthorizationCode(config, code);
+  const token = await exchangeAuthorizationCode(config, code, codeVerifier);
   const user = await fetchOAuthUser(config, token.access_token);
   return {
     userId: user.id,

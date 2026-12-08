@@ -48,3 +48,33 @@ export function openAuthSession(value: string, secret: string): AuthSession | nu
 export function createOAuthState(): string {
   return randomBytes(24).toString('base64url');
 }
+
+export type PkcePair = {
+  verifier: string;
+  challenge: string;
+};
+
+export function createPkceChallenge(verifier: string): string {
+  return createHash('sha256').update(verifier).digest('base64url');
+}
+
+export function createPkcePair(): PkcePair {
+  const verifier = randomBytes(48).toString('base64url');
+  return { verifier, challenge: createPkceChallenge(verifier) };
+}
+
+export type PendingOAuthLogin = {
+  state: string;
+  verifier: string | null;
+};
+
+export function readPendingOAuthLogin(value: string, secret: string): PendingOAuthLogin | null {
+  const opened = openValue<unknown>(value, secret);
+  if (typeof opened === 'string') return opened ? { state: opened, verifier: null } : null;
+  if (!opened || typeof opened !== 'object') return null;
+  const record = opened as { state?: unknown; verifier?: unknown };
+  const state = typeof record.state === 'string' ? record.state : '';
+  if (!state) return null;
+  const verifier = typeof record.verifier === 'string' && record.verifier ? record.verifier : null;
+  return { state, verifier };
+}

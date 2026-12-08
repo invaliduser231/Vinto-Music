@@ -13,6 +13,7 @@ const config: OAuthConfig = {
   apiBase: 'https://api.test/v1',
   authorizeUrl: 'https://web.test/oauth2/authorize',
   tokenUrl: 'https://api.test/oauth2/token',
+  revokeUrl: 'https://api.test/oauth2/token/revoke',
   scope: 'identify guilds',
   cookieSecret: 'a'.repeat(48),
 };

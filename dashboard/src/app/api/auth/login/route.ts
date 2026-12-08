@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { createOAuthState, OAUTH_STATE_COOKIE, sealValue } from '@/lib/auth-cookie';
+import { createOAuthState, createPkcePair, OAUTH_STATE_COOKIE, sealValue } from '@/lib/auth-cookie';
 import { buildAuthorizeUrl } from '@/lib/fluxer-oauth';
 import { readOAuthConfig } from '@/lib/oauth-config';
 
@@ -10,8 +10,9 @@ export async function GET() {
   }
 
   const state = createOAuthState();
+  const pkce = createPkcePair();
   const store = await cookies();
-  store.set(OAUTH_STATE_COOKIE, sealValue(JSON.stringify(state), config.cookieSecret), {
+  store.set(OAUTH_STATE_COOKIE, sealValue(JSON.stringify({ state, verifier: pkce.verifier }), config.cookieSecret), {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
@@ -19,5 +20,5 @@ export async function GET() {
     maxAge: 600,
   });
 
-  return Response.redirect(buildAuthorizeUrl(config, state));
+  return Response.redirect(buildAuthorizeUrl(config, state, pkce.challenge));
 }
