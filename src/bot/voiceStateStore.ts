@@ -48,7 +48,6 @@ type MessageLike = {
 };
 
 type RestLike = {
-  getGuildMember?: (guildId: string, userId: string) => Promise<unknown>;
   getVoiceState?: (guildId: string, userId: string) => Promise<unknown>;
 };
 
@@ -181,10 +180,6 @@ export class VoiceStateStore extends EventEmitter {
   }
 
   resolveMemberVoiceChannel(message: MessageLike) {
-    const direct = this._voiceChannelFromMember(message?.member);
-
-    if (direct) return direct;
-
     const guildId = this._guildIdFromMessage(message);
     const userId = this._userIdFromMessage(message);
     if (!guildId || !userId) return null;
@@ -314,32 +309,20 @@ export class VoiceStateStore extends EventEmitter {
     const userId = this._userIdFromMessage(message);
     if (!guildId || !userId) return null;
 
-    const fromVoiceState = await this._voiceChannelFromVoiceStateRoute(guildId, userId, rest);
-    if (fromVoiceState) return fromVoiceState;
-
-    if (rest?.getGuildMember) {
-      try {
-        const member = await rest.getGuildMember(guildId, userId);
-        const fromMember = this._voiceChannelFromMember(member) ?? this._voiceChannelFromMember((member as { member?: unknown } | null | undefined)?.member);
-        if (fromMember) {
-          this._upsert(guildId, userId, fromMember);
-          this.logger?.debug?.('Resolved member voice channel via REST fallback', {
-            guildId,
-            userId,
-            channelId: fromMember,
-          });
-          return fromMember;
-        }
-      } catch (err) {
-        this.logger?.debug?.('Voice channel REST fallback failed', {
-          guildId,
-          userId,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
+    if (this._mayHideStageAudience(guildId)) {
+      const fromVoiceState = await this._voiceChannelFromVoiceStateRoute(guildId, userId, rest);
+      if (fromVoiceState) return fromVoiceState;
     }
 
     return this.waitForMemberVoiceChannel(guildId, userId, timeoutMs);
+  }
+
+  _mayHideStageAudience(guildId: string): boolean {
+    if (this.channelSource) return this.channelSource.guildHasStageChannel(guildId) !== false;
+    for (const info of this.voiceChannels.values()) {
+      if (info.guildId === guildId) return this.guildHasStageChannel(guildId);
+    }
+    return true;
   }
 
   getUsersInChannel(guildId: string, channelId: string) {
@@ -394,21 +377,17 @@ export class VoiceStateStore extends EventEmitter {
     }
   }
 
-  _seedGuildStates(guildId: string | null | undefined, states: VoiceStatePayload[] = []) {
+  _seedGuildStates(guildId: string | null | undefined, states: VoiceStatePayload[] | null | undefined) {
     if (!guildId) return 0;
+    if (!Array.isArray(states)) return this.guildVoiceStates.get(guildId)?.size ?? 0;
 
     const next = new Map<string, string>();
     const deafened: string[] = [];
-    for (const state of states ?? []) {
+    for (const state of states) {
       if (!state?.user_id) continue;
       if (!state?.channel_id) continue;
       next.set(state.user_id, state.channel_id);
       if (state.deaf === true || state.self_deaf === true) deafened.push(state.user_id);
-    }
-
-    if (next.size === 0) {
-      const existing = this.guildVoiceStates.get(guildId);
-      if (existing && existing.size > 0) return existing.size;
     }
 
     for (const userId of this.guildVoiceStates.get(guildId)?.keys() ?? []) {
@@ -508,20 +487,6 @@ export class VoiceStateStore extends EventEmitter {
     } else {
       this.pendingWaiters.delete(key);
     }
-  }
-
-  _voiceChannelFromMember(member: unknown) {
-    const typed = (member ?? {}) as {
-      voice_channel_id?: string | null;
-      voice_state?: { channel_id?: string | null } | null;
-      voice?: { channel_id?: string | null } | null;
-    };
-    return (
-      typed.voice_channel_id ??
-      typed.voice_state?.channel_id ??
-      typed.voice?.channel_id ??
-      null
-    );
   }
 
   _guildIdFromMessage(message: MessageLike) {
