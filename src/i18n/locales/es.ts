@@ -49,6 +49,8 @@ export const es: Catalog = {
 
   'support.title': 'Comunidad de soporte',
   'support.invite': 'Invitación',
+  'support.statusChannel': 'Avisos de estado',
+  'support.statusChannelFollow': 'Sigue {channel} para recibir los avisos de caídas en tu propia comunidad.',
   'donate.title': 'Donar',
   'donate.description': 'Vinto es gratis y lo seguirá siendo. Donar es voluntario y no da ventajas.',
   'donate.kofi': 'Ko-fi (tarjeta, PayPal)',

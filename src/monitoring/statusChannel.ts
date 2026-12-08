@@ -19,6 +19,8 @@ type StatusRest = {
   sendMessage: (channelId: string, payload: MessagePayload) => Promise<unknown>;
   editMessage: (channelId: string, messageId: string, payload: MessagePayload) => Promise<unknown>;
   listChannelMessages?: (channelId: string, options?: { limit?: number }) => Promise<unknown>;
+  getChannel?: (channelId: string) => Promise<unknown>;
+  crosspostMessage?: (channelId: string, messageId: string) => Promise<unknown>;
 };
 
 interface StatusChannelOptions {
@@ -41,6 +43,7 @@ const COMPONENT_LABELS: Record<StatusComponent, string> = {
 const GREEN = 0x3ba55d;
 const RED = 0xed4245;
 const NO_MENTIONS = { parse: [], users: [], roles: [], replied_user: false };
+const ANNOUNCEMENT_CHANNEL_TYPE = 5;
 
 function formatDuration(ms: number): string {
   const minutes = Math.max(1, Math.round(ms / 60_000));
@@ -96,6 +99,7 @@ export class StatusChannelService {
   downSince: Map<StatusComponent, number>;
   handle: ReturnType<typeof setInterval> | null;
   running: boolean;
+  announcement: boolean | null;
 
   constructor(options: StatusChannelOptions) {
     this.rest = options.rest;
@@ -111,6 +115,7 @@ export class StatusChannelService {
     this.downSince = new Map();
     this.handle = null;
     this.running = false;
+    this.announcement = null;
   }
 
   start(): void {
@@ -185,8 +190,24 @@ export class StatusChannelService {
     return card?.id ? String(card.id) : null;
   }
 
+  async _isAnnouncementChannel(): Promise<boolean> {
+    if (this.announcement != null) return this.announcement;
+    if (!this.rest.getChannel || !this.rest.crosspostMessage) return false;
+    const channel = await this.rest.getChannel(this.channelId).catch(() => null) as { type?: unknown } | null;
+    if (!channel) return false;
+    this.announcement = Number(channel.type) === ANNOUNCEMENT_CHANNEL_TYPE;
+    return this.announcement;
+  }
+
   async _post(content: string): Promise<void> {
-    await this.rest.sendMessage(this.channelId, { content, allowed_mentions: NO_MENTIONS }).catch((err: unknown) => this._warn(err));
+    const sent = await this.rest.sendMessage(this.channelId, { content, allowed_mentions: NO_MENTIONS })
+      .catch((err: unknown) => {
+        this._warn(err);
+        return null;
+      });
+    const messageId = String((sent as { id?: unknown } | null)?.id ?? '').trim();
+    if (!messageId || !(await this._isAnnouncementChannel())) return;
+    await this.rest.crosspostMessage?.(this.channelId, messageId).catch((err: unknown) => this._warn(err));
   }
 
   _warn(err: unknown): void {

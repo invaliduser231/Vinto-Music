@@ -49,6 +49,8 @@ export const de: Catalog = {
 
   'support.title': 'Support-Community',
   'support.invite': 'Einladung',
+  'support.statusChannel': 'Statusmeldungen',
+  'support.statusChannelFollow': 'Folge {channel}, dann landen Störungsmeldungen direkt in deiner Community.',
   'donate.title': 'Spenden',
   'donate.description': 'Vinto ist kostenlos und bleibt es. Spenden sind freiwillig und bringen keine Vorteile.',
   'donate.kofi': 'Ko-fi (Karte, PayPal)',

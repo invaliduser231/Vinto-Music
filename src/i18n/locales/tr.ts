@@ -49,6 +49,8 @@ export const tr: Catalog = {
 
   'support.title': 'Destek topluluğu',
   'support.invite': 'Davet',
+  'support.statusChannel': 'Durum bildirimleri',
+  'support.statusChannelFollow': 'Kesinti bildirimlerini kendi topluluğunda almak için {channel} kanalını takip et.',
   'donate.title': 'Bağış',
   'donate.description': 'Vinto ücretsiz ve ücretsiz kalacak. Bağış tamamen isteğe bağlı ve ek bir ayrıcalık sağlamaz.',
   'donate.kofi': 'Ko-fi (kart, PayPal)',

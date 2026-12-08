@@ -264,7 +264,7 @@ Notes:
 | `UNHEALTHY_CHECK_INTERVAL_MS` | `5000` | How often the runtime checks whether unhealthy state should trigger a forced exit. |
 | `SENTRY_DSN` | empty | Optional Sentry DSN. |
 | `SENTRY_ENVIRONMENT` | `production` | Sentry environment label. |
-| `STATUS_CHANNEL_ID` | empty | Fluxer text channel for a public status card. The primary shard edits one message every minute with communities, playing sessions, listeners, shards, gateway ping, server load and the state of gateway, audio node and database, and posts an outage and a resolved message when a component fails two checks in a row. |
+| `STATUS_CHANNEL_ID` | empty | Fluxer text channel for a public status card. The primary shard edits one message every minute with communities, playing sessions, listeners, shards, gateway ping, server load and the state of gateway, audio node and database, and posts an outage and a resolved message when a component fails two checks in a row. In an announcement channel those two messages are also published to following channels, the card is not. The `support` command points to the channel so other communities can follow it. |
 | `ERROR_CHANNEL_ID` | empty | Fluxer text channel that receives runtime errors, failed commands, and crashes. Messages are redacted (configured secrets, credentials in URLs, `authorization` values), identical errors are posted once per 5 minutes, and at most 10 posts go out per 5 minutes. Works alongside Sentry. |
 
 ## FluxerList

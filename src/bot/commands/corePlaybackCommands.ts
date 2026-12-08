@@ -634,8 +634,12 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
     description: 'Get the support community invite link.',
     usage: 'support',
     async execute(ctx: PlaybackCommandContext) {
+      const statusChannelId = String(ctx.config.statusChannelId ?? '').trim();
       await ctx.reply.info(ctx.t('support.title'), [
         { name: ctx.t('support.invite'), value: SUPPORT_SERVER_URL },
+        ...(statusChannelId
+          ? [{ name: ctx.t('support.statusChannel'), value: ctx.t('support.statusChannelFollow', { channel: `<#${statusChannelId}>` }) }]
+          : []),
       ]);
     },
   }));

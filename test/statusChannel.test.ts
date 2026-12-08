@@ -57,6 +57,72 @@ test('one card is edited in place and found again after a restart', async () => 
   assert.equal(rest.sent.length, 0);
 });
 
+function crosspostRest(channelType: number) {
+  const base = fakeRest();
+  const crossposted: string[] = [];
+  let channelLookups = 0;
+  return {
+    ...base,
+    crossposted,
+    lookups: () => channelLookups,
+    async getChannel() {
+      channelLookups += 1;
+      return { id: 'c', type: channelType };
+    },
+    async crosspostMessage(_channelId: string, messageId: string) {
+      crossposted.push(messageId);
+      return { id: messageId };
+    },
+  };
+}
+
+async function runOutageAndRecovery(rest: ReturnType<typeof crosspostRest>) {
+  let now = 0;
+  let current = snapshot();
+  const service = new StatusChannelService({
+    rest,
+    channelId: 'c',
+    botUserId: () => 'bot',
+    collect: async () => current,
+    intervalMs: 60_000,
+    now: () => now,
+  });
+  await service.tick();
+  current = snapshot({ nodelink: false });
+  for (const step of [1, 2, 3]) {
+    now = step * 60_000;
+    await service.tick();
+  }
+  current = snapshot();
+  now = 300_000;
+  await service.tick();
+  await service.tick();
+}
+
+test('in an announcement channel only the outage and resolved notices are published', async () => {
+  const rest = crosspostRest(5);
+  await runOutageAndRecovery(rest);
+
+  const ids = (prefix: string) => rest.sent
+    .map((message, index) => (message.content?.startsWith(prefix) ? `m${index + 1}` : null))
+    .filter((id): id is string => id !== null);
+  const notices = [...ids('**Outage:**'), ...ids('**Resolved:**')];
+  assert.equal(notices.length, 2);
+  assert.deepEqual([...rest.crossposted].sort(), notices.sort());
+  const cardIds = rest.sent
+    .map((message, index) => (message.embeds?.length ? `m${index + 1}` : null))
+    .filter(Boolean);
+  for (const cardId of cardIds) assert.equal(rest.crossposted.includes(cardId as string), false);
+  assert.equal(rest.lookups(), 1);
+});
+
+test('a normal text channel gets no crossposts', async () => {
+  const rest = crosspostRest(0);
+  await runOutageAndRecovery(rest);
+  assert.equal(rest.crossposted.length, 0);
+  assert.ok(rest.sent.some((message) => message.content?.startsWith('**Outage:**')));
+});
+
 test('an outage is posted after two failed checks and resolved with its duration', async () => {
   const rest = fakeRest();
   let now = 0;

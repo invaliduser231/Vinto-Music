@@ -568,6 +568,10 @@ export class RestClient {
     return this.request('GET', `/channels/${channelId}`);
   }
 
+  async crosspostMessage(channelId: string, messageId: string) {
+    return this.request('POST', `/channels/${channelId}/messages/${messageId}/crosspost`, { retryUnsafe: false });
+  }
+
   async listCurrentUserGuilds(options: GuildListOptions = {}) {
     const query: Record<string, string | number | boolean> = {};
     if (options.before != null) query.before = options.before;

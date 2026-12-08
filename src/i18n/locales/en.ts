@@ -47,6 +47,8 @@ export const en = {
 
   'support.title': 'Support community',
   'support.invite': 'Invite',
+  'support.statusChannel': 'Status updates',
+  'support.statusChannelFollow': 'Follow {channel} to get outage notices in your own community.',
   'donate.title': 'Donate',
   'donate.description': 'Vinto is free and stays free. Donating is voluntary and comes with no perks.',
   'donate.kofi': 'Ko-fi (card, PayPal)',
