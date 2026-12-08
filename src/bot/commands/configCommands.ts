@@ -53,6 +53,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'dedupe',
+    category: 'settings',
     description: 'Toggle duplicate prevention when adding tracks.',
     usage: 'dedupe [on|off]',
     async execute(ctx: CommandContextLike) {
@@ -79,6 +80,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'earrape',
+    category: 'sound',
     aliases: ['earrapeprotection'],
     description: 'Toggle automatic earrape detection with offender disconnects.',
     usage: 'earrape [on|off]',
@@ -141,6 +143,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'normalize',
+    category: 'sound',
     aliases: ['normalise', 'loudness'],
     description: 'Even out loudness differences between tracks.',
     usage: 'normalize [on|off]',
@@ -169,6 +172,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'stageradio',
+    category: 'settings',
     aliases: ['radiostage'],
     description: 'Start stages on its own and show the current track as the stage topic.',
     usage: 'stageradio [on|off]',
@@ -197,6 +201,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'npthread',
+    category: 'settings',
     aliases: ['nowplayingthread'],
     description: 'Post now playing messages in a thread per session.',
     usage: 'npthread [on|off]',
@@ -225,6 +230,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'channelbitrate',
+    category: 'settings',
     aliases: ['vcbitrate'],
     description: 'Stream at the bitrate set on the voice channel.',
     usage: 'channelbitrate [on|off]',
@@ -253,6 +259,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'minimalmode',
+    category: 'settings',
     aliases: ['minimal'],
     description: 'Toggle compact text replies instead of embeds.',
     usage: 'minimalmode [on|off]',
@@ -280,6 +287,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'volumedefault',
+    category: 'settings',
     aliases: ['volcfg', 'defaultvolume'],
     description: 'Show or set the default volume for new community sessions.',
     usage: 'volumedefault [0-200]',
@@ -307,6 +315,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: '247',
+    category: 'settings',
     aliases: ['stay'],
     description: 'Toggle 24/7 mode for your current voice channel.',
     usage: '247 [on|off]',
@@ -338,6 +347,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'djrole',
+    category: 'settings',
     aliases: ['dj'],
     description: 'Manage DJ role restrictions for control commands.',
     usage: 'djrole [add|remove|clear|list] [@role|roleId]',
@@ -397,6 +407,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'prefix',
+    category: 'settings',
     description: 'Show or set the community command prefix.',
     usage: 'prefix [newPrefix]',
     async execute(ctx: CommandContextLike) {
@@ -417,6 +428,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'musicchannel',
+    category: 'settings',
     aliases: ['commandchannel', 'botchannel'],
     description: 'Limit music commands to specific text channels.',
     usage: 'musicchannel [off|#channel ...]',
@@ -457,6 +469,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'npcard',
+    category: 'settings',
     aliases: ['nowplayingcard'],
     description: 'Turn the now playing card on or off.',
     usage: 'npcard [on|off]',
@@ -481,6 +494,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'musiclog',
+    category: 'settings',
     aliases: ['logchannel'],
     description: 'Set a dedicated channel for player event logs.',
     usage: 'musiclog [off|#channel|channelId]',
@@ -522,6 +536,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'voteskipcfg',
+    category: 'settings',
     aliases: ['vscfg'],
     description: 'Configure vote-skip threshold per community.',
     usage: 'voteskipcfg [ratio <0..1>|min <number>]',
@@ -571,6 +586,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'settings',
+    category: 'settings',
     aliases: ['cfg', 'config'],
     description: 'Show effective community music-bot settings.',
     usage: 'settings',
@@ -649,6 +665,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'language',
+    category: 'settings',
     aliases: ['lang', 'sprache', 'idioma'],
     description: 'Show or change the language used for bot replies.',
     usage: 'language [en|de|pt-BR|es|tr|community <code>|reset]',
@@ -733,6 +750,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'vote',
+    category: 'vinto',
     aliases: ['perks'],
     description: 'Show voter perks and whether they are active for you.',
     usage: 'vote',
@@ -775,6 +793,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
 
   registry.register(createCommand({
     name: 'permissions',
+    category: 'settings',
     aliases: ['perms', 'permcheck'],
     description: 'Check which permissions the bot is missing here.',
     usage: 'permissions [#voice-channel]',

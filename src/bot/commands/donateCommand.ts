@@ -6,6 +6,7 @@ import type { CommandContextLike } from './helpers/types.ts';
 export function registerDonateCommand(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'donate',
+    category: 'vinto',
     aliases: ['kofi', 'tip'],
     description: 'Show how to donate to Vinto.',
     usage: 'donate',

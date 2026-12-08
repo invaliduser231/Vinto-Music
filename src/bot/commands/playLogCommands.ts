@@ -85,6 +85,7 @@ export async function replyPlayLogCharts(ctx: CommandContextLike, playLog: PlayL
 export function registerPlayLogCommands(registry: CommandRegistry): void {
   registry.register(createCommand({
     name: 'wrapped',
+    category: 'stats',
     aliases: ['mywrapped', 'myrecap'],
     description: 'Show your listening recap: time, top tracks, top artist and DJ rank.',
     usage: 'wrapped [@user] [week|month|year|all]',

@@ -1,7 +1,7 @@
 import { ValidationError } from '../../../core/errors.ts';
-import { buildEmbed, knownSourceLabel } from '../../messageFormatter.ts';
+import { knownSourceLabel } from '../../messageFormatter.ts';
 import { escapeMarkdown, maskedLink, relativeFromNow, subtext } from '../../fluxerMarkdown.ts';
-import type { CommandDefinition, EmbedAuthor, MessagePayload } from '../../../types/core.ts';
+import type { CommandCategory, CommandDefinition, EmbedAuthor, EmbedField } from '../../../types/core.ts';
 import { createTranslator, type TranslationKey, type Translator } from '../../../i18n/index.ts';
 import {
   DESCRIPTION_TEXT_LIMIT,
@@ -450,67 +450,91 @@ export function commandDescription(command: CommandDefinition, t?: Translator): 
   return translated ?? String(command.description ?? '');
 }
 
-export function buildCommandUsage(ctx: CommandUsageContext) {
-  const { command: cmd, prefix, t } = ctx;
+export const COMMAND_CATEGORIES: readonly CommandCategory[] = [
+  'playback',
+  'queue',
+  'sound',
+  'library',
+  'lastfm',
+  'stats',
+  'settings',
+  'vinto',
+];
 
-  const aliasLabel = t ? t('help.aliases') : 'aliases';
-  const aliases = cmd.aliases?.length ? ` (${aliasLabel}: \`${cmd.aliases.join('`, `')}\`)` : '';
-  return `\`${prefix}${cmd.usage}\` - ${commandDescription(cmd, t)}${aliases}`;
-}
+const CATEGORY_KEYS: Record<CommandCategory, TranslationKey> = {
+  playback: 'help.category.playback',
+  queue: 'help.category.queue',
+  sound: 'help.category.sound',
+  library: 'help.category.library',
+  lastfm: 'help.category.lastfm',
+  stats: 'help.category.stats',
+  settings: 'help.category.settings',
+  vinto: 'help.category.vinto',
+};
 
-type HelpPayloadContext = {
+type HelpRegistry = {
+  list(): CommandDefinition[];
+  listByRegistration?(): CommandDefinition[];
+};
+
+export type HelpContent = {
   title: string;
   description: string;
+  fields: EmbedField[];
 };
 
-export function buildHelpPayload(ctx: HelpPayloadContext): MessagePayload {
-  return {
-    embeds: [
-      buildEmbed({
-        title: ctx.title,
-        description: ctx.description,
-        footer: `Support: ${SUPPORT_SERVER_URL}, donate: ${DONATE_PAGE_URL}`,
-      }),
-    ],
-    allowed_mentions: {
-      parse: [],
-      users: [],
-      roles: [],
-      replied_user: false,
-    },
-  };
+function orderedCommands(registry: HelpRegistry): CommandDefinition[] {
+  return registry.listByRegistration?.() ?? registry.list();
 }
 
-type HelpPageContext = {
-  prefix: string;
-  registry: {
-    list(): CommandDefinition[];
+function commandsIn(registry: HelpRegistry, category: CommandCategory): CommandDefinition[] {
+  return orderedCommands(registry).filter((command) => command.category === category);
+}
+
+export function buildHelpOverview(ctx: CommandUsageContext & { registry: HelpRegistry; t: Translator }): HelpContent {
+  const { prefix, t } = ctx;
+  const hint = t('help.overviewHint', {
+    command: `\`${prefix}help play\``,
+    support: maskedLink(t('support.title'), SUPPORT_SERVER_URL),
+    donate: maskedLink(t('help.donateLink'), DONATE_PAGE_URL),
+  });
+  const fields = COMMAND_CATEGORIES
+    .map((category) => ({
+      name: t(CATEGORY_KEYS[category]),
+      value: commandsIn(ctx.registry, category).map((command) => `\`${command.name}\``).join(' '),
+    }))
+    .filter((field) => field.value);
+  return { title: t('help.commandsTitle'), description: subtext(hint), fields };
+}
+
+export function buildCommandHelp(ctx: CommandUsageContext & { registry: HelpRegistry; t: Translator }): HelpContent {
+  const { command, prefix, t } = ctx;
+  const aliases = (command.aliases ?? []).map((alias) => `\`${prefix}${alias}\``);
+  const category = command.category ?? null;
+  const siblings = category ? commandsIn(ctx.registry, category) : [];
+  const index = siblings.findIndex((entry) => entry.name === command.name);
+  const neighbours = [...siblings.slice(index + 1), ...siblings.slice(0, Math.max(0, index))]
+    .slice(0, 3)
+    .map((entry) => `\`${entry.name}\``);
+  const extra = [
+    aliases.length ? t('help.also', { aliases: aliases.join(', ') }) : '',
+    category && neighbours.length
+      ? t('help.inCategory', { category: t(CATEGORY_KEYS[category]), siblings: neighbours.join(', ') })
+      : '',
+  ].filter(Boolean).join(' ');
+  const hintKey = typeof command.usageHintKey === 'string' ? command.usageHintKey : null;
+  const hint = hintKey ? t.optional(hintKey) : null;
+
+  return {
+    title: command.name,
+    description: [
+      commandDescription(command, t),
+      `\`${prefix}${command.usage ?? command.name}\``,
+      subtext(extra),
+      subtext(hint),
+    ].filter(Boolean).join('\n'),
+    fields: [],
   };
-  t?: Translator;
-};
-
-export function buildHelpPages(ctx: HelpPageContext): MessagePayload[] {
-  const lines = ctx.registry.list().map((cmd) => buildCommandUsage({
-    prefix: ctx.prefix,
-    command: cmd,
-    ...(ctx.t ? { t: ctx.t } : {}),
-  }));
-
-  const pageSize = 12;
-  const pages: MessagePayload[] = [];
-  const totalPages = Math.max(1, Math.ceil(lines.length / pageSize));
-
-  for (let i = 0; i < totalPages; i += 1) {
-    const slice = lines.slice(i * pageSize, (i + 1) * pageSize);
-    pages.push(
-      buildHelpPayload({
-        title: ctx.t ? ctx.t('help.titlePaged', { current: i + 1, total: totalPages }) : `Help ${i + 1}/${totalPages}`,
-        description: slice.join('\n').slice(0, 3900),
-      })
-    );
-  }
-
-  return pages;
 }
 
 

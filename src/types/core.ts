@@ -99,11 +99,15 @@ export interface ParsedCommand {
   rawArgs: string;
 }
 
+export type CommandCategory = 'playback' | 'queue' | 'sound' | 'library' | 'lastfm' | 'stats' | 'settings' | 'vinto';
+
 export interface CommandDefinition {
   name: string;
+  category?: CommandCategory;
   aliases?: string[];
   description?: string;
   usage?: string;
+  usageHintKey?: string;
   hidden?: boolean;
   execute?: BivariantCallback<unknown[], unknown>;
   [key: string]: unknown;

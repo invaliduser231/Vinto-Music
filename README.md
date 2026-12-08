@@ -202,7 +202,7 @@ Default prefix: `!`
 
 ### Core Playback
 
-- `help [command|page_number]`, `support`, `donate`, `ping`
+- `help [command]`, `support`, `donate`, `ping`
 - `join`, `leave`
 - `radio <station|random|url>`, `stations [filter] [page]`
 - `play <query|url>`, `playnext <query|url>`, `search <query>`, `pick <index>`

@@ -55,6 +55,7 @@ function buildFooter(ctx: StatsContext): string {
 export function registerStatsCommand(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'stats',
+    category: 'stats',
     description: 'Show bot statistics.',
     usage: 'stats',
     async execute(ctx: CommandContextLike) {

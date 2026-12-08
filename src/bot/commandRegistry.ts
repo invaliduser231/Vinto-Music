@@ -36,6 +36,10 @@ export class CommandRegistry {
     return this.commands.get(primary) ?? null;
   }
 
+  listByRegistration(): CommandDefinition[] {
+    return [...this.commands.values()].filter((command) => command.hidden !== true);
+  }
+
   list(): CommandDefinition[] {
     return [...this.commands.values()]
       .filter((command) => command.hidden !== true)

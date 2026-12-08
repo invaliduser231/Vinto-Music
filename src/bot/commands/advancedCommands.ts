@@ -144,6 +144,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
   registry.register(createCommand({
     name: 'mood',
+    category: 'sound',
     description: 'Apply a mood preset bundle (filter/eq/tempo/pitch).',
     usage: 'mood <chill|hype|retro|clean|radio>',
     async execute(ctx: CommandContextLike) {
@@ -170,6 +171,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
   registry.register(createCommand({
     name: 'musicwebhook',
+    category: 'settings',
     aliases: ['whmusic'],
     description: 'Configure webhook feed for music events.',
     usage: 'musicwebhook <set <url>|off|show>',
@@ -211,6 +213,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
   registry.register(createCommand({
     name: 'queueguard',
+    category: 'settings',
     description: 'Configure smart queue guard rules.',
     usage: 'queueguard <show|on|off|maxperwindow <n>|window <n>|maxartiststreak <n>>',
     async execute(ctx: CommandContextLike) {
@@ -246,6 +249,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
   registry.register(createCommand({
     name: 'template',
+    category: 'queue',
     description: 'Manage queue templates.',
     usage: 'template <save|play|list|show|delete> ...',
     async execute(ctx: CommandContextLike) {
@@ -353,6 +357,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
   registry.register(createCommand({
     name: 'charts',
+    category: 'stats',
     aliases: ['top'],
     description: 'Show top played tracks in this community.',
     usage: 'charts [24h|week|month|year|all|days] [global]',
@@ -388,6 +393,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
   registry.register(createCommand({
     name: 'recap',
+    category: 'stats',
     description: 'Configure and preview weekly recap.',
     usage: 'recap <show|set #channel|off|now>',
     async execute(ctx: CommandContextLike) {
@@ -442,6 +448,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
   registry.register(createCommand({
     name: 'voiceprofile',
+    category: 'settings',
     aliases: ['vprofile'],
     description: 'Set voice-channel playback profile (auto mood).',
     usage: 'voiceprofile <set|show|clear> [#channel] [mood]',
@@ -490,6 +497,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
   registry.register(createCommand({
     name: 'reputation',
+    category: 'stats',
     aliases: ['rep'],
     description: 'Show requester reputation score.',
     usage: 'reputation [@user|id]',
@@ -511,6 +519,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
   registry.register(createCommand({
     name: 'taste',
+    category: 'stats',
     description: 'Show personal taste memory terms.',
     usage: 'taste [@user|id]',
     async execute(ctx: CommandContextLike) {
@@ -527,6 +536,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
   registry.register(createCommand({
     name: 'handoff',
+    category: 'queue',
     description: 'Temporarily hand DJ control to one user.',
     usage: 'handoff <@user|id|off|show> [minutes]',
     async execute(ctx: CommandContextLike) {
@@ -566,6 +576,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
   registry.register(createCommand({
     name: 'party',
+    category: 'queue',
     description: 'Party battle mode with team scoring.',
     usage: 'party <start|join|vote|status|end> ...',
     async execute(ctx: CommandContextLike) {
@@ -627,6 +638,7 @@ export function registerAdvancedCommands(registry: RegistryLike, h: AdvancedComm
 
   registry.register(createCommand({
     name: 'import',
+    category: 'queue',
     description: 'Preview/apply template import with conflict handling.',
     usage: 'import <preview|apply|cancel> ...',
     async execute(ctx: CommandContextLike) {

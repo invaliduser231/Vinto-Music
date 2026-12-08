@@ -219,6 +219,7 @@ async function withLastFmErrors<T>(ctx: CommandContextLike, run: () => Promise<T
 export function registerLastFmCommands(registry: RegistryLike) {
   registry.register(createCommand({
     name: 'lastfm',
+    category: 'lastfm',
     aliases: ['fm', 'lfm'],
     description: 'Link your Last.fm account and browse your listening data.',
     usage: 'lastfm <connect|disconnect|status|on|off|profile|recent|top|play|compare|blend|leaderboard|whoknows|crowns>',
@@ -310,6 +311,7 @@ export function registerLastFmCommands(registry: RegistryLike) {
 
   registry.register(createCommand({
     name: 'fmplay',
+    category: 'lastfm',
     aliases: ['fmp'],
     description: 'Queue the track someone scrobbled most recently.',
     usage: 'fmplay [@user]',
@@ -350,6 +352,7 @@ export function registerLastFmCommands(registry: RegistryLike) {
 
   registry.register(createCommand({
     name: 'love',
+    category: 'lastfm',
     description: 'Love the currently playing track on Last.fm.',
     usage: 'love',
     async execute(ctx: CommandContextLike) {
@@ -359,6 +362,7 @@ export function registerLastFmCommands(registry: RegistryLike) {
 
   registry.register(createCommand({
     name: 'unlove',
+    category: 'lastfm',
     aliases: ['unlike'],
     description: 'Remove the love mark from the current track on Last.fm.',
     usage: 'unlove',
@@ -369,6 +373,7 @@ export function registerLastFmCommands(registry: RegistryLike) {
 
   registry.register(createCommand({
     name: 'autoplay',
+    category: 'lastfm',
     description: 'Keep playback going with related tracks when the queue runs out.',
     usage: 'autoplay [on|off]',
     async execute(ctx: CommandContextLike) {

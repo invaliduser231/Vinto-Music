@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { CommandRegistry } from '../src/bot/commandRegistry.ts';
 import { registerCommands } from '../src/bot/commands/index.ts';
 import { createTranslator } from '../src/i18n/index.ts';
-import { buildHelpPages } from '../src/bot/commands/helpers/formatting.ts';
+import { buildHelpOverview } from '../src/bot/commands/helpers/formatting.ts';
 
 type Execute = NonNullable<NonNullable<ReturnType<CommandRegistry['resolve']>>['execute']>;
 type Embed = { title?: string; description?: string; fields?: Array<{ name: string; value: string }>; footer?: { text?: string } };
@@ -59,10 +59,10 @@ test('donate is translated', async () => {
   assert.equal(embed.fields?.[1]?.name, 'Überweisung (SEPA)');
 });
 
-test('help pages point to the donate page in the footer', () => {
+test('the help overview links the support community and the donate page', () => {
   const registry = new CommandRegistry();
   registerCommands(registry);
-  const pages = buildHelpPages({ prefix: '!', registry, t: createTranslator('en') });
-  const footer = (pages[0]?.embeds?.[0] as Embed | undefined)?.footer?.text ?? '';
-  assert.match(footer, /donate: https:\/\/vinto\.music\/donate$/);
+  const overview = buildHelpOverview({ prefix: '!', registry, t: createTranslator('en'), command: { name: 'help' } });
+  assert.match(overview.description, /\[donate\]\(<https:\/\/vinto\.music\/donate>\)$/);
+  assert.match(overview.description, /\[Support community\]\(<https:\/\/fluxer\.gg\/vinto>\)/);
 });

@@ -42,8 +42,6 @@ export const de: Catalog = {
   'errors.noActivePlayer': 'In diesem Kanal läuft kein Player.',
   'errors.nothingPlaying': 'Es läuft gerade nichts.',
 
-  'help.title': 'Hilfe',
-  'help.unknownPage': 'Unbekannte Seitenzahl `{page}`. Bitte gib eine Zahl zwischen `1` und `{max}` an.',
   'help.unknownCommand': 'Unbekannter Befehl `{command}`.',
 
   'support.title': 'Support-Community',
@@ -571,8 +569,6 @@ export const de: Catalog = {
   'events.sessionClosedIdle': 'Sitzung wegen Inaktivität beendet.',
   'events.sessionClosed': 'Sitzung beendet ({reason}).',
 
-  'help.aliases': 'Aliase',
-  'help.titlePaged': 'Hilfe {current}/{total}',
 
   'cmd.247.description': 'Den 24/7-Modus für deinen aktuellen Sprachkanal umschalten.',
   'cmd.charts.description': 'Die meistgespielten Titel dieser Community anzeigen.',
@@ -990,4 +986,17 @@ export const de: Catalog = {
     other: '{count} Titel',
   },
   'search.expired': 'Abgelaufen',
+  'help.commandsTitle': 'Befehle',
+  'help.overviewHint': '{command} zeigt Details zu einem Befehl. {support}, {donate}',
+  'help.donateLink': 'spenden',
+  'help.also': 'Auch {aliases}.',
+  'help.inCategory': 'In {category} zusammen mit {siblings}.',
+  'help.category.playback': 'Wiedergabe',
+  'help.category.queue': 'Warteschlange',
+  'help.category.sound': 'Klang',
+  'help.category.library': 'Bibliothek',
+  'help.category.lastfm': 'Last.fm und Scrobbling',
+  'help.category.stats': 'Statistiken',
+  'help.category.settings': 'Einstellungen',
+  'help.category.vinto': 'Vinto',
 };

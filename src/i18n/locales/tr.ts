@@ -42,8 +42,6 @@ export const tr: Catalog = {
   'errors.noActivePlayer': 'Bu kanalda etkin bir oynatıcı yok.',
   'errors.nothingPlaying': 'Şu anda hiçbir şey çalmıyor.',
 
-  'help.title': 'Yardım',
-  'help.unknownPage': 'Bilinmeyen sayfa numarası `{page}`. Lütfen `1` ile `{max}` arasında bir sayı gir.',
   'help.unknownCommand': 'Bilinmeyen komut `{command}`.',
 
   'support.title': 'Destek topluluğu',
@@ -571,8 +569,6 @@ export const tr: Catalog = {
   'events.sessionClosedIdle': 'Hareketsizlik nedeniyle oturum kapatıldı.',
   'events.sessionClosed': 'Oturum kapatıldı ({reason}).',
 
-  'help.aliases': 'diğer adlar',
-  'help.titlePaged': 'Yardım {current}/{total}',
 
   'cmd.247.description': 'Bulunduğun ses kanalı için 24/7 modunu açar veya kapatır.',
   'cmd.charts.description': 'Bu toplulukta en çok çalınan parçaları gösterir.',
@@ -990,4 +986,17 @@ export const tr: Catalog = {
     other: '{count} parça',
   },
   'search.expired': 'Süresi doldu',
+  'help.commandsTitle': 'Komutlar',
+  'help.overviewHint': '{command} tek bir komutun ayrıntılarını gösterir. {support}, {donate}',
+  'help.donateLink': 'bağış yap',
+  'help.also': 'Ayrıca {aliases}.',
+  'help.inCategory': '{category} içinde, {siblings} ile birlikte.',
+  'help.category.playback': 'Çalma',
+  'help.category.queue': 'Sıra',
+  'help.category.sound': 'Ses',
+  'help.category.library': 'Kütüphane',
+  'help.category.lastfm': 'Last.fm ve scrobble',
+  'help.category.stats': 'İstatistikler',
+  'help.category.settings': 'Ayarlar',
+  'help.category.vinto': 'Vinto',
 };

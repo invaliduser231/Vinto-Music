@@ -42,8 +42,6 @@ export const ptBR: Catalog = {
   'errors.noActivePlayer': 'Nenhum player ativo neste canal.',
   'errors.nothingPlaying': 'Nada está tocando no momento.',
 
-  'help.title': 'Ajuda',
-  'help.unknownPage': 'Número de página desconhecido `{page}`. Informe um número entre `1` e `{max}`.',
   'help.unknownCommand': 'Comando desconhecido `{command}`.',
 
   'support.title': 'Comunidade de suporte',
@@ -571,8 +569,6 @@ export const ptBR: Catalog = {
   'events.sessionClosedIdle': 'Sessão encerrada por inatividade.',
   'events.sessionClosed': 'Sessão encerrada ({reason}).',
 
-  'help.aliases': 'apelidos',
-  'help.titlePaged': 'Ajuda {current}/{total}',
 
   'cmd.247.description': 'Alternar o modo 24/7 para o seu canal de voz atual.',
   'cmd.charts.description': 'Mostrar as faixas mais tocadas nesta comunidade.',
@@ -990,4 +986,17 @@ export const ptBR: Catalog = {
     other: '{count} faixas',
   },
   'search.expired': 'Expirado',
+  'help.commandsTitle': 'Comandos',
+  'help.overviewHint': '{command} mostra detalhes de um comando. {support}, {donate}',
+  'help.donateLink': 'doar',
+  'help.also': 'Também {aliases}.',
+  'help.inCategory': 'Em {category} com {siblings}.',
+  'help.category.playback': 'Reprodução',
+  'help.category.queue': 'Fila',
+  'help.category.sound': 'Som',
+  'help.category.library': 'Biblioteca',
+  'help.category.lastfm': 'Last.fm e scrobbling',
+  'help.category.stats': 'Estatísticas',
+  'help.category.settings': 'Configurações',
+  'help.category.vinto': 'Vinto',
 };

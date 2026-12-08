@@ -374,6 +374,7 @@ function buildLyricsPagePayload(
 export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'eval',
+    category: 'vinto',
     description: 'Owner-only JavaScript evaluation.',
     usage: 'eval <code>',
     hidden: true,
@@ -422,9 +423,11 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'diag',
+    category: 'vinto',
     aliases: ['audiodiag'],
     description: 'Owner-only playback diagnostics, per-track report and stability summary.',
     usage: 'diag [now|last|track|cancel|stability]',
+    hidden: true,
     async execute(ctx: CommandContextLike) {
       const typedCtx = ctx as QueueEffectsContext;
       ensureDiagOwner(typedCtx);
@@ -585,6 +588,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'remove',
+    category: 'queue',
     aliases: ['rm'],
     description: 'Remove a queued track or a range of tracks by index (from queue view).',
     usage: 'remove <index|from-to>',
@@ -623,6 +627,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'clear',
+    category: 'queue',
     aliases: ['cq'],
     description: 'Clear all pending tracks or a range of them.',
     usage: 'clear [from-to]',
@@ -659,6 +664,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'move',
+    category: 'queue',
     aliases: ['mv'],
     description: 'Move a queued track to another position.',
     usage: 'move <from> <to>',
@@ -683,6 +689,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'shuffle',
+    category: 'queue',
     aliases: ['mix'],
     description: 'Shuffle pending queue tracks.',
     usage: 'shuffle',
@@ -700,6 +707,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'loop',
+    category: 'queue',
     aliases: ['repeat'],
     description: 'Set loop mode: off, track, queue.',
     usage: 'loop <off|track|queue>',
@@ -723,6 +731,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'volume',
+    category: 'sound',
     aliases: ['vol'],
     description: 'Get/set volume percentage.',
     usage: 'volume [0-200]',
@@ -746,6 +755,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'kicktimer',
+    category: 'settings',
     aliases: ['mentalhealthkicktimer'],
     description: 'Schedule disconnecting everyone from voice after a delay.',
     usage: 'kicktimer <seconds|off>',
@@ -801,6 +811,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'filter',
+    category: 'sound',
     aliases: ['fx'],
     description: 'Set audio filter preset.',
     usage: 'filter [off|bassboost|nightcore|vaporwave|8d|soft|karaoke|radio]',
@@ -824,6 +835,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'eq',
+    category: 'sound',
     description: 'Set EQ preset.',
     usage: 'eq [flat|pop|rock|edm|vocal]',
     async execute(ctx: CommandContextLike) {
@@ -852,6 +864,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'tempo',
+    category: 'sound',
     description: 'Set playback tempo (0.5 - 2.0).',
     usage: 'tempo <0.5-2.0>',
     async execute(ctx: CommandContextLike) {
@@ -870,6 +883,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'pitch',
+    category: 'sound',
     description: 'Set pitch shift in semitones (-12 to +12).',
     usage: 'pitch <-12..12>',
     async execute(ctx: CommandContextLike) {
@@ -886,6 +900,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'effects',
+    category: 'sound',
     aliases: ['fxstate'],
     description: 'Show current audio effect state.',
     usage: 'effects',
@@ -905,6 +920,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'voteskip',
+    category: 'playback',
     aliases: ['vs'],
     description: 'Show current vote-skip progress.',
     usage: 'voteskip',
@@ -924,6 +940,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'lyrics',
+    category: 'playback',
     aliases: ['ly'],
     description: 'Show lyrics for current track or a query.',
     usage: 'lyrics [artist - title]',

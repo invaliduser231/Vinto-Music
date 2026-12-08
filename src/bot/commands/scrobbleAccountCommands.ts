@@ -240,6 +240,7 @@ function errorText(err: unknown): string {
 export function registerScrobbleAccountCommands(registry: RegistryLike) {
   registry.register(createCommand({
     name: 'librefm',
+    category: 'lastfm',
     aliases: ['libre'],
     description: 'Scrobble what you hear to Libre.fm.',
     usage: 'librefm <connect|disconnect|status|on|off>',
@@ -261,6 +262,7 @@ export function registerScrobbleAccountCommands(registry: RegistryLike) {
 
   registry.register(createCommand({
     name: 'listenbrainz',
+    category: 'lastfm',
     aliases: ['lbz'],
     description: 'Submit what you hear to ListenBrainz.',
     usage: 'listenbrainz <connect|disconnect|status|on|off>',

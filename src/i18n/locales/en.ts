@@ -40,8 +40,6 @@ export const en = {
   'errors.noActivePlayer': 'No active player in this channel.',
   'errors.nothingPlaying': 'Nothing is currently playing.',
 
-  'help.title': 'Help',
-  'help.unknownPage': 'Unknown page number `{page}`. Please specify a number between `1` and `{max}`.',
   'help.unknownCommand': 'Unknown command `{command}`.',
 
   'support.title': 'Support community',
@@ -569,8 +567,6 @@ export const en = {
   'events.sessionClosedIdle': 'Session closed due to inactivity.',
   'events.sessionClosed': 'Session closed ({reason}).',
 
-  'help.aliases': 'aliases',
-  'help.titlePaged': 'Help {current}/{total}',
 
   'cmd.247.description': 'Toggle 24/7 mode for your current voice channel.',
   'cmd.charts.description': 'Show top played tracks in this community.',
@@ -988,4 +984,17 @@ export const en = {
     other: '{count} tracks',
   },
   'search.expired': 'Expired',
+  'help.commandsTitle': 'Commands',
+  'help.overviewHint': '{command} shows details for one command. {support}, {donate}',
+  'help.donateLink': 'donate',
+  'help.also': 'Also {aliases}.',
+  'help.inCategory': 'In {category} with {siblings}.',
+  'help.category.playback': 'Playback',
+  'help.category.queue': 'Queue',
+  'help.category.sound': 'Sound',
+  'help.category.library': 'Library',
+  'help.category.lastfm': 'Last.fm and scrobbling',
+  'help.category.stats': 'Stats',
+  'help.category.settings': 'Settings',
+  'help.category.vinto': 'Vinto',
 } as const;

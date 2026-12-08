@@ -191,6 +191,7 @@ export function registerLibraryCommands(registry: CommandRegistry, h: LibraryHel
 
   registry.register(createCommand({
     name: 'playlist',
+    category: 'library',
     aliases: ['pl'],
     description: 'Manage persistent community playlists.',
     usage: 'playlist <create|add|remove|show|list|delete|play> ...',
@@ -403,6 +404,7 @@ export function registerLibraryCommands(registry: CommandRegistry, h: LibraryHel
 
   registry.register(createCommand({
     name: 'stations',
+    category: 'library',
     aliases: ['radiolist'],
     description: 'Browse built-in and community-saved radio presets.',
     usage: 'stations [filter] [page]',
@@ -474,6 +476,7 @@ export function registerLibraryCommands(registry: CommandRegistry, h: LibraryHel
 
   registry.register(createCommand({
     name: 'station',
+    category: 'library',
     aliases: ['presetstation'],
     description: 'Manage community radio station presets.',
     usage: 'station <list|show|save|delete> ...',
@@ -618,6 +621,7 @@ export function registerLibraryCommands(registry: CommandRegistry, h: LibraryHel
 
   registry.register(createCommand({
     name: 'fav',
+    category: 'library',
     aliases: ['favorite'],
     description: 'Save current track (or query) to your persistent favorites.',
     usage: 'fav [query|url]',
@@ -674,6 +678,7 @@ export function registerLibraryCommands(registry: CommandRegistry, h: LibraryHel
 
   registry.register(createCommand({
     name: 'favs',
+    category: 'library',
     aliases: ['favorites'],
     description: 'List your persistent favorites.',
     usage: 'favs [page]',
@@ -716,6 +721,7 @@ export function registerLibraryCommands(registry: CommandRegistry, h: LibraryHel
 
   registry.register(createCommand({
     name: 'favname',
+    category: 'library',
     aliases: ['fn'],
     description: 'Set a custom alias name for one of your favorites.',
     usage: 'favname <index> <alias>',
@@ -743,6 +749,7 @@ export function registerLibraryCommands(registry: CommandRegistry, h: LibraryHel
 
   registry.register(createCommand({
     name: 'ufav',
+    category: 'library',
     aliases: ['unfav'],
     description: 'Remove a favorite by index.',
     usage: 'ufav <index>',
@@ -765,6 +772,7 @@ export function registerLibraryCommands(registry: CommandRegistry, h: LibraryHel
 
   registry.register(createCommand({
     name: 'favplay',
+    category: 'library',
     aliases: ['fp'],
     description: 'Queue one of your favorites by index or alias.',
     usage: 'favplay <index|alias>',

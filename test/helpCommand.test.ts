@@ -3,35 +3,19 @@ import assert from 'node:assert/strict';
 
 import { registerCommands } from '../src/bot/commands/index.ts';
 import { CommandRegistry } from '../src/bot/commandRegistry.ts';
+import { COMMAND_CATEGORIES } from '../src/bot/commands/helpers/formatting.ts';
 import { createTranslator } from '../src/i18n/index.ts';
 
 type HelpExecute = NonNullable<NonNullable<ReturnType<CommandRegistry['resolve']>>['execute']>;
 
 type HelpPayload = {
-  embeds: Array<{
+  content?: string;
+  embeds?: Array<{
     title: string;
     description?: string;
+    fields?: Array<{ name: string; value: string; inline?: boolean }>;
   }>;
 };
-
-type HelpPaginationRegistration = {
-  channelId: string;
-  messageId: string;
-  pages: HelpPayload[];
-  index: number | undefined;
-};
-
-function dummyConstants() {
-  const prefix = '!';
-  const channelId = 'channel-1';
-  const messageId = 'message-1';
-
-  return {
-    prefix,
-    channelId,
-    messageId,
-  };
-}
 
 function setup() {
   const registry = new CommandRegistry();
@@ -39,172 +23,102 @@ function setup() {
   return { registry, help: registry.resolve('help') };
 }
 
-test('help command sends paginated embed payload', async () => {
-  const { prefix, channelId, messageId, } = dummyConstants();
+async function runHelp(args: string[], config: Record<string, unknown> = {}) {
   const { registry, help } = setup();
   const execute = help?.execute as HelpExecute | undefined;
   assert.ok(execute);
-  let sentChannelId: string | null = null;
-  let sentPayload: HelpPayload | null = null;
-  let registeredPagination: HelpPaginationRegistration | null = null;
+  const sent: HelpPayload[] = [];
+  const warnings: string[] = [];
+  let paginated = false;
 
   await execute({
     t: createTranslator('en'),
-    prefix,
+    prefix: '!',
     registry,
-    channelId,
-    rest: {
-      async sendMessage(channelId: string, payload: HelpPayload) {
-        sentChannelId = channelId;
-        sentPayload = payload;
-        return { id: messageId };
-      },
-    },
-    async registerHelpPagination(channelId: string, messageId: string, pages: HelpPayload[], index?: number) {
-      registeredPagination = { channelId, messageId, pages, index };
-    },
-    args: [],
-  });
-
-  assert.equal(sentChannelId, channelId);
-  assert.ok(sentPayload);
-  const payload: HelpPayload = sentPayload as HelpPayload;
-  assert.ok(Array.isArray(payload.embeds));
-  assert.ok(payload.embeds.length > 0);
-  assert.match(payload.embeds[0]!.title, /^Help \d+\/\d+$/);
-  assert.equal(typeof payload.embeds[0]!.description, 'string');
-  assert.ok((payload.embeds[0]!.description ?? '').length > 0);
-
-  assert.ok(registeredPagination);
-  const pagination: HelpPaginationRegistration = registeredPagination as HelpPaginationRegistration;
-  assert.equal(pagination.channelId, channelId);
-  assert.equal(pagination.messageId, messageId);
-  assert.equal(pagination.index, undefined);
-  assert.ok(Array.isArray(pagination.pages));
-  assert.ok(pagination.pages.length > 0);
-  const combinedDescriptions = pagination.pages
-    .map((page: HelpPayload) => page?.embeds?.[0]?.description ?? '')
-    .join('\n');
-  assert.match(combinedDescriptions, /`!help \[command\|page_number\]`/);
-});
-
-test('help command sends single command description embed payload', async () => {
-  const { prefix, channelId, messageId, } = dummyConstants();
-  const { registry, help } = setup();
-  const execute = help?.execute as HelpExecute | undefined;
-  assert.ok(execute);
-  let sentChannelId: string | null = null;
-  let sentPayload: HelpPayload | null = null;
-  let registeredPagination: HelpPaginationRegistration | null = null;
-
-  await execute({
-    t: createTranslator('en'),
-    prefix,
-    registry,
-    channelId,
-    rest: {
-      async sendMessage(channelId: string, payload: HelpPayload) {
-        sentChannelId = channelId;
-        sentPayload = payload;
-        return { id: messageId };
-      },
-    },
-    async registerHelpPagination(channelId: string, messageId: string, pages: HelpPayload[], index?: number) {
-      registeredPagination = { channelId, messageId, pages, index };
-    },
-    args: ['help'],
-  });
-
-  assert.equal(sentChannelId, channelId);
-  assert.ok(sentPayload);
-  const payload: HelpPayload = sentPayload as HelpPayload;
-  assert.ok(Array.isArray(payload.embeds));
-  assert.equal(payload.embeds.length, 1);
-  assert.match(payload.embeds[0]!.title, /^Help$/);
-  assert.equal(typeof payload.embeds[0]!.description, 'string');
-  assert.match(payload.embeds[0]!.description!, /`!help \[command\|page_number\]`/);
-  assert.ok((payload.embeds[0]!.description ?? '').length > 0);
-
-  assert.ok(!registeredPagination);
-});
-
-test('help command formats command alternatives without spaced pipes', async () => {
-  const { prefix, channelId, messageId } = dummyConstants();
-  const { registry, help } = setup();
-  const execute = help?.execute as HelpExecute | undefined;
-  assert.ok(execute);
-  let sentPayload: HelpPayload | null = null;
-
-  await execute({
-    t: createTranslator('en'),
-    prefix,
-    registry,
-    channelId,
+    channelId: 'channel-1',
+    config,
     rest: {
       async sendMessage(_channelId: string, payload: HelpPayload) {
-        sentPayload = payload;
-        return { id: messageId };
+        sent.push(payload);
+        return { id: 'message-1' };
       },
     },
-    args: ['play'],
+    reply: {
+      async warning(text: string) {
+        warnings.push(text);
+      },
+    },
+    async registerHelpPagination() {
+      paginated = true;
+    },
+    args,
   });
 
-  assert.ok(sentPayload);
-  const payload: HelpPayload = sentPayload as HelpPayload;
-  const description = payload.embeds[0]?.description ?? '';
-  assert.match(description, /`!play <query\|url\|attachment>`/);
-  assert.doesNotMatch(description, /\b \| \b/);
+  return { registry, sent, warnings, paginated };
+}
+
+test('every visible command has a category', () => {
+  const { registry } = setup();
+  for (const command of registry.list()) {
+    assert.ok(command.category && COMMAND_CATEGORIES.includes(command.category), `${command.name} has no category`);
+  }
 });
 
-test('help command sends arbitrary page for paginated embed payload', async () => {
-  const pageNum = '1';
-  const { prefix, channelId, messageId, } = dummyConstants();
-  const { registry, help } = setup();
-  const execute = help?.execute as HelpExecute | undefined;
-  assert.ok(execute);
-  let sentChannelId: string | null = null;
-  let sentPayload: HelpPayload | null = null;
-  let registeredPagination: HelpPaginationRegistration | null = null;
+test('help shows every command on one page grouped by category', async () => {
+  const { registry, sent, paginated } = await runHelp([]);
 
-  const pageIndex = +pageNum - 1;
+  assert.equal(sent.length, 1);
+  assert.equal(paginated, false);
+  const embed = sent[0]?.embeds?.[0];
+  assert.ok(embed);
+  assert.equal(embed.title, 'Commands');
+  assert.match(String(embed.description), /^-# `!help play` shows details for one command\./);
+  assert.deepEqual(embed.fields?.map((field) => field.name), [
+    'Playback',
+    'Queue',
+    'Sound',
+    'Library',
+    'Last.fm and scrobbling',
+    'Stats',
+    'Settings',
+    'Vinto',
+  ]);
+  assert.ok(embed.fields?.[0]?.value.includes('`play` `playnext` `search` `pick`'));
+  assert.equal(embed.fields?.at(-1)?.value, '`help` `support` `ping` `donate` `vote`');
+  const listed = (embed.fields ?? []).flatMap((field) => field.value.match(/`[^`]+`/g) ?? []);
+  assert.equal(listed.length, registry.list().length);
+  assert.ok(!listed.includes('`eval`'));
+  for (const field of embed.fields ?? []) assert.ok(field.value.length <= 1024);
+});
 
-  await execute({
-    t: createTranslator('en'),
-    prefix,
-    registry,
-    channelId,
-    rest: {
-      async sendMessage(channelId: string, payload: HelpPayload) {
-        sentChannelId = channelId;
-        sentPayload = payload;
-        return { id: messageId };
-      },
-    },
-    async registerHelpPagination(channelId: string, messageId: string, pages: HelpPayload[], index?: number) {
-      registeredPagination = { channelId, messageId, pages, index };
-    },
-    args: [pageNum],
-  });
+test('a page number answers with the overview', async () => {
+  const { sent } = await runHelp(['3']);
+  assert.equal(sent[0]?.embeds?.[0]?.title, 'Commands');
+});
 
-  assert.equal(sentChannelId, channelId);
-  assert.ok(sentPayload);
-  const payload: HelpPayload = sentPayload as HelpPayload;
-  assert.ok(Array.isArray(payload.embeds));
-  assert.ok(payload.embeds.length > 0);
-  assert.match(payload.embeds[0]!.title, new RegExp('^Help ' + pageNum + '\\/\\d+$'));
-  assert.equal(typeof payload.embeds[0]!.description, 'string');
-  assert.ok((payload.embeds[0]!.description ?? '').length > 0);
+test('help for one command shows what it does, how to type it and its neighbours', async () => {
+  const { sent } = await runHelp(['p']);
+  const embed = sent[0]?.embeds?.[0];
+  assert.ok(embed);
+  assert.equal(embed.title, 'play');
+  assert.deepEqual(String(embed.description).split('\n'), [
+    'Queue a song, URL or attached audio file.',
+    '`!play <query|url|attachment>`',
+    '-# Also `!p`. In Playback with `playnext`, `search`, `pick`.',
+    '-# Start with yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: or mc: to search one source.',
+  ]);
+  assert.doesNotMatch(String(embed.description), /\b \| \b/);
+});
 
-  assert.ok(registeredPagination);
-  const pagination: HelpPaginationRegistration = registeredPagination as HelpPaginationRegistration;
-  assert.equal(pagination.index, pageIndex);
-  assert.equal(pagination.channelId, channelId);
-  assert.equal(pagination.messageId, messageId);
-  assert.equal(pagination.index, pageIndex);
-  assert.ok(Array.isArray(pagination.pages));
-  assert.ok(pagination.pages.length > 0);
-  const combinedDescriptions = pagination.pages
-    .map((page: HelpPayload) => page?.embeds?.[0]?.description ?? '')
-    .join('\n');
-  assert.match(combinedDescriptions, /`!help \[command\|page_number\]`/);
+test('an unknown command name gets a warning', async () => {
+  const { sent, warnings } = await runHelp(['nope']);
+  assert.equal(sent.length, 0);
+  assert.deepEqual(warnings, ['Unknown command `nope`.']);
+});
+
+test('help stays plain text in minimal mode', async () => {
+  const { sent } = await runHelp([], { minimalMode: true });
+  assert.equal(sent[0]?.embeds, undefined);
+  assert.match(String(sent[0]?.content), /^### Commands\n/);
+  assert.match(String(sent[0]?.content), /\n\*\*Playback\*\*: `join` `leave`/);
 });

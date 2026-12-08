@@ -6,7 +6,7 @@ import {
   SUPPORT_SERVER_URL,
   DONATE_PAGE_URL,
   createCommand,
-  buildHelpPages,
+
   parseVoiceChannelArgument,
   ensureGuild,
   prepareSessionConnection,
@@ -64,7 +64,7 @@ import { clearAutoPause } from '../sessionManager/autoPause.ts';
 import { resolvePlayAttachmentQuery } from './helpers/attachments.ts';
 import type { EmbedField, MessagePayload } from '../../types/core.ts';
 import type { CommandContextLike, SessionLike, TrackDataLike } from './helpers/types.ts';
-import { buildCommandUsage, buildHelpPayload, formatSearchResult } from './helpers/formatting.ts';
+import { buildCommandHelp, buildHelpOverview, formatSearchResult } from './helpers/formatting.ts';
 
 async function sendNowPlayingCard(
   ctx: PlaybackCommandContext,
@@ -528,72 +528,37 @@ async function enqueueTracksUntilFull(
 export function registerCorePlaybackCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'help',
+    category: 'vinto',
     aliases: ['h'],
     description: 'Show usage for a command or for all available commands.',
-    usage: 'help [command|page_number]',
+    usage: 'help [command]',
     async execute(ctx: PlaybackCommandContext) {
       if (!ctx.rest?.sendMessage) {
         throw new ValidationError(ctx.t('errors.restUnavailable'));
       }
 
-      const { args } = ctx;
-      if (args.length === 0) {
-        // if no arguments specified, print all pages
-        const pages = buildHelpPages({ prefix: ctx.prefix, registry, t: ctx.t });
-        const first = await ctx.rest.sendMessage(ctx.channelId, withCommandReplyReference(ctx, pages[0]!)) as SentMessageLike | null;
-        const messageId = first?.id ?? first?.message?.id ?? null;
-        if (messageId && ctx.registerHelpPagination) {
-          await ctx.registerHelpPagination(ctx.channelId, messageId, pages);
+      const arg = String(ctx.args[0] ?? '').toLowerCase();
+      const helpContext = { prefix: ctx.prefix, registry, t: ctx.t };
+      let content = buildHelpOverview({ ...helpContext, command: { name: 'help' } });
+      if (arg && !/^\d+$/.test(arg)) {
+        const command = registry.list().find((cmd) => [cmd.name, ...(cmd.aliases ?? [])].includes(arg));
+        if (!command) {
+          await ctx.reply.warning(ctx.t('help.unknownCommand', { command: escapeMarkdown(arg) }));
+          return;
         }
-        return;
-      }
-
-      // if argument is specified, print single entry
-      const arg = args[0]!.toLowerCase();
-
-      if (/^\d+$/.test(arg)) {
-        const pages = buildHelpPages({ prefix: ctx.prefix, registry, t: ctx.t });
-
-        // `- 1` as help pages are one-indexed
-        const pageIndex = parseInt(arg) - 1;
-        if (!isNaN(pageIndex)) {
-          if (pageIndex in pages) {
-            const sentMessage = await ctx.rest.sendMessage(ctx.channelId, withCommandReplyReference(ctx, pages[pageIndex]!)) as SentMessageLike | null;
-            const messageId = sentMessage?.id ?? sentMessage?.message?.id ?? null;
-            if (messageId && ctx.registerHelpPagination) {
-              await ctx.registerHelpPagination(ctx.channelId, messageId, pages, pageIndex);
-            }
-
-            return;
-          }
-        }
-
-        await ctx.reply.error(ctx.t('help.unknownPage', { page: arg, max: pages.length }));
-        return;
-      }
-
-      // will only acknowledge the first argument
-      const command = registry.list().find(cmd => [cmd.name, ...(cmd.aliases ?? Array<string>())].includes(arg));
-      if (!command) {
-        await ctx.reply.error(ctx.t('help.unknownCommand', { command: arg }));
-        return;
+        content = buildCommandHelp({ ...helpContext, command });
       }
 
       await ctx.rest.sendMessage(
         ctx.channelId,
-        withCommandReplyReference(
-          ctx,
-          buildHelpPayload({
-            title: ctx.t('help.title'),
-            description: buildCommandUsage({ prefix: ctx.prefix, command, t: ctx.t }),
-          })
-        )
+        withCommandReplyReference(ctx, buildInfoPayload(ctx, content.title, content.description, content.fields)),
       );
     },
   }));
 
   registry.register(createCommand({
     name: 'support',
+    category: 'vinto',
     aliases: ['fluxer', 'community', 'server', 'guild'],
     description: 'Get the support community invite link.',
     usage: 'support',
@@ -610,6 +575,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'ping',
+    category: 'vinto',
     description: 'Show current latency.',
     usage: 'ping',
     async execute(ctx: PlaybackCommandContext) {
@@ -671,6 +637,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'join',
+    category: 'playback',
     aliases: ['summon'],
     description: 'Join your voice channel (or a specified channel).',
     usage: 'join [#voice-channel]',
@@ -691,6 +658,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'leave',
+    category: 'playback',
     aliases: ['disconnect', 'dc', 'stop'],
     description: 'Stop playback, clear queue, and leave voice.',
     usage: 'leave',
@@ -718,6 +686,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'radio',
+    category: 'playback',
     description: 'Play a built-in or community-saved radio station preset.',
     usage: 'radio <station|random|url>',
     async execute(ctx: PlaybackCommandContext) {
@@ -869,9 +838,11 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'play',
+    category: 'playback',
     aliases: ['p'],
     description: 'Queue a song, URL or attached audio file.',
     usage: 'play <query|url|attachment>',
+    usageHintKey: 'search.sourceHint',
     async execute(ctx: PlaybackCommandContext) {
       ensureGuild(ctx);
 
@@ -1136,9 +1107,11 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'playnext',
+    category: 'playback',
     aliases: ['pn', 'next'],
     description: 'Queue a song to play right after the current one.',
     usage: 'playnext <query|url>',
+    usageHintKey: 'search.sourceHint',
     async execute(ctx: PlaybackCommandContext) {
       ensureGuild(ctx);
 
@@ -1195,9 +1168,11 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'search',
+    category: 'playback',
     aliases: ['find'],
     description: 'Search for a song and pick one of the top results.',
     usage: 'search <query>',
+    usageHintKey: 'search.sourceHint',
     async execute(ctx: PlaybackCommandContext) {
       ensureGuild(ctx);
       const query = ctx.args.join(' ').trim();
@@ -1257,6 +1232,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'pick',
+    category: 'playback',
     aliases: ['choose'],
     description: 'Pick a result from your latest search.',
     usage: 'pick <index>',
@@ -1309,6 +1285,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'skip',
+    category: 'playback',
     aliases: ['s'],
     description: 'Skip current track (DJ or vote-skip).',
     usage: 'skip',
@@ -1353,6 +1330,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'skipto',
+    category: 'playback',
     aliases: ['jumpto', 'st'],
     description: 'Skip straight to a track in the queue.',
     usage: 'skipto <index>',
@@ -1376,6 +1354,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'pause',
+    category: 'playback',
     description: 'Pause playback.',
     usage: 'pause',
     async execute(ctx: PlaybackCommandContext) {
@@ -1396,6 +1375,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'resume',
+    category: 'playback',
     aliases: ['unpause'],
     description: 'Resume playback.',
     usage: 'resume',
@@ -1417,6 +1397,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'now',
+    category: 'playback',
     aliases: ['np', 'nowplaying'],
     description: 'Show the currently playing track.',
     usage: 'now',
@@ -1531,6 +1512,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'seek',
+    category: 'playback',
     aliases: ['jump'],
     description: 'Seek in current track (seconds, mm:ss, hh:mm:ss or 1h30m).',
     usage: 'seek <seconds|mm:ss|hh:mm:ss|1h30m>',
@@ -1557,6 +1539,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'previous',
+    category: 'playback',
     aliases: ['prev', 'back'],
     description: 'Queue the previous track again.',
     usage: 'previous',
@@ -1582,6 +1565,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'replay',
+    category: 'playback',
     aliases: ['restart'],
     description: 'Restart current track or replay the last played track.',
     usage: 'replay',
@@ -1631,6 +1615,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'queue',
+    category: 'queue',
     aliases: ['q'],
     description: 'Show queue contents.',
     usage: 'queue [page]',
@@ -1661,6 +1646,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'export',
+    category: 'queue',
     aliases: ['csv', 'queueexport'],
     description: 'Export the current queue as a CSV file.',
     usage: 'export',
@@ -1724,6 +1710,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
 
   registry.register(createCommand({
     name: 'history',
+    category: 'queue',
     aliases: ['recent'],
     description: 'Show recently played tracks.',
     usage: 'history [page]',

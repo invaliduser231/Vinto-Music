@@ -10,7 +10,7 @@ export {
 } from './helpers/constants.ts';
 
 export {
-  buildHelpPages,
+
   buildProgressBar,
   createCommand,
   formatEta,
