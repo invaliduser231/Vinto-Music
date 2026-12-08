@@ -50,6 +50,7 @@ export interface ReplyOptions {
   replyToMessageId: string;
   replyToChannelId?: string | undefined;
   replyToGuildId?: string | undefined;
+  mentionRepliedUser?: boolean | undefined;
 }
 
 export interface MessageReference {

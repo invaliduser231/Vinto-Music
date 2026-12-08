@@ -1,5 +1,6 @@
 import { parseCommand } from '../utils/commandParser.ts';
 import { escapeMarkdown } from './fluxerMarkdown.ts';
+import { prefersReplyMention } from './replyMentions.ts';
 import { normalizeListenBrainzToken } from '../integrations/listenbrainz/ListenBrainzClient.ts';
 import type { AllowedMentions, MessageLike, MessagePayload, ReplyOptions, TrackLike } from '../types/core.ts';
 
@@ -102,16 +103,17 @@ export function buildCommandReplyOptions(message: MessageLike | null | undefined
 
   if (channelId) options.replyToChannelId = channelId;
   if (guildId) options.replyToGuildId = guildId;
+  if (prefersReplyMention(message)) options.mentionRepliedUser = true;
   return options;
 }
 
-function mergeAllowedMentionsForReply(current: Partial<AllowedMentions> | null | undefined): AllowedMentions {
+function mergeAllowedMentionsForReply(current: Partial<AllowedMentions> | null | undefined, mentionRepliedUser: boolean): AllowedMentions {
   return {
     parse: [],
     users: [],
     roles: [],
     ...(current && typeof current === 'object' ? current : {}),
-    replied_user: false,
+    replied_user: mentionRepliedUser,
   };
 }
 
@@ -131,7 +133,7 @@ export function applyReplyOptionsToPayload(
   const guildId = String(replyOptions?.replyToGuildId ?? '').trim();
   if (channelId && next.message_reference) next.message_reference.channel_id = channelId;
   if (guildId && next.message_reference) next.message_reference.guild_id = guildId;
-  next.allowed_mentions = mergeAllowedMentionsForReply(next.allowed_mentions);
+  next.allowed_mentions = mergeAllowedMentionsForReply(next.allowed_mentions, replyOptions?.mentionRepliedUser === true);
   return next;
 }
 

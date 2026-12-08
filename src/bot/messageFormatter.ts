@@ -178,13 +178,13 @@ function buildReplyMessageReference(replyOptions: ReplyOptions | null | undefine
   return reference;
 }
 
-function mergeAllowedMentions(current: Partial<AllowedMentions> | null | undefined): AllowedMentions {
+function mergeAllowedMentions(current: Partial<AllowedMentions> | null | undefined, mentionRepliedUser: boolean): AllowedMentions {
   return {
     parse: [],
     users: [],
     roles: [],
     ...(current && typeof current === 'object' ? current : {}),
-    replied_user: false,
+    replied_user: mentionRepliedUser,
   };
 }
 
@@ -293,7 +293,7 @@ function createMessagePayload(
   const messageReference = buildReplyMessageReference(replyOptions);
   if (messageReference) {
     payload.message_reference = messageReference;
-    payload.allowed_mentions = mergeAllowedMentions(payload.allowed_mentions);
+    payload.allowed_mentions = mergeAllowedMentions(payload.allowed_mentions, replyOptions?.mentionRepliedUser === true);
   }
 
   return payload;

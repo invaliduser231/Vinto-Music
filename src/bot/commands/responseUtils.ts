@@ -1,10 +1,13 @@
 import type { EmbedAuthor, EmbedField, MessagePayload, MessageReference } from '../../types/core.ts';
 import { buildEmbed, COLORS, renderMinimalEmbedContent, type StatusKind } from '../messageFormatter.ts';
+import { prefersReplyMention } from '../replyMentions.ts';
 
 interface CommandContextLike {
   message?: {
     id?: string;
     message_id?: string;
+    author?: { mention_flags?: unknown } | null;
+    member?: { mention_flags?: unknown } | null;
   } | null;
   channelId?: string | null;
   guildId?: string | null;
@@ -70,7 +73,7 @@ export function withCommandReplyReference(ctx: CommandContextLike, payload: Mess
       users: [],
       roles: [],
       ...(payload?.allowed_mentions ?? {}),
-      replied_user: false,
+      replied_user: prefersReplyMention(ctx.message),
     },
   };
 }
