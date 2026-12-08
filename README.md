@@ -274,7 +274,7 @@ Available when `LIBREFM_ENABLED=1` or `LISTENBRAINZ_ENABLED=1`. Scrobbling follo
 ### Extended Features
 
 - `mood`
-- `musicwebhook`
+- `musicwebhook <set <url>|off|show>` posts track, error, queue and session events to a webhook. A Fluxer webhook URL gets a silent embed from Vinto, any other URL gets JSON with `type`, `guildId`, `voiceChannelId`, `track`, `text` and `timestamp`
 - `queueguard`
 - `template`
 - `charts [24h|week|month|year|all|days] [global]` (alias `top`) shows the top tracks and artists of the community or of all communities

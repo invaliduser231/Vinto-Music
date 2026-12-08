@@ -31,6 +31,7 @@ import { skipChannelActionsWhileTimedOut } from '../bot/services/communicationTi
 import { EarrapeProfileStore } from '../bot/services/earrapeProfileStore.ts';
 import { MonitoringServer } from '../monitoring/server.ts';
 import { DashboardServer } from '../monitoring/dashboardServer.ts';
+import { buildMemberAvatarUrl } from '../dashboard/memberProfile.ts';
 import { initializeSentry } from '../monitoring/sentry.ts';
 import { createErrorChannelReporter } from '../monitoring/errorChannel.ts';
 import { NodeLinkClient } from '../player/musicPlayer/NodeLinkClient.ts';
@@ -662,6 +663,7 @@ export async function startApp() {
     },
     errorReporter,
     botUserId: me?.id ?? null,
+    botAvatarUrl: me?.id ? buildMemberAvatarUrl(me.id, me.avatar ?? null, config.fluxerCdnBase) : null,
     startedAt,
     ...(guildConfigs
       ? { guildConfigs: guildConfigs as unknown as NonNullable<CommandRouterCtorOptions['guildConfigs']> }

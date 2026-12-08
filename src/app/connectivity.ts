@@ -17,7 +17,7 @@ type GatewayPayload = {
 };
 
 type ConnectivityRest = {
-  getCurrentUser: () => Promise<{ username?: string; id?: string } | null>;
+  getCurrentUser: () => Promise<{ username?: string; id?: string; avatar?: string | null } | null>;
   getGatewayBot: () => Promise<GatewayPayload>;
 };
 

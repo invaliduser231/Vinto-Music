@@ -2,7 +2,7 @@ import { ValidationError } from '../core/errors.ts';
 import { createTranslator, DEFAULT_LOCALE, resolveLocale, type Locale } from '../i18n/index.ts';
 import { resolveLimits } from './services/votePerks.ts';
 import { parseCommand } from '../utils/commandParser.ts';
-import { safeFetch } from '../utils/safeHttp.ts';
+import { postWebhookEvent, type WebhookFeedTrack } from './webhookFeed.ts';
 import { findFallbackAutoplayTrack, type AutoplayTrackLike } from './autoplayFallback.ts';
 import { buildEmbed, makeResponder, sourceColor, SUPPRESS_NOTIFICATIONS_FLAG } from './messageFormatter.ts';
 import { escapeMarkdown, maskedLink, subtext } from './fluxerMarkdown.ts';
@@ -21,7 +21,6 @@ import {
   parseMentionCommand,
   parseSearchPickIndex,
   SEND_PERMISSION_PREFLIGHT_BYPASS,
-  summarizeTrack,
 } from './commandRouterUtils.ts';
 import { blockedStageChannel, isStageControlledCommand } from './stageAccess.ts';
 import { NowPlayingThreads } from './nowPlayingThreads.ts';
@@ -273,7 +272,15 @@ type CommandRouterOptions = {
   lastfm?: LastFmBundle | null;
   scrobbleAccounts?: ScrobbleAccountsBundle | null;
   playLog?: PlayLogStore | null;
+  botAvatarUrl?: string | null;
 };
+
+function plainTrackSummary(track: Record<string, unknown> | null | undefined): string {
+  const title = String(track?.title ?? '').trim() || 'Unknown title';
+  const duration = String(track?.duration ?? '').trim() || 'Unknown';
+  const requester = String(track?.requestedBy ?? '').trim();
+  return `${title} (${duration})${requester ? ` by <@${requester}>` : ''}`;
+}
 
 export class CommandRouter {
   config: RouterConfig;
@@ -289,6 +296,7 @@ export class CommandRouter {
   guildStateCache: unknown;
   shardTotals: (() => Promise<ShardTotals | null>) | null;
   botUserId: string | null;
+  botAvatarUrl: string | null;
   startedAt: number | Date | null | undefined;
   metrics: MetricsLike | null;
   errorReporter: ErrorReporterLike | null;
@@ -326,6 +334,7 @@ export class CommandRouter {
     this.guildStateCache = options.guildStateCache ?? null;
     this.shardTotals = options.shardTotals ?? null;
     this.botUserId = options.botUserId ?? null;
+    this.botAvatarUrl = options.botAvatarUrl ?? null;
     this.startedAt = options.startedAt;
     this.metrics = options.metrics ?? null;
     this.errorReporter = options.errorReporter ?? null;
@@ -845,17 +854,22 @@ export class CommandRouter {
         eventT('npthread.name'),
       );
       const published = await this._publishNowPlaying(session, track, targetChannelId, localizedChannelTag, eventT);
+      const nowPlayingText = eventT('events.nowPlaying', { channel: localizedChannelTag, title: escapeMarkdown(String(track.title)), duration: String(track.duration) });
       if (!published) {
         await this._safeReply(
           targetChannelId,
           'info',
-          eventT('events.nowPlaying', { channel: localizedChannelTag, title: escapeMarkdown(String(track.title)), duration: String(track.duration) }),
+          nowPlayingText,
           null,
           null,
           this._eventEmbedOptions(session)
         );
       }
-      await this._emitWebhookEvent(session, 'track_start', `Now playing${voiceChannelTag}: ${summarizeTrack(track)}`);
+      const requester = String(track?.requestedBy ?? '').trim();
+      await this._emitWebhookEvent(session, 'track_start', `Now playing${voiceChannelTag}: ${plainTrackSummary(track)}`, {
+        markdown: requester ? `${nowPlayingText} | <@${requester}>` : nowPlayingText,
+        track,
+      });
     });
 
     this.sessions.on('trackError', async (payload?: SessionEventPayload) => {
@@ -863,15 +877,19 @@ export class CommandRouter {
       const channelId = this._resolveEventChannelId(session);
       if (!channelId) return;
       const eventT = createTranslator(await this._resolveGuildLocale(session?.guildId ?? null));
+      const trackErrorText = eventT('events.trackError', { title: escapeMarkdown(String(track?.title ?? eventT('common.unknown'))), error: escapeMarkdown(String(error?.message ?? eventT('errors.unknown'))) });
       await this._safeReply(
         channelId,
         'error',
-        eventT('events.trackError', { title: escapeMarkdown(String(track?.title ?? eventT('common.unknown'))), error: escapeMarkdown(String(error?.message ?? eventT('errors.unknown'))) }),
+        trackErrorText,
         null,
         null,
         this._eventEmbedOptions(session)
       );
-      await this._emitWebhookEvent(session, 'track_error', `Playback error: ${error?.message ?? 'unknown error'}`);
+      await this._emitWebhookEvent(session, 'track_error', `Playback error: ${error?.message ?? 'unknown error'}`, {
+        markdown: trackErrorText,
+        track: track ?? null,
+      });
     });
 
     this.sessions.on('queueEmpty', async (payload?: SessionEventPayload) => {
@@ -923,15 +941,16 @@ export class CommandRouter {
       const suffix = session.settings?.stayInVoiceEnabled
         ? eventT('events.queueEmptyStay')
         : eventT('events.queueEmptyDisconnect', { seconds: idleSeconds });
+      const queueEmptyText = eventT('events.queueEmpty', { suffix });
       await this._safeReply(
         channelId,
         'info',
-        eventT('events.queueEmpty', { suffix }),
+        queueEmptyText,
         null,
         null,
         this._eventEmbedOptions(session)
       );
-      await this._emitWebhookEvent(session, 'queue_empty', 'Queue is now empty.');
+      await this._emitWebhookEvent(session, 'queue_empty', 'Queue is now empty.', { markdown: queueEmptyText });
     });
 
     this.sessions.on('destroyed', async (payload?: SessionEventPayload) => {
@@ -1332,23 +1351,29 @@ export class CommandRouter {
     return sessionId || String(session?.guildId ?? '').trim();
   }
 
-  async _emitWebhookEvent(session: SessionLookup | null | undefined, type: string, text: string) {
+  async _emitWebhookEvent(
+    session: SessionLookup | null | undefined,
+    type: string,
+    text: string,
+    options: { markdown?: string | null; track?: WebhookFeedTrack | null } = {},
+  ) {
     const guildId = String(session?.guildId ?? '').trim();
     if (!this.library || !guildId) return;
     const cfg = await this.library.getGuildFeatureConfig?.(guildId).catch(() => null);
     const webhookUrl = cfg?.webhookUrl ?? null;
     if (!webhookUrl || !/^https?:\/\//.test(String(webhookUrl))) return;
 
-    const payload = {
-      content: `[music:${type}] ${text}`.slice(0, 1900),
-    };
-
-    await safeFetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(8_000),
-    }).catch(() => null);
+    await postWebhookEvent(String(webhookUrl), {
+      type,
+      guildId,
+      voiceChannelId: String(session?.connection?.channelId ?? '').trim() || null,
+      text,
+      markdown: options.markdown ?? null,
+      track: options.track ?? null,
+    }, {
+      apiBase: typeof this.config.apiBase === 'string' ? this.config.apiBase : null,
+      avatarUrl: this.botAvatarUrl,
+    });
   }
 
   _startBackgroundTasks() {
