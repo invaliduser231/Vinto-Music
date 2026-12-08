@@ -345,6 +345,7 @@ export interface RestAdapterLike {
 export interface VoiceStateStoreLike {
   countUsersInChannel?: (guildId: string, channelId: string, excludedUserIds?: string[]) => number;
   getUsersInChannel?: (guildId: string, channelId: string) => string[];
+  channelBitrate?: (channelId: string | null | undefined) => number | null;
   on?: (event: 'change', listener: (change: VoiceStateChange) => void) => unknown;
 }
 

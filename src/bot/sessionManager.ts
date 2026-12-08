@@ -638,9 +638,12 @@ export class SessionManager extends EventEmitter {
     const initialSettings = settingsFromGuildConfig(this.config, resolvedGuildConfig, voiceProfileSettings);
 
     const connectionLogger = this.logger?.child?.('voice') ?? this.logger ?? null;
+    const voiceMaxBitrate = initialSettings.channelBitrateEnabled === true
+      ? this.voiceStateStore?.channelBitrate?.(voiceChannelId) ?? this.config.voiceMaxBitrate
+      : this.config.voiceMaxBitrate;
     const connectionOptions: ConstructorParameters<typeof VoiceConnection>[2] = {
       ...(connectionLogger ? { logger: connectionLogger } : { logger: null }),
-      ...(this.config.voiceMaxBitrate != null ? { voiceMaxBitrate: this.config.voiceMaxBitrate } : {}),
+      ...(voiceMaxBitrate != null ? { voiceMaxBitrate } : {}),
       ...(this.config.voiceConnectTimeoutMs != null ? { connectTimeoutMs: this.config.voiceConnectTimeoutMs } : {}),
       earrapeProtectionEnabled: Boolean(initialSettings.earrapeProtectionEnabled),
       botUserId: this.botUserId,
