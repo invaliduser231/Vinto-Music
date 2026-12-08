@@ -308,6 +308,113 @@ test('sendFile follows the presigned attachment upload contract', async () => {
   }
 });
 
+test('route 429 waits for the decimal retry_after instead of the rounded Retry-After header', async () => {
+  const originalFetch = global.fetch;
+  let call = 0;
+
+  global.fetch = async () => {
+    call += 1;
+    if (call === 1) {
+      return jsonResponse({
+        code: 'RATE_LIMITED',
+        message: 'slow down',
+        retry_after: 0.05,
+        global: false,
+      }, { status: 429, headers: { 'retry-after': '1' } });
+    }
+    return jsonResponse({ id: '123' }, { status: 200 });
+  };
+
+  try {
+    const rest = new RestClient({
+      token: 'test-token',
+      base: 'https://api.fluxer.app/v1',
+      maxRetries: 2,
+    });
+
+    const startedAt = Date.now();
+    await rest.getCurrentUser();
+    const elapsedMs = Date.now() - startedAt;
+
+    assert.equal(call, 2);
+    assert.ok(elapsedMs < 800, `expected decimal retry_after wait, got ${elapsedMs}ms`);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+function bucketHeaders(remaining: number, limit: number, resetAfter: string) {
+  return {
+    'x-ratelimit-bucket': 'abcdef0123456789',
+    'x-ratelimit-limit': String(limit),
+    'x-ratelimit-remaining': String(remaining),
+    'x-ratelimit-reset-after': resetAfter,
+  };
+}
+
+test('requests on an exhausted route bucket wait for the next slot', async () => {
+  const originalFetch = global.fetch;
+  const sentAt: number[] = [];
+
+  global.fetch = async () => {
+    sentAt.push(Date.now());
+    return new Response(null, { status: 204, headers: bucketHeaders(0, 2, '0.4') });
+  };
+
+  try {
+    const rest = new RestClient({
+      token: 'test-token',
+      base: 'https://api.fluxer.app/v1',
+      maxRetries: 1,
+    });
+
+    await rest.addReactionToMessage('111', '222', 'a');
+    await rest.addReactionToMessage('999', '222', 'a');
+    await rest.addReactionToMessage('111', '333', 'b');
+
+    assert.equal(sentAt.length, 3);
+    assert.ok(sentAt[1]! - sentAt[0]! < 150, 'another channel uses its own bucket');
+    assert.ok(sentAt[2]! - sentAt[0]! >= 180, `expected slot wait, got ${sentAt[2]! - sentAt[0]!}ms`);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('route bucket counts rejected requests and paces concurrent bursts', async () => {
+  const originalFetch = global.fetch;
+  const sentAt: number[] = [];
+  let remaining = 1;
+
+  global.fetch = async () => {
+    sentAt.push(Date.now());
+    if (sentAt.length === 1) {
+      return jsonResponse({ code: 'UNKNOWN_EMOJI', message: 'bad' }, { status: 400, headers: bucketHeaders(1, 3, '0.6') });
+    }
+    remaining = Math.max(0, remaining - 1);
+    return new Response(null, { status: 204, headers: bucketHeaders(remaining, 3, '0.6') });
+  };
+
+  try {
+    const rest = new RestClient({
+      token: 'test-token',
+      base: 'https://api.fluxer.app/v1',
+      maxRetries: 1,
+    });
+
+    await assert.rejects(() => rest.addReactionToMessage('111', '222', 'x'));
+    await Promise.all([
+      rest.addReactionToMessage('111', '222', 'a'),
+      rest.addReactionToMessage('111', '222', 'b'),
+    ]);
+
+    assert.equal(sentAt.length, 3);
+    assert.ok(sentAt[1]! - sentAt[0]! < 150, 'first burst request uses the remaining slot');
+    assert.ok(sentAt[2]! - sentAt[0]! >= 150, `expected the second burst request to wait, got ${sentAt[2]! - sentAt[0]!}ms`);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 
 
 

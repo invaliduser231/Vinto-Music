@@ -205,7 +205,7 @@ Autoplay lives in the command router. Each voice profile can override `autoplayE
 - Only the primary shard asks `GET /users/@me/guilds` for the startup guild count. The weekly recap sweep uses the guilds the gateway reported for its shard.
 - With `npthread` on, the router starts one public thread per session for now playing messages and archives it when the session ends. Without thread permissions it stays in the text channel.
 - `VoiceConnection` rejoins on its own when LiveKit reports an unexpected room disconnect, using exponential backoff and rebuilding the audio track. A deliberate disconnect detaches the listener first, so teardown never triggers a rejoin. Once the attempts are exhausted the session manager destroys the session instead of leaving it stranded.
-- REST requests retry on retryable failures and respect route/global rate limits.
+- REST requests retry on retryable failures and respect route/global rate limits. Route buckets are tracked from the `X-RateLimit-*` headers per bucket and channel or guild, so requests on an exhausted bucket wait for the next slot instead of hitting 429. Message creates retry only with a nonce, which Fluxer deduplicates.
 - Mongo health is tracked with recurring ping checks.
 - Monitoring endpoints:
   - `/healthz`

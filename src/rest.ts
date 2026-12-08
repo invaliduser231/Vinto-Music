@@ -39,6 +39,18 @@ interface RestMetrics {
   restGlobalRateLimitWaitMs?: CounterMetricLike;
 }
 
+interface RateLimitRoute {
+  routeKey: string;
+  majorKey: string;
+}
+
+interface RouteBucketState {
+  limit: number;
+  remaining: number;
+  slotMs: number;
+  updatedAtMs: number;
+}
+
 interface GuildListOptions {
   before?: string;
   after?: string;
@@ -130,11 +142,63 @@ function joinBaseAndPath(base: string, path: string, query?: RestRequestOptions[
 
 function resolveRateLimitDelayMs(response: Response, parsedBody: Dict | null): number | null {
   return (
-    parseRetryAfterMs(response.headers.get('retry-after'))
-    ?? parseRetryAfterMs(parsedBody?.retry_after)
+    parseRetryAfterMs(parsedBody?.retry_after)
+    ?? parseRetryAfterMs(response.headers.get('retry-after'))
     ?? parseRetryAfterMs(response.headers.get('x-ratelimit-reset-after'))
     ?? parseRateLimitResetMs(response.headers.get('x-ratelimit-reset'))
   );
+}
+
+const ROUTE_PARAM_PARENTS = new Set([
+  'attachments',
+  'bans',
+  'channels',
+  'emojis',
+  'guilds',
+  'invites',
+  'members',
+  'messages',
+  'reactions',
+  'roles',
+  'stickers',
+  'users',
+  'voice-states',
+  'webhooks',
+]);
+const MAJOR_ROUTE_PARAM_PARENTS = new Set(['channels', 'guilds', 'webhooks']);
+const MAX_TRACKED_ROUTE_BUCKETS = 2_000;
+
+function resolveRateLimitRoute(method: string, path: string): RateLimitRoute {
+  const segments = String(path ?? '').split('?')[0]!.split('/').filter(Boolean);
+  const routeSegments: string[] = [];
+  const majorSegments: string[] = [];
+  segments.forEach((segment, index) => {
+    const parent = segments[index - 1] ?? '';
+    const grandparent = segments[index - 2] ?? '';
+    const isParam = segment !== '@me' && (ROUTE_PARAM_PARENTS.has(parent) || grandparent === 'reactions');
+    if (isParam && MAJOR_ROUTE_PARAM_PARENTS.has(parent)) {
+      majorSegments.push(`${parent}/${segment}`);
+    }
+    routeSegments.push(isParam ? ':param' : segment);
+  });
+  return {
+    routeKey: `${method} /${routeSegments.join('/')}`,
+    majorKey: majorSegments.join('/'),
+  };
+}
+
+function parseHeaderInteger(value: string | null): number | null {
+  if (value == null || value.trim() === '') return null;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function refillRouteBucket(state: RouteBucketState, nowMs: number): void {
+  if (state.slotMs <= 0 || state.remaining >= state.limit) return;
+  const slots = Math.floor((nowMs - state.updatedAtMs) / state.slotMs);
+  if (slots <= 0) return;
+  state.remaining = Math.min(state.limit, state.remaining + slots);
+  state.updatedAtMs = state.remaining >= state.limit ? nowMs : state.updatedAtMs + (slots * state.slotMs);
 }
 
 function nextDelayMs(attempt: number, baseDelayMs: number): number {
@@ -225,6 +289,8 @@ export class RestClient {
   logger: LoggerLike | undefined;
   metrics: RestMetrics | null;
   globalRateLimitUntilMs: number;
+  routeBucketHashes: Map<string, string>;
+  routeBuckets: Map<string, RouteBucketState>;
 
   constructor(options: RestClientOptions) {
     this.base = options.base;
@@ -235,18 +301,22 @@ export class RestClient {
     this.logger = options.logger ?? undefined;
     this.metrics = options.metrics ?? null;
     this.globalRateLimitUntilMs = 0;
+    this.routeBucketHashes = new Map();
+    this.routeBuckets = new Map();
   }
 
   async request(method: string, path: string, options: RestRequestOptions = {}) {
     const upperMethod = method.toUpperCase();
     const url = joinBaseAndPath(this.base, path, options.query);
     const retryUnsafe = options.retryUnsafe === true;
+    const route = resolveRateLimitRoute(upperMethod, path);
 
     let lastErr: RestError | undefined;
     for (let attempt = 1; attempt <= this.maxRetries; attempt += 1) {
       await this._waitForGlobalRateLimit(upperMethod, path);
+      await this._waitForRouteBucket(route, upperMethod, path);
       try {
-        return await this._requestOnce(upperMethod, path, url, options);
+        return await this._requestOnce(upperMethod, path, url, options, route);
       } catch (err) {
         const restErr = err instanceof RestError
           ? err
@@ -297,7 +367,7 @@ export class RestClient {
     throw lastErr ?? new RestError(`Unhandled REST request error for ${upperMethod} ${path}`);
   }
 
-  async _requestOnce(method: string, path: string, url: string, options: RestRequestOptions) {
+  async _requestOnce(method: string, path: string, url: string, options: RestRequestOptions, route: RateLimitRoute = resolveRateLimitRoute(method, path)) {
     const hasBody = options.body != null;
     const headers: Record<string, string> = {
       Authorization: this.authHeader,
@@ -329,6 +399,8 @@ export class RestClient {
         retryable: true,
       });
     }
+
+    this._updateRouteBucket(route, response.headers);
 
     const parsedBody = await this._parseBody(response);
     const parsedBodyObject = isRecord(parsedBody) ? parsedBody : null;
@@ -385,6 +457,73 @@ export class RestClient {
     });
     this.metrics?.restGlobalRateLimitWaitMs?.inc?.(waitMs, { method, path });
     await sleep(waitMs);
+  }
+
+  _routeBucketKey(route: RateLimitRoute): string | null {
+    const bucketHash = this.routeBucketHashes.get(route.routeKey);
+    if (!bucketHash) return null;
+    return `${bucketHash}:${route.majorKey}`;
+  }
+
+  async _waitForRouteBucket(route: RateLimitRoute, method: string, path: string) {
+    for (;;) {
+      const key = this._routeBucketKey(route);
+      const state = key ? this.routeBuckets.get(key) : undefined;
+      if (!state) return;
+
+      const nowMs = Date.now();
+      refillRouteBucket(state, nowMs);
+      if (state.remaining >= 1 || state.slotMs <= 0) {
+        state.remaining = Math.max(0, state.remaining - 1);
+        return;
+      }
+
+      const waitMs = Math.max(1, Math.ceil(state.updatedAtMs + state.slotMs - nowMs));
+      this.logger?.debug?.('REST route bucket exhausted, delaying request', {
+        method,
+        path,
+        waitMs,
+      });
+      await sleep(waitMs);
+    }
+  }
+
+  _updateRouteBucket(route: RateLimitRoute, headers: Headers) {
+    const bucketHash = headers.get('x-ratelimit-bucket');
+    const limit = parseHeaderInteger(headers.get('x-ratelimit-limit'));
+    const remaining = parseHeaderInteger(headers.get('x-ratelimit-remaining'));
+    const resetAfterMs = parseRetryAfterMs(headers.get('x-ratelimit-reset-after'));
+    if (!bucketHash || limit == null || limit <= 0 || remaining == null || resetAfterMs == null) return;
+
+    this.routeBucketHashes.set(route.routeKey, bucketHash);
+    const key = `${bucketHash}:${route.majorKey}`;
+    const nowMs = Date.now();
+    const existing = this.routeBuckets.get(key);
+    if (existing) refillRouteBucket(existing, nowMs);
+
+    const clampedRemaining = Math.max(0, Math.min(limit, remaining));
+    const slotMs = clampedRemaining < limit
+      ? resetAfterMs / (limit - clampedRemaining)
+      : (existing?.slotMs ?? 0);
+    this.routeBuckets.set(key, {
+      limit,
+      remaining: existing ? Math.min(existing.remaining, clampedRemaining) : clampedRemaining,
+      slotMs,
+      updatedAtMs: nowMs,
+    });
+
+    if (this.routeBuckets.size > MAX_TRACKED_ROUTE_BUCKETS) {
+      this._pruneRouteBuckets(nowMs);
+    }
+  }
+
+  _pruneRouteBuckets(nowMs: number) {
+    for (const [key, state] of this.routeBuckets) {
+      refillRouteBucket(state, nowMs);
+      if (state.remaining >= state.limit || state.slotMs <= 0) {
+        this.routeBuckets.delete(key);
+      }
+    }
   }
 
   async _parseBody(response: Response): Promise<Dict | string | null> {
