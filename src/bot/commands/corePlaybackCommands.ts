@@ -59,7 +59,7 @@ import { detectRadioNowPlaying } from './helpers/radioNowPlaying.ts';
 import { ensurePermissionCheck } from '../permissions/require.ts';
 import type { CommandRegistry } from '../commandRegistry.ts';
 import { clearAutoPause } from '../sessionManager/autoPause.ts';
-import { collectPlayableAttachmentUrls } from './helpers/attachments.ts';
+import { resolvePlayAttachmentQuery } from './helpers/attachments.ts';
 import type { EmbedField, MessagePayload } from '../../types/core.ts';
 import type { CommandContextLike, SessionLike, TrackDataLike } from './helpers/types.ts';
 import { buildCommandUsage, buildHelpPayload } from './helpers/formatting.ts';
@@ -913,29 +913,35 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
       ensureGuild(ctx);
 
       const { channelId: explicitChannelId, rest } = parseVoiceChannelArgument(ctx.args);
-      const rawQuery = rest.join(' ').trim() || collectPlayableAttachmentUrls(ctx.message).join(' ');
+      const typedQuery = rest.join(' ').trim();
+      const attachmentQuery = typedQuery ? null : resolvePlayAttachmentQuery(ctx.message);
+      const attachmentTracks = attachmentQuery?.tracks ?? [];
+      const rawQuery = typedQuery || attachmentQuery?.url || attachmentTracks.map((track) => track.url).join(' ');
       if (!rawQuery) {
         throw new ValidationError(ctx.t('play.usage', { prefix: ctx.prefix }));
       }
       enforcePlayCooldown(ctx);
-      const multiUrlQuery = splitMultiUrlQuery(rawQuery);
-      const query = multiUrlQuery?.[0] ?? rawQuery;
+      const multiUrlQuery = attachmentTracks.length ? null : splitMultiUrlQuery(rawQuery);
+      const query = attachmentTracks[0]?.url ?? multiUrlQuery?.[0] ?? rawQuery;
+      const queryLabel = attachmentTracks[0]?.title ?? query;
       const extraQueryUrls = multiUrlQuery ? multiUrlQuery.slice(1) : [];
 
       await ctx.withGuildOpLock('play', async () => {
-        const progress = await createProgressReporter(ctx, `Looking up: **${query}**`, null, null, { replyReference: true });
+        const progress = await createProgressReporter(ctx, `Looking up: **${queryLabel}**`, null, null, { replyReference: true });
         await ctx.safeTyping();
         const preparedSession = await prepareSessionConnection(ctx, explicitChannelId, { bindTextChannel: true });
-        const shouldLoadPlaylistInBackground = isLikelyPlaylistLoad(query);
+        const shouldLoadPlaylistInBackground = !attachmentTracks.length && isLikelyPlaylistLoad(query);
         const nodeLinkStreaming = preparedSession.session.player.isNodeLinkStreamingEnabled?.() ?? false;
-        const directYouTubeTrack = (shouldLoadPlaylistInBackground || nodeLinkStreaming)
+        const directYouTubeTrack = (attachmentTracks.length || shouldLoadPlaylistInBackground || nodeLinkStreaming)
           ? null
           : buildDeferredDirectYouTubeTrack(query, ctx.authorId);
         const connectPromise = connectPreparedSession(ctx, preparedSession);
         const directTrackHydrationPromise = directYouTubeTrack
           ? (preparedSession.session.player.hydrateTrackMetadata?.(directYouTubeTrack, { requestedBy: ctx.authorId }).catch(() => null) ?? Promise.resolve(null))
           : null;
-        const previewPromise = directYouTubeTrack
+        const previewPromise = attachmentTracks.length
+          ? Promise.resolve(attachmentTracks)
+          : directYouTubeTrack
           ? Promise.race<TrackDataLike | null>([
               directTrackHydrationPromise ?? Promise.resolve(null),
               (async () => {
