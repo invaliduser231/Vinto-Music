@@ -244,6 +244,13 @@ function isKnownNonRetryableServerError(body: Dict | null): boolean {
   );
 }
 
+function isEmbedValidationError(error: RestError): boolean {
+  if (error.status !== 400 || !isRecord(error.details)) return false;
+  if (String(error.details.code ?? '').toUpperCase() !== 'INVALID_FORM_BODY') return false;
+  const errors = Array.isArray(error.details.errors) ? error.details.errors : [];
+  return errors.some((entry) => isRecord(entry) && typeof entry.path === 'string' && entry.path.startsWith('embeds'));
+}
+
 function buildMessageNonce() {
   return `${Date.now()}${Math.floor(Math.random() * 100_000)}`;
 }
@@ -668,8 +675,8 @@ export class RestClient {
     } catch (err) {
       if (
         err instanceof RestError &&
-        err.status === 400 &&
-        Array.isArray(body.embeds)
+        Array.isArray(body.embeds) &&
+        isEmbedValidationError(err)
       ) {
         this.logger?.warn?.('Embed payload rejected by API, falling back to plain content', {
           channelId,

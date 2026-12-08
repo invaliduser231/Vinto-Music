@@ -173,6 +173,71 @@ test('sendMessage keeps a caller nonce and does not retry 4xx errors', async () 
   }
 });
 
+test('sendMessage falls back to plain content only for embed validation errors', async () => {
+  const originalFetch = global.fetch;
+  const bodies: Array<Record<string, unknown>> = [];
+
+  global.fetch = async (_url, init) => {
+    bodies.push(JSON.parse(String(init?.body)));
+    if (bodies.length === 1) {
+      return jsonResponse({
+        code: 'INVALID_FORM_BODY',
+        message: 'Invalid form body.',
+        errors: [{ path: 'embeds.0.title', code: 'BASE_TYPE_MAX_LENGTH', message: 'too long' }],
+      }, { status: 400 });
+    }
+    return jsonResponse({ id: 'message-1' }, { status: 200 });
+  };
+
+  try {
+    const rest = new RestClient({
+      token: 'test-token',
+      base: 'https://api.fluxer.app/v1',
+      maxRetries: 1,
+    });
+
+    await rest.sendMessage('channel-1', { embeds: [{ color: 1, timestamp: '2026-01-01T00:00:00.000Z', description: 'Now playing' }] });
+    assert.equal(bodies.length, 2);
+    assert.equal(bodies[1]!.content, 'Now playing');
+    assert.equal(bodies[1]!.embeds, undefined);
+    assert.equal(bodies[1]!.nonce, bodies[0]!.nonce);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('sendMessage does not resend embeds as plain text for other 400 errors', async () => {
+  const originalFetch = global.fetch;
+  const responses = [
+    { code: 'INVALID_FORM_BODY', message: 'Invalid form body.', errors: [{ path: 'message_reference', code: 'UNKNOWN_MESSAGE', message: 'missing' }] },
+    { code: 'MAX_EMOJIS', message: 'nope' },
+  ];
+
+  for (const responseBody of responses) {
+    let call = 0;
+    global.fetch = async () => {
+      call += 1;
+      return jsonResponse(responseBody, { status: 400 });
+    };
+
+    try {
+      const rest = new RestClient({
+        token: 'test-token',
+        base: 'https://api.fluxer.app/v1',
+        maxRetries: 3,
+      });
+
+      await assert.rejects(
+        () => rest.sendMessage('channel-1', { embeds: [{ color: 1, timestamp: '2026-01-01T00:00:00.000Z', description: 'Now playing' }] }),
+        (error) => error instanceof RestError && error.status === 400
+      );
+      assert.equal(call, 1);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  }
+});
+
 test('getGuild does not retry known disabled_operations validation 500 responses', async () => {
   const originalFetch = global.fetch;
   let call = 0;
