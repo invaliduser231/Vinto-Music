@@ -178,6 +178,7 @@ export interface VoiceConnectionLike {
   waitForPlaybackDrain?: (timeoutMs?: number) => Promise<void>;
   pauseAudio?: () => unknown;
   resumeAudio?: () => unknown;
+  setSelfMute?: (muted: boolean) => void;
   setEarrapeProtectionEnabled?: (enabled: unknown) => void;
   setBotUserId?: (botUserId: unknown) => void;
   setEarrapeDetectionHandler?: (handler: ((event: unknown) => Promise<unknown> | unknown) | null | undefined) => void;
@@ -271,7 +272,7 @@ export interface SessionManagerConfigLike extends Partial<AppConfig> {
 
 export interface SessionManagerOptions {
   gateway: {
-    joinVoice: (guildId: string, channelId: string, options?: { selfDeaf?: boolean; connectionId?: string | null }) => void;
+    joinVoice: (guildId: string, channelId: string, options?: { selfDeaf?: boolean; selfMute?: boolean; connectionId?: string | null }) => void;
     leaveVoice: (guildId: string, connectionId?: string | null) => void;
     on: (event: string, listener: BivariantCallback<[VoiceServerUpdate], void>) => void;
     off: (event: string, listener: BivariantCallback<[VoiceServerUpdate], void>) => void;

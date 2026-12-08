@@ -30,6 +30,8 @@ const MAX_HEARTBEAT_INTERVAL_MS = 60_000;
 const SEQUENCE_ACK_HEARTBEAT_INTERVAL_MS = 750;
 const MAX_MISSED_HEARTBEAT_ACKS = 2;
 const MAX_TRACKED_FOREIGN_GUILDS = 1_000;
+export const VOICE_STATE_UPDATES_PER_WINDOW = 2;
+export const VOICE_STATE_UPDATE_WINDOW_MS = 1_050;
 
 type GatewayOptions = {
   url: string;
@@ -176,6 +178,9 @@ export class Gateway extends EventEmitter {
   degradedGuildIds: Set<string>;
   identifyNotBefore: number;
   stageAudienceSubscriptions: Map<string, string>;
+  voiceStateSentAt: number[];
+  pendingVoiceStateUpdates: Map<string, Record<string, unknown>>;
+  voiceStateFlushHandle: TimerHandle;
   constructor(options: GatewayOptions) {
     super();
 
@@ -192,6 +197,9 @@ export class Gateway extends EventEmitter {
     this.degradedGuildIds = new Set();
     this.identifyNotBefore = 0;
     this.stageAudienceSubscriptions = new Map();
+    this.voiceStateSentAt = [];
+    this.pendingVoiceStateUpdates = new Map();
+    this.voiceStateFlushHandle = null;
 
     this.reconnectBaseDelayMs = options.reconnectBaseDelayMs ?? 1_000;
     this.reconnectMaxDelayMs = options.reconnectMaxDelayMs ?? 30_000;
@@ -279,25 +287,77 @@ export class Gateway extends EventEmitter {
     this.ws = null;
   }
 
-  joinVoice(guildId: string, channelId: string, options: { selfDeaf?: boolean; connectionId?: string | null } = {}) {
+  joinVoice(
+    guildId: string,
+    channelId: string,
+    options: { selfDeaf?: boolean; selfMute?: boolean; connectionId?: string | null } = {},
+  ) {
     const selfDeaf = options.selfDeaf !== false;
-    return this._send(Op.VOICE_STATE_UPDATE, {
+    const payload = {
       guild_id: guildId,
       channel_id: channelId,
       ...(options.connectionId ? { connection_id: options.connectionId } : {}),
-      self_mute: false,
+      self_mute: options.selfMute === true,
       self_deaf: selfDeaf,
-    });
+    };
+    if (!options.connectionId) return this._sendVoiceState(payload);
+    return this._queueVoiceStateUpdate(`${guildId}:${options.connectionId}`, payload);
   }
 
   leaveVoice(guildId: string, connectionId: string | null = null) {
-    return this._send(Op.VOICE_STATE_UPDATE, {
+    if (connectionId) this.pendingVoiceStateUpdates.delete(`${guildId}:${connectionId}`);
+    return this._sendVoiceState({
       guild_id: guildId,
       channel_id: null,
       ...(connectionId ? { connection_id: connectionId } : {}),
       self_mute: false,
       self_deaf: false,
     });
+  }
+
+  _sendVoiceState(payload: Record<string, unknown>): boolean {
+    const sent = this._send(Op.VOICE_STATE_UPDATE, payload);
+    if (sent) this.voiceStateSentAt.push(Date.now());
+    return sent;
+  }
+
+  _voiceStateSlotDelayMs(now: number = Date.now()): number {
+    this.voiceStateSentAt = this.voiceStateSentAt.filter((at) => now - at < VOICE_STATE_UPDATE_WINDOW_MS);
+    if (this.voiceStateSentAt.length < VOICE_STATE_UPDATES_PER_WINDOW) return 0;
+    const oldest = this.voiceStateSentAt[this.voiceStateSentAt.length - VOICE_STATE_UPDATES_PER_WINDOW] ?? now;
+    return Math.max(1, oldest + VOICE_STATE_UPDATE_WINDOW_MS - now);
+  }
+
+  _queueVoiceStateUpdate(key: string, payload: Record<string, unknown>): boolean {
+    if (!this.pendingVoiceStateUpdates.size && this._voiceStateSlotDelayMs() === 0) {
+      return this._sendVoiceState(payload);
+    }
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    this.pendingVoiceStateUpdates.delete(key);
+    this.pendingVoiceStateUpdates.set(key, payload);
+    this._scheduleVoiceStateFlush();
+    return true;
+  }
+
+  _scheduleVoiceStateFlush() {
+    if (this.voiceStateFlushHandle || !this.pendingVoiceStateUpdates.size) return;
+    this.voiceStateFlushHandle = setTimeout(() => {
+      this.voiceStateFlushHandle = null;
+      this._flushVoiceStateUpdates();
+    }, this._voiceStateSlotDelayMs());
+    this.voiceStateFlushHandle.unref?.();
+  }
+
+  _flushVoiceStateUpdates() {
+    while (this.pendingVoiceStateUpdates.size) {
+      if (this._voiceStateSlotDelayMs() > 0) {
+        this._scheduleVoiceStateFlush();
+        return;
+      }
+      const [key, payload] = this.pendingVoiceStateUpdates.entries().next().value as [string, Record<string, unknown>];
+      this.pendingVoiceStateUpdates.delete(key);
+      this._sendVoiceState(payload);
+    }
   }
 
   describeConnectionState() {
@@ -797,6 +857,13 @@ export class Gateway extends EventEmitter {
   }
 
   _clearTimers() {
+    if (this.voiceStateFlushHandle) {
+      clearTimeout(this.voiceStateFlushHandle);
+      this.voiceStateFlushHandle = null;
+    }
+    this.pendingVoiceStateUpdates.clear();
+    this.voiceStateSentAt = [];
+
     if (this.heartbeatStartTimeoutHandle) {
       clearTimeout(this.heartbeatStartTimeoutHandle);
       this.heartbeatStartTimeoutHandle = null;

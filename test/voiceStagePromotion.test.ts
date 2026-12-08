@@ -148,7 +148,7 @@ test('after connecting the bot unmutes itself, which a stage promotion leaves mu
   await connection._connect('stage-1');
 
   assert.equal(joins.length, 2);
-  assert.deepEqual(joins[1], { channelId: 'stage-1', options: { selfDeaf: true, connectionId: 'conn-1' } });
+  assert.deepEqual(joins[1], { channelId: 'stage-1', options: { selfDeaf: true, selfMute: false, connectionId: 'conn-1' } });
 });
 
 test('after a promotion a grant that arrives a moment later is still used', async () => {

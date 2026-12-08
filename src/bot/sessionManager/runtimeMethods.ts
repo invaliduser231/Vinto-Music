@@ -601,6 +601,7 @@ export const runtimeMethods: RuntimeMethods & ThisType<SessionManager> = {
     if (session.settings.stayInVoiceEnabled) {
       session.idleTimeoutIgnoreListeners = false;
       this._clearIdleTimer(session);
+      if (!session.player?.playing && !session.player?.currentTrack) session.connection.setSelfMute?.(true);
       return;
     }
 

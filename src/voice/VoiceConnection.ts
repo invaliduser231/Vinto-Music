@@ -86,6 +86,7 @@ const GATEWAY_RECOVERY_SETTLE_MIN_MS = 3_000;
 const GATEWAY_RECOVERY_SETTLE_MAX_MS = 15_000;
 const PLAYBACK_DRAIN_MAX_WAIT_MS = 3_000;
 const PLAYBACK_DRAIN_POLL_MS = 20;
+const SELF_MUTE_SETTLE_MS = 400;
 
 export { toVoiceRoomUrl, FRAME_DURATION_MS };
 export { VoiceJoinRefusedError, isVoiceJoinRefusal } from './voiceJoin.ts';
@@ -133,7 +134,7 @@ type GatewayLike = {
   joinVoice: (
     guildId: string,
     channelId: string,
-    options?: { selfDeaf?: boolean; connectionId?: string | null },
+    options?: { selfDeaf?: boolean; selfMute?: boolean; connectionId?: string | null },
   ) => boolean | void;
   leaveVoice: (guildId: string, connectionId?: string | null) => boolean | void;
   describeConnectionState?: () => GatewayConnectionState;
@@ -166,6 +167,9 @@ export class VoiceConnection {
   currentAudioStream: PcmReadableLike | null;
   audioPumpToken: number;
   playbackPaused: boolean;
+  selfMuted: boolean;
+  _sentSelfMute: boolean;
+  _selfMuteTimer: ReturnType<typeof setTimeout> | null;
   pauseWaiters: Array<() => void>;
   _transportStatsState: { bytesSent: number; tsMs: number } | null;
   _pumpStats: PumpStats;
@@ -218,6 +222,9 @@ export class VoiceConnection {
     this.currentAudioStream = null;
     this.audioPumpToken = 0;
     this.playbackPaused = false;
+    this.selfMuted = false;
+    this._sentSelfMute = false;
+    this._selfMuteTimer = null;
     this.pauseWaiters = [];
     this._transportStatsState = null;
     this._pumpStats = this._createPumpStats();
@@ -434,6 +441,9 @@ export class VoiceConnection {
 
     this._needsVoiceStateReset = true;
     this._audioFeaturesLogged = false;
+    this._clearSelfMuteTimer();
+    this.selfMuted = false;
+    this._sentSelfMute = false;
     let update: VoiceServerUpdate;
     try {
       update = await withVoiceJoinSlot(this.gateway, () => this._sendJoinAndWait(channelId));
@@ -530,6 +540,7 @@ export class VoiceConnection {
 
   async disconnect() {
     this._cancelAutoReconnect();
+    this._clearSelfMuteTimer();
     this._stopAudioPump();
     this._stopRemoteAudioMonitoring();
     this._releaseGatewayVoiceState();
@@ -929,13 +940,34 @@ export class VoiceConnection {
     internalRoom.ffiHandle = undefined;
   }
 
+  setSelfMute(muted: boolean) {
+    const next = muted === true;
+    if (this.selfMuted === next) return;
+    this.selfMuted = next;
+    this._clearSelfMuteTimer();
+    this._selfMuteTimer = setTimeout(() => {
+      this._selfMuteTimer = null;
+      if (this._sentSelfMute !== this.selfMuted) this._syncVoiceDeafState();
+    }, SELF_MUTE_SETTLE_MS);
+    this._selfMuteTimer.unref?.();
+  }
+
+  _clearSelfMuteTimer() {
+    if (!this._selfMuteTimer) return;
+    clearTimeout(this._selfMuteTimer);
+    this._selfMuteTimer = null;
+  }
+
   _syncVoiceDeafState() {
     if (!this.connected || !this.channelId || !this.connectionId) return;
     try {
-      this.gateway.joinVoice(this.guildId, this.channelId, {
+      const selfMute = this.selfMuted;
+      const sent = this.gateway.joinVoice(this.guildId, this.channelId, {
         selfDeaf: !this.earrapeProtectionEnabled,
+        selfMute,
         connectionId: this.connectionId,
       });
+      if (sent !== false) this._sentSelfMute = selfMute;
     } catch (err) {
       this.logger?.debug?.('Failed to synchronize voice deaf state', {
         guildId: this.guildId,
@@ -1137,6 +1169,7 @@ export class VoiceConnection {
     }
 
     this._stopAudioPump();
+    this.setSelfMute(false);
     this.currentAudioStream = pcmStream;
     this._pumpStats = this._createPumpStats();
     this._pumpStats.startedAtMs = Date.now();
@@ -1411,6 +1444,7 @@ export class VoiceConnection {
   pauseAudio() {
     if (this.playbackPaused) return false;
     this.playbackPaused = true;
+    this.setSelfMute(true);
     return true;
   }
 
@@ -1418,6 +1452,7 @@ export class VoiceConnection {
     if (!this.playbackPaused) return false;
     this.playbackPaused = false;
     this._flushPauseWaiters();
+    this.setSelfMute(false);
     return true;
   }
 
