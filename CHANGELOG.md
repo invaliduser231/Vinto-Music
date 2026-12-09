@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.21.2] - 2026-12-09
+
+- Fixes:
+  - a join is retried when the voice server never confirms the audio track instead of failing the command
+- Tests: retry on unconfirmed track publication
+
 ## [0.21.1] - 2026-12-09
 
 - Fixes:
