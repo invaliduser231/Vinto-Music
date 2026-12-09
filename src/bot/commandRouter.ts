@@ -956,7 +956,7 @@ export class CommandRouter {
         if (autoplayChannelId) {
           const autoplayT = createTranslator(await this._resolveGuildLocale(session?.guildId ?? null));
           await this._safeReply(
-            autoplayChannelId,
+            this.nowPlayingThreads.current(this._nowPlayingKey(session), autoplayChannelId),
             'info',
             autoplayT('autoplay.queued', { track: escapeMarkdown(autoplayedTitle) }),
             null,

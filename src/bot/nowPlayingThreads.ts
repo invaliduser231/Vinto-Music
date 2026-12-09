@@ -61,6 +61,11 @@ export class NowPlayingThreads {
     }
   }
 
+  current(key: string, parentId: string): string {
+    const existing = this.threads.get(key);
+    return existing?.parentId === parentId ? existing.threadId : parentId;
+  }
+
   async close(key: string): Promise<void> {
     const entry = this.threads.get(key);
     this.threads.delete(key);
