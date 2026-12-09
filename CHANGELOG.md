@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.21.1] - 2026-12-09
+
+- Fixes:
+  - a stage Vinto started keeps getting the current song as topic after `stop` and a new `play`
+  - autoplay notices go to the now playing thread instead of the text channel
+- Tests: stage topic after a new session, stage taken over while Vinto was away, autoplay notices in the thread
+
 ## [0.21.0] - 2026-12-09
 
 - Design:
