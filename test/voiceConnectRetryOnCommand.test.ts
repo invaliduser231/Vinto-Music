@@ -51,6 +51,11 @@ test('a transient voice timeout is classified as retryable', () => {
   assert.equal(isRetryableVoiceConnectFailure(null), false);
 });
 
+test('a voice server that never confirms the audio track is retried', () => {
+  const error = new Error('room error engine: internal error: track publication timed out, no response received from the server');
+  assert.equal(isRetryableVoiceConnectFailure(error), true);
+});
+
 test('a command retries the join instead of giving up after one try', async () => {
   const { ctx } = makeCtx();
   const { session, attemptCount } = makeSession(2);

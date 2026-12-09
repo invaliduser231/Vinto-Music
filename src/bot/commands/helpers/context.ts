@@ -213,7 +213,8 @@ export function isRetryableVoiceConnectFailure(error: unknown): boolean {
   const message = String((error as { message?: unknown } | null | undefined)?.message ?? '')
     .toLowerCase();
   return message.includes('timeout waiting for voice_server_update')
-    || message.includes('gateway socket is not open');
+    || message.includes('gateway socket is not open')
+    || message.includes('track publication timed out');
 }
 
 async function connectWithRetry(
