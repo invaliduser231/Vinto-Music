@@ -62,6 +62,7 @@ export class StageRadioService {
   initialTopic: StageRadioServiceOptions['initialTopic'];
   topicIntervalMs: number;
   stages: Map<string, RadioStage>;
+  owned: Map<string, string>;
 
   constructor(options: StageRadioServiceOptions) {
     this.rest = options.rest;
@@ -71,15 +72,16 @@ export class StageRadioService {
     this.initialTopic = options.initialTopic;
     this.topicIntervalMs = options.topicIntervalMs ?? TOPIC_INTERVAL_MS;
     this.stages = new Map();
+    this.owned = new Map();
   }
 
   register(gateway: GatewayLike): void {
     gateway.on('STAGE_INSTANCE_UPDATE', (payload) => this.handleInstanceUpdate(payload));
-    gateway.on('STAGE_INSTANCE_DELETE', (payload) => this.forget(String(payload?.guild_id ?? ''), String(payload?.channel_id ?? '')));
+    gateway.on('STAGE_INSTANCE_DELETE', (payload) => this.release(String(payload?.guild_id ?? ''), String(payload?.channel_id ?? '')));
   }
 
   startedByVinto(guildId: string, channelId: string): boolean {
-    return this.stages.has(keyOf(guildId, channelId));
+    return this.owned.has(keyOf(guildId, channelId));
   }
 
   async ensureLive(guildId: string, channelId: string): Promise<boolean> {
@@ -87,11 +89,15 @@ export class StageRadioService {
     if (!(await this.isEnabled(guildId).catch(() => false))) return false;
     if ((await this.canModerate(guildId, channelId).catch(() => null)) !== true) return false;
 
+    let existing: unknown = null;
     try {
-      await this.rest.getStageInstance(channelId);
-      return false;
+      existing = await this.rest.getStageInstance(channelId);
     } catch (err: unknown) {
       if (errorDetails(err).status !== 404) return false;
+    }
+    if (existing) {
+      await this._adopt(guildId, channelId, existing);
+      return false;
     }
 
     const topic = stageTopicFor(await this.initialTopic(guildId, channelId).catch(() => null)) ?? 'Vinto';
@@ -103,8 +109,22 @@ export class StageRadioService {
     }
 
     this.stages.set(keyOf(guildId, channelId), { topic, lastSetAt: Date.now(), pending: null, timer: null });
+    this.owned.set(keyOf(guildId, channelId), topic);
     this.logger?.info?.('Started stage', { guildId, channelId });
     return true;
+  }
+
+  async _adopt(guildId: string, channelId: string, instance: unknown): Promise<void> {
+    const key = keyOf(guildId, channelId);
+    const owned = this.owned.get(key);
+    if (owned == null || this.stages.has(key)) return;
+    const current = (instance as { topic?: unknown } | null)?.topic;
+    if (current != null && String(current) !== owned) {
+      this.owned.delete(key);
+      return;
+    }
+    this.stages.set(key, { topic: owned, lastSetAt: 0, pending: null, timer: null });
+    this.updateTopic(guildId, channelId, await this.initialTopic(guildId, channelId).catch(() => null));
   }
 
   updateTopic(guildId: string, channelId: string, title: unknown): void {
@@ -133,23 +153,29 @@ export class StageRadioService {
 
     stage.topic = topic;
     stage.lastSetAt = Date.now();
+    this.owned.set(key, topic);
     try {
       await this.rest.modifyStageInstance(channelId, { topic });
     } catch (err: unknown) {
       const { status, code } = errorDetails(err);
       this.logger?.info?.('Could not update stage topic', { guildId, channelId, error: code ?? String(err) });
-      if (status === 403 || status === 404) this.forget(guildId, channelId);
+      if (status === 403 || status === 404) this.release(guildId, channelId);
     }
   }
 
   handleInstanceUpdate(payload: StageInstancePayload): void {
     const guildId = String(payload?.guild_id ?? '').trim();
     const channelId = String(payload?.channel_id ?? '').trim();
-    const stage = this.stages.get(keyOf(guildId, channelId));
-    if (!stage || payload?.topic == null) return;
-    if (String(payload.topic) === stage.topic) return;
+    const owned = this.owned.get(keyOf(guildId, channelId));
+    if (owned == null || payload?.topic == null) return;
+    if (String(payload.topic) === owned) return;
     this.logger?.info?.('Stage topic changed by someone else, leaving it alone', { guildId, channelId });
+    this.release(guildId, channelId);
+  }
+
+  release(guildId: string, channelId: string): void {
     this.forget(guildId, channelId);
+    this.owned.delete(keyOf(guildId, channelId));
   }
 
   forget(guildId: string, channelId: string): void {

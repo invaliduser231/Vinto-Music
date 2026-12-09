@@ -179,6 +179,61 @@ test('a topic set by a moderator stops the automatic topic', async () => {
   assert.equal(rest.calls.some((call) => call.method === 'modify'), false);
 });
 
+function liveStageRest() {
+  const calls: Array<{ method: string; body?: unknown }> = [];
+  let instance: { topic: string } | null = null;
+  return {
+    calls,
+    async getStageInstance() {
+      calls.push({ method: 'get' });
+      if (instance) return instance;
+      throw Object.assign(new Error('not found'), { status: 404, code: 'UNKNOWN_STAGE_INSTANCE' });
+    },
+    async createStageInstance(body: { channel_id: string; topic: string }) {
+      calls.push({ method: 'create', body });
+      instance = { topic: body.topic };
+      return instance;
+    },
+    async modifyStageInstance(_channelId: string, body: { topic: string }) {
+      calls.push({ method: 'modify', body });
+      instance = { topic: body.topic };
+      return instance;
+    },
+  };
+}
+
+test('vinto keeps naming its own stage after the session ends and a new one starts', async () => {
+  const rest = liveStageRest();
+  let title = 'Basket Case';
+  const service = radio(rest, { initialTopic: async () => title });
+  assert.equal(await service.ensureLive('g1', 'stage'), true);
+
+  service.forget('g1', 'stage');
+  title = 'Panama';
+  assert.equal(await service.ensureLive('g1', 'stage'), false);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(rest.calls.at(-1), { method: 'modify', body: { topic: 'Panama' } });
+
+  service.updateTopic('g1', 'stage', 'Mogli');
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(rest.calls.at(-1), { method: 'modify', body: { topic: 'Mogli' } });
+});
+
+test('a stage taken over while vinto was away is left alone', async () => {
+  const rest = liveStageRest();
+  const service = radio(rest);
+  await service.ensureLive('g1', 'stage');
+  service.forget('g1', 'stage');
+  service.handleInstanceUpdate({ guild_id: 'g1', channel_id: 'stage', topic: 'Q&A with the team' });
+  await rest.modifyStageInstance('stage', { topic: 'Q&A with the team' });
+
+  assert.equal(await service.ensureLive('g1', 'stage'), false);
+  service.updateTopic('g1', 'stage', 'Next Song');
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(rest.calls.filter((call) => call.method === 'modify').length, 1);
+  assert.equal(service.startedByVinto('g1', 'stage'), false);
+});
+
 test('topics are trimmed to the stage limit', () => {
   assert.equal(stageTopicFor('  a   b '), 'a b');
   assert.equal(stageTopicFor('x'.repeat(200))?.length, 120);
