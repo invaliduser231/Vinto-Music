@@ -80,6 +80,8 @@ export interface HttpAudioProbeResult {
   durationSec: number | null;
   title: string | null;
   artist: string | null;
+  stationName: string | null;
+  hasAudio: boolean;
 }
 
 export interface InitialPlaybackChunkTrack {
@@ -963,10 +965,9 @@ export const pipelineMethods: PipelineMethodMembers & ThisType<MusicPlayer> = {
       ? this.ffmpegBin.replace(/ffmpeg(?:\.exe)?$/i, (match: string) => match.toLowerCase().endsWith('.exe') ? 'ffprobe.exe' : 'ffprobe')
       : 'ffprobe';
     const args = [
-      '-nostdin',
       '-user_agent', HTTP_STREAM_USER_AGENT,
       '-v', 'error',
-      '-show_entries', 'format=duration:stream=duration:format_tags=title,artist:stream_tags=title,artist',
+      '-show_entries', 'format=duration:format_tags:stream=duration,codec_type:stream_tags=title,artist',
       '-of', 'json',
       url,
     ];
@@ -1005,6 +1006,8 @@ export const pipelineMethods: PipelineMethodMembers & ThisType<MusicPlayer> = {
       durationSec,
       title: String(readField(formatTags, 'title') ?? readField(firstStreamTags, 'title') ?? '').trim() || null,
       artist: String(readField(formatTags, 'artist') ?? readField(firstStreamTags, 'artist') ?? '').trim() || null,
+      stationName: String(readField(formatTags, 'icy-name') ?? readField(formatTags, 'ice-name') ?? '').trim() || null,
+      hasAudio: streamList.some((stream) => readField(stream, 'codec_type') === 'audio'),
     };
   },
 

@@ -1,6 +1,7 @@
 import playdl from 'play-dl';
 import { ValidationError } from '../../core/errors.ts';
 import { safeFetch } from '../../utils/safeHttp.ts';
+import { readField } from '../../utils/unknownData.ts';
 import { pickBestMirrorCandidate } from './mirrorMatch.ts';
 import type { MirrorReference } from './mirrorMatch.ts';
 import type { MusicPlayer } from '../MusicPlayer.ts';
@@ -70,6 +71,7 @@ const ISRC_LOOKUP_MISS_LIMIT = 5;
 const SHORT_URL_CACHE_TTL_MS = 10 * 60 * 1000;
 const SHORT_URL_HEAD_TIMEOUT_MS = 2_500;
 const SHORT_URL_GET_TIMEOUT_MS = 4_000;
+const RADIO_FFPROBE_TIMEOUT_MS = 10_000;
 
 function normalizeHost(value: unknown) {
   return String(value ?? '').trim().toLowerCase();
@@ -231,6 +233,39 @@ function isKnownProviderUrl(url: string) {
     || isAppleMusicUrl(url)
     || isAudiusUrl(url)
   );
+}
+
+function isHttpParserFailure(err: unknown) {
+  let current: unknown = err;
+  for (let depth = 0; current && depth < 3; depth += 1) {
+    const name = String(readField(current, 'name') ?? '');
+    const code = String(readField(current, 'code') ?? '');
+    const message = String(readField(current, 'message') ?? '');
+    if (name === 'HTTPParserError' || code.startsWith('HPE_') || message.includes('does not match the HTTP/1.1 protocol')) {
+      return true;
+    }
+    current = readField(current, 'cause');
+  }
+  return false;
+}
+
+async function resolveRadioStreamWithFfprobe(runtime: UrlResolverRuntime, url: string, requestedBy: string | null) {
+  const probe = await runtime._probeHttpAudioTrack(url, RADIO_FFPROBE_TIMEOUT_MS).catch(() => null);
+  const isLive = Boolean(probe?.stationName) || Boolean(probe?.hasAudio && probe.durationSec === null);
+  if (!probe || !isLive) {
+    runtime.logger?.debug?.('ffprobe did not find a live stream behind an unparseable HTTP response', { url });
+    return null;
+  }
+
+  runtime.logger?.info?.('Classified radio stream with ffprobe because the HTTP client rejected the response', { url });
+  return runtime._buildTrack({
+    title: probe.stationName ?? buildRadioTitle(url, null),
+    url,
+    duration: 'Live',
+    requestedBy,
+    source: 'radio-stream',
+    isLive: true,
+  });
 }
 
 function shouldFallbackToLiveRadioUnknownUrl(url: string) {
@@ -525,7 +560,7 @@ export const urlResolverMethods: UrlResolverMethods & ThisType<UrlResolverRuntim
       return null;
     }
 
-    const probe = await (this._probeHttpAudioTrack as ((url: string) => Promise<{ title: string | null; artist: string | null; durationSec: number | null } | null>))(finalUrl).catch(() => null);
+    const probe = await this._probeHttpAudioTrack(finalUrl).catch(() => null);
     return this._buildTrack({
       title: String(probe?.title ?? '').trim() || buildHttpAudioTitle(finalUrl, response.headers),
       url: finalUrl,
@@ -565,14 +600,21 @@ export const urlResolverMethods: UrlResolverMethods & ThisType<UrlResolverRuntim
     if (!normalizedUrl || visited.has(normalizedUrl)) return null;
     visited.add(normalizedUrl);
 
-    const response = await safeFetch(normalizedUrl, {
-      method: 'GET',
-      redirect: 'follow',
-      headers: {
-        'Icy-MetaData': '1',
-      },
-      signal: AbortSignal.timeout(10_000),
-    }).catch(() => null);
+    let response: Response | null = null;
+    try {
+      response = await safeFetch(normalizedUrl, {
+        method: 'GET',
+        redirect: 'follow',
+        headers: {
+          'Icy-MetaData': '1',
+        },
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (err: unknown) {
+      if (isHttpParserFailure(err)) {
+        return resolveRadioStreamWithFfprobe(this, normalizedUrl, requestedBy);
+      }
+    }
 
     if (!response?.ok) {
       this.logger?.debug?.('Radio stream probe failed or returned non-ok response', {

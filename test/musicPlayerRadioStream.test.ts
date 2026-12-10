@@ -211,6 +211,8 @@ test('generic URL resolver treats direct mp3 files as non-live HTTP audio tracks
     durationSec: 214,
     title: 'Demo MP3',
     artist: 'Example Artist',
+    stationName: null,
+    hasAudio: true,
   });
   global.fetch = (async () => createResponse({
     url: 'https://cdn.example.com/files/demo.mp3',
@@ -238,6 +240,8 @@ test('generic URL resolver does not classify attachment mp3 urls as radio stream
     durationSec: 3774,
     title: 'Funky 7 Inchies',
     artist: 'BASIC',
+    stationName: null,
+    hasAudio: true,
   });
   global.fetch = (async () => createResponse({
     url: 'https://fluxerusercontent.com/attachments/demo/song.mp3',
@@ -255,6 +259,118 @@ test('generic URL resolver does not classify attachment mp3 urls as radio stream
   } finally {
     global.fetch = originalFetch;
   }
+});
+
+function httpParserFailure() {
+  const cause = Object.assign(
+    new Error('Response does not match the HTTP/1.1 protocol (Missing expected CR after response line)'),
+    { name: 'HTTPParserError' },
+  );
+  return new TypeError('fetch failed', { cause });
+}
+
+test('generic URL resolver probes with ffprobe when the radio server sends a malformed status line', async () => {
+  const player = createPlayer();
+  const originalFetch = global.fetch;
+  const probed: string[] = [];
+
+  player._probeHttpAudioTrack = async (url: string) => {
+    probed.push(url);
+    return {
+      durationSec: null,
+      title: null,
+      artist: null,
+      stationName: 'SUNSHINE LIVE - Simulcast',
+      hasAudio: true,
+    };
+  };
+  global.fetch = (async () => {
+    throw httpParserFailure();
+  }) as typeof fetch;
+
+  try {
+    const tracks = await player._resolveSingleUrlTrack('https://stream.sunshine-live.de/live/mp3-192', 'user-1');
+    assert.equal(tracks.length, 1);
+    assert.equal(tracks[0]!.source, 'radio-stream');
+    assert.equal(tracks[0]!.title, 'SUNSHINE LIVE - Simulcast');
+    assert.equal(tracks[0]!.isLive, true);
+    assert.equal(tracks[0]!.url, 'https://stream.sunshine-live.de/live/mp3-192');
+    assert.deepEqual(probed, ['https://stream.sunshine-live.de/live/mp3-192']);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('ffprobe fallback does not turn a malformed response with a fixed length into a radio stream', async () => {
+  const player = createPlayer();
+  const originalFetch = global.fetch;
+
+  player._probeHttpAudioTrack = async () => ({
+    durationSec: 180,
+    title: null,
+    artist: null,
+    stationName: null,
+    hasAudio: true,
+  });
+  global.fetch = (async () => {
+    throw httpParserFailure();
+  }) as typeof fetch;
+
+  try {
+    const track = await player._resolveRadioStreamTrack('https://files.example.com/stream/song', 'user-1');
+    assert.equal(track, null);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('ordinary network failures do not start an ffprobe radio probe', async () => {
+  const player = createPlayer();
+  const originalFetch = global.fetch;
+  let probes = 0;
+
+  player._probeHttpAudioTrack = async () => {
+    probes += 1;
+    return null;
+  };
+  global.fetch = (async () => {
+    throw new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED') });
+  }) as typeof fetch;
+
+  try {
+    const track = await player._resolveRadioStreamTrack('https://radio.example.com/live', 'user-1');
+    assert.equal(track, null);
+    assert.equal(probes, 0);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('http audio probe reads icy station names and runs without ffmpeg-only options', async () => {
+  const player = createPlayer();
+  let probeArgs: string[] = [];
+
+  player._spawnProcess = (async (_cmd: string, args: string[]) => {
+    probeArgs = args;
+    return {};
+  }) as typeof player._spawnProcess;
+  player._collectProcessOutput = (async () => ({
+    stdout: JSON.stringify({
+      streams: [{ codec_type: 'audio' }],
+      format: { tags: { 'icy-name': 'SUNSHINE LIVE - Simulcast', 'icy-br': '192' } },
+    }),
+    stderr: '',
+  })) as unknown as typeof player._collectProcessOutput;
+
+  const probe = await player._probeHttpAudioTrack('https://stream.sunshine-live.de/live/mp3-192');
+  assert.deepEqual(probe, {
+    durationSec: null,
+    title: null,
+    artist: null,
+    stationName: 'SUNSHINE LIVE - Simulcast',
+    hasAudio: true,
+  });
+  assert.equal(probeArgs.includes('-nostdin'), false);
 });
 
 test('play() uses direct HTTP pipeline for live radio tracks', async () => {
