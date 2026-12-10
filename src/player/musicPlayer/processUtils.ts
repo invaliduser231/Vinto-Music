@@ -5,6 +5,7 @@ import {
   isYouTubeBotCheckError,
 } from './errorUtils.ts';
 import type { MusicPlayer } from '../MusicPlayer.ts';
+import { getLiveFilterPresetShift } from '../LiveAudioProcessor.ts';
 
 type ProcessUtilsPlayer = MusicPlayer & {
   pipelineErrorHandlers: unknown[];
@@ -182,11 +183,30 @@ export function isExpectedPipeError(err: unknown) {
   return code === 'EPIPE' || code === 'ERR_STREAM_DESTROYED' || code === 'ECONNRESET';
 }
 
+export function getEffectivePlaybackRate(player: Pick<MusicPlayer, 'tempoRatio' | 'filterPreset'>) {
+  const tempo = Number(player.tempoRatio);
+  const rate = (Number.isFinite(tempo) && tempo > 0 ? tempo : 1) * getLiveFilterPresetShift(player.filterPreset).tempoScale;
+  return Number.isFinite(rate) && rate > 0 ? rate : 1;
+}
+
 export function startPlaybackClock(player: ProcessUtilsPlayer, offsetSec: unknown) {
   player.currentTrackOffsetSec = Math.max(0, Number.parseInt(String(offsetSec), 10) || 0);
   player.trackStartedAtMs = Date.now();
   player.pauseStartedAtMs = null;
   player.totalPausedMs = 0;
+  player.playbackClockRate = getEffectivePlaybackRate(player);
+}
+
+export function rebasePlaybackClock(player: MusicPlayer) {
+  if (player.trackStartedAtMs) {
+    const now = Date.now();
+    const progressMs = player.getProgressMs();
+    player.currentTrackOffsetSec = progressMs / 1000;
+    player.trackStartedAtMs = now;
+    player.totalPausedMs = 0;
+    player.pauseStartedAtMs = player.paused ? now : null;
+  }
+  player.playbackClockRate = getEffectivePlaybackRate(player);
 }
 
 export function resetPlaybackClock(player: ProcessUtilsPlayer) {
@@ -194,6 +214,7 @@ export function resetPlaybackClock(player: ProcessUtilsPlayer) {
   player.pauseStartedAtMs = null;
   player.totalPausedMs = 0;
   player.currentTrackOffsetSec = 0;
+  player.playbackClockRate = 1;
   player.receivedPcmBytes = null;
 }
 

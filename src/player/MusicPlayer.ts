@@ -289,6 +289,7 @@ export class MusicPlayer extends EventEmitter {
   pauseStartedAtMs: number | null;
   totalPausedMs: number;
   currentTrackOffsetSec: number;
+  playbackClockRate: number;
   receivedPcmBytes: number | null;
   liveStreamStderrTail: string | null;
   lastKnownTrack: Track | null;
@@ -432,6 +433,7 @@ export class MusicPlayer extends EventEmitter {
     this.pauseStartedAtMs = null;
     this.totalPausedMs = 0;
     this.currentTrackOffsetSec = 0;
+    this.playbackClockRate = 1;
     this.receivedPcmBytes = null;
     this.liveStreamStderrTail = null;
     this.lastKnownTrack = null;

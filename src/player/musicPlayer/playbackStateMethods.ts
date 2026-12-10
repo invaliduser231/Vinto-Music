@@ -1,6 +1,7 @@
 import { ValidationError } from '../../core/errors.ts';
 import { EQ_PRESETS, FILTER_PRESETS, LOOP_MODES } from './constants.ts';
 import type { MusicPlayer } from '../MusicPlayer.ts';
+import { rebasePlaybackClock } from './processUtils.ts';
 
 type EqPresetName = keyof typeof EQ_PRESETS;
 export type PlaybackStateMethods = {
@@ -67,7 +68,7 @@ export const playbackStateMethods: PlaybackStateMethods & ThisType<PlaybackState
 
     const now = this.paused && this.pauseStartedAtMs ? this.pauseStartedAtMs : Date.now();
     const elapsedMs = Math.max(0, now - this.trackStartedAtMs - this.totalPausedMs);
-    return offsetMs + elapsedMs;
+    return offsetMs + elapsedMs * (this.playbackClockRate || 1);
   },
 
   getProgressSeconds(this: PlaybackStateRuntime) {
@@ -105,6 +106,7 @@ export const playbackStateMethods: PlaybackStateMethods & ThisType<PlaybackState
     }
 
     this.filterPreset = normalized;
+    rebasePlaybackClock(this);
     this._applyAudioEffectsLive();
     return this.filterPreset;
   },
@@ -135,6 +137,7 @@ export const playbackStateMethods: PlaybackStateMethods & ThisType<PlaybackState
     }
 
     this.tempoRatio = parsed;
+    rebasePlaybackClock(this);
     this._applyAudioEffectsLive();
     return this.tempoRatio;
   },
