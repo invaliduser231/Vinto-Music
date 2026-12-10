@@ -3,7 +3,7 @@ import { timingSafeEqual, createHash } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { SessionManager } from '../bot/sessionManager.ts';
 import { guildBelongsToShard, shardForGuild, type ShardAssignment } from '../core/sharding.ts';
-import type { ShardRecord } from '../bot/services/shardRegistry.ts';
+import type { ShardRecord, ShardTotals } from '../bot/services/shardRegistry.ts';
 import type { VoiceStateStore } from '../bot/voiceStateStore.ts';
 import type { LoggerLike } from '../types/core.ts';
 import type { GuildConfig, Session, Track } from '../types/domain.ts';
@@ -81,6 +81,7 @@ type DashboardServerOptions = {
   scrobbleServices?: Omit<DashboardScrobbleServices, 'lastfm'> | null;
   shardAssignment?: ShardAssignment | null;
   listShards?: (() => Promise<ShardRecord[]>) | null;
+  shardTotals?: (() => Promise<ShardTotals | null>) | null;
 };
 
 type ClientSubscription = {
@@ -197,6 +198,7 @@ export class DashboardServer {
   lastfm: { client: LastFmClient; accounts: LastFmAccountStore } | null;
   shardAssignment: ShardAssignment;
   listShards: (() => Promise<ShardRecord[]>) | null;
+  shardTotals: (() => Promise<ShardTotals | null>) | null;
   scrobbleAccounts: DashboardScrobbleAccounts;
   botGuildMembershipCache: Map<string, { present: boolean; expiresAt: number }>;
   memberProfileCache: TtlCache<DashboardMemberProfile>;
@@ -240,6 +242,7 @@ export class DashboardServer {
     this.lastfm = options.lastfm ?? null;
     this.shardAssignment = options.shardAssignment ?? { shardId: 0, shardCount: 1 };
     this.listShards = options.listShards ?? null;
+    this.shardTotals = options.shardTotals ?? null;
     this.scrobbleAccounts = new DashboardScrobbleAccounts({
       ...(options.scrobbleServices ?? {}),
       lastfm: this.lastfm,
@@ -419,6 +422,11 @@ export class DashboardServer {
       return;
     }
 
+    if (path === '/api/v1/stats' && req.method === 'GET') {
+      void this._handleStatsGet(req, res);
+      return;
+    }
+
     if (path === '/api/v1/guild/settings' && req.method === 'PATCH') {
       void this._handleGuildSettingsPatch(req, res, url);
       return;
@@ -426,6 +434,30 @@ export class DashboardServer {
 
     res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ error: 'not found' }));
+  }
+
+  async _handleStatsGet(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    if (!this._authorizeRequest(req, res)) return;
+    const totals = this.shardTotals ? await this.shardTotals().catch(() => null) : null;
+    const singleShard = this.shardAssignment.shardCount <= 1;
+    const guilds = totals?.guildCount ?? (singleShard ? this.guildStateCache?.guildCount() ?? null : null);
+    if (guilds == null) {
+      res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'stats unavailable' }));
+      return;
+    }
+
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
+    res.end(JSON.stringify({
+      guilds,
+      members: totals?.memberCount ?? null,
+      playing: totals?.playingCount ?? null,
+      listeners: totals?.listenerCount ?? null,
+      ts: Date.now(),
+    }));
   }
 
   async _handleShardsGet(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {

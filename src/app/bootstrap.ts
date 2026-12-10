@@ -909,6 +909,7 @@ export async function startApp() {
   const dashboardServer = new DashboardServer({
     enabled: config.dashboardApiEnabled,
     listShards: () => shardRegistry.list(),
+    shardTotals: () => shardRegistry.totals(),
     host: config.dashboardApiHost,
     port: config.dashboardApiPort,
     secret: config.dashboardApiSecret,
