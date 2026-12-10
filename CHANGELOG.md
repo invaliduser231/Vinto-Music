@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.22.0] - 2026-12-10
+
+- Public stats: the dashboard serves community, member, playing and listener counts at `/api/stats` for websites and badges, cached for a minute; the bot API got `/api/v1/stats` with the totals of all shards
+- Fluxer: API, gateway and dashboard OAuth default to fluxer.com
+- Search: the Tidal search prefix and the Tidal and SoundCloud mirror steps are gone, the default mirror order is `dzsearch,ytmsearch,ytsearch`
+- Dependencies: bot and dashboard packages updated with audit findings fixed, Next.js 16.5.1, LiveKit rtc-node 1.2.4, bgutil pot provider 2.0.2, pnpm 12.28.0
+- Fixes:
+  - radio streams whose server ends the status line without CR (streamabc, e.g. sunshine live) are detected through ffprobe and play
+  - ffprobe ran with an option it does not know, so audio files never got their title and length from the probe
+  - `station save` stores the entered URL instead of a redirect target with a session token
+  - the playback fallback search rejects unrelated tracks instead of playing them
+  - playback progress counts in track time when tempo filters are active
+- Tests: ffprobe radio fallback, probe arguments, station URL, stats endpoints, mirror rejection, tempo progress, self hosted voice endpoint
+
 ## [0.21.2] - 2026-12-09
 
 - Fixes:
