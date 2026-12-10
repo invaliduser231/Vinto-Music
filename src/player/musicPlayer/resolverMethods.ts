@@ -4,6 +4,7 @@ import { ValidationError } from '../../core/errors.ts';
 import { assertPublicHttpUrl } from '../../utils/safeHttp.ts';
 import { parseSearchPrefix, type SearchPrefix } from './searchPrefix.ts';
 import { isPlayDlBrowseFailure } from './errorUtils.ts';
+import { pickBestMirrorCandidate, type MirrorReference } from './mirrorMatch.ts';
 import type { Track, TrackInput } from '../../types/domain.ts';
 import {
   inferYouTubeWatchUrlFromPlaylist,
@@ -91,6 +92,7 @@ export interface ResolverMethodMembers {
 }
 
 const MIRROR_TOTAL_BUDGET_MS = 20_000;
+const MIRROR_CANDIDATE_LIMIT = 5;
 
 const MIRROR_SEARCH_SOURCES: Record<string, string> = {
   dzsearch: 'deezer',
@@ -239,6 +241,12 @@ export const resolverMethods: ResolverMethodMembers & ThisType<MusicPlayer> = {
 
     const artist = String(track?.artist ?? '').trim();
     const query = artist ? `${artist} - ${title}` : title;
+    const reference: MirrorReference = {
+      title,
+      artist: artist || null,
+      isrc: track?.isrc ?? null,
+      duration: track?.duration ?? null,
+    };
     const blocked = new Set(
       [String(track?.source ?? ''), ...exhaustedSources]
         .map((entry) => String(entry).trim().toLowerCase())
@@ -265,7 +273,7 @@ export const resolverMethods: ResolverMethodMembers & ThisType<MusicPlayer> = {
           break;
         }
 
-        const nodeLinkMatches = await this._resolveNodeLinkTracks(query, requestedBy, 1, { searchIdentifier })
+        const nodeLinkMatches = await this._resolveNodeLinkTracks(query, requestedBy, MIRROR_CANDIDATE_LIMIT, { searchIdentifier })
           .catch((err: unknown) => {
             this.logger?.debug?.('NodeLink mirror search failed', {
               query,
@@ -274,10 +282,17 @@ export const resolverMethods: ResolverMethodMembers & ThisType<MusicPlayer> = {
             });
             return [];
           });
-        const match = Array.isArray(nodeLinkMatches) ? (nodeLinkMatches[0] ?? null) : null;
-        if (!match) continue;
-        if (blocked.has(String(match.source ?? '').trim().toLowerCase())) continue;
-        return match;
+        const candidates = (Array.isArray(nodeLinkMatches) ? nodeLinkMatches : [])
+          .filter((candidate) => candidate && !blocked.has(String(candidate.source ?? '').trim().toLowerCase()));
+        const match = pickBestMirrorCandidate<Track>(reference, candidates, { allowWeak: true });
+        if (match) return match.track;
+        if (candidates.length) {
+          this.logger?.debug?.('Discarded mirror candidates that do not match the requested track', {
+            query,
+            searchIdentifier,
+            candidates: candidates.length,
+          });
+        }
       }
     }
 
@@ -286,14 +301,14 @@ export const resolverMethods: ResolverMethodMembers & ThisType<MusicPlayer> = {
       return null;
     }
 
-    const localMatches = await this._searchYouTubeTracks(query, 1, requestedBy).catch((err: unknown) => {
+    const localMatches = await this._searchYouTubeTracks(query, MIRROR_CANDIDATE_LIMIT, requestedBy).catch((err: unknown) => {
       this.logger?.debug?.('Local YouTube mirror search failed', {
         query,
         error: err instanceof Error ? err.message : String(err),
       });
       return [];
     });
-    return Array.isArray(localMatches) ? (localMatches[0] ?? null) : null;
+    return pickBestMirrorCandidate<Track>(reference, localMatches, { allowWeak: true })?.track ?? null;
   },
 
   _shouldUseDirectDeezerMirror() {

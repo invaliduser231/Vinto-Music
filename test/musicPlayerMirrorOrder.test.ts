@@ -213,3 +213,28 @@ test('mirror search stops once the total time budget is spent', async () => {
     `a stalling chain must be cut short, took ${elapsed} ms`,
   );
 });
+
+test('mirror search rejects unrelated results and keeps looking', async () => {
+  const runtime = createRuntime({
+    order: ['scsearch', 'ytsearch'],
+    hits: {
+      scsearch: { source: 'soundcloud', title: 'Ero Bero Dj Set' },
+      ytsearch: { source: 'youtube', title: 'Berq - Lamia (Official Video)' },
+    },
+  });
+
+  const match = await resolveMirror.call(runtime, { title: 'Lamia', artist: 'Berq', source: 'deezer' }, null);
+
+  assert.equal(match?.title, 'Berq - Lamia (Official Video)');
+});
+
+test('mirror search returns nothing rather than an unrelated track', async () => {
+  const runtime = createRuntime({
+    order: ['scsearch'],
+    hits: { scsearch: { source: 'soundcloud', title: 'Ero Bero Dj Set' } },
+  });
+
+  const match = await resolveMirror.call(runtime, { title: 'Lamia', artist: 'Berq', source: 'deezer' }, null);
+
+  assert.equal(match, null);
+});
