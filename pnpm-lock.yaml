@@ -192,8 +192,8 @@ importers:
   .:
     dependencies:
       '@livekit/rtc-node':
-        specifier: ^1.2.3
-        version: 1.2.3
+        specifier: ^1.2.4
+        version: 1.2.4
       '@napi-rs/canvas':
         specifier: ^1.2.1
         version: 1.2.1
@@ -409,44 +409,44 @@ packages:
   '@livekit/mutex@1.1.1':
     resolution: {integrity: sha512-EsshAucklmpuUAfkABPxJNhzj9v2sG7JuzFDL4ML1oJQSV14sqrpTYnsaOudMAw9yOaW53NU3QQTlUQoRs4czw==}
 
-  '@livekit/rtc-ffi-bindings-darwin-arm64@0.15.0':
-    resolution: {integrity: sha512-oCtNfA1/HcjU59yL9OvBCNFf+151JCJipbyAL2RByA93NncuDrWV828T78b7JpY5pBJlTefr+cvIpaQQtGTo9Q==}
+  '@livekit/rtc-ffi-bindings-darwin-arm64@0.18.0':
+    resolution: {integrity: sha512-uqbCUz71ZjQNRdMwytKVPLZCDenTdl2FcWHarah7Qo9/S2smQQgTR9VRzOdk/TA/SD8uGsHb9d6lvjhEyFa0Og==}
     engines: {node: '>= 18'}
     cpu: [arm64]
     os: [darwin]
 
-  '@livekit/rtc-ffi-bindings-darwin-x64@0.15.0':
-    resolution: {integrity: sha512-7gGdExgL3G74nsWZxNK/wFNYIfhosiCHHE4UNbPyCMiUwoHsHvZOln+me7kLR3QlApWX3IkwZus7AvJTrMwtlQ==}
+  '@livekit/rtc-ffi-bindings-darwin-x64@0.18.0':
+    resolution: {integrity: sha512-35zCfnOK5AxVt0QUiOmL+3C+J7boQas2WN3F8rQA7LbpYI57QgFWpfHImyeRe7rH7NQq6psYSlOzdfEkbt92Iw==}
     engines: {node: '>= 18'}
     cpu: [x64]
     os: [darwin]
 
-  '@livekit/rtc-ffi-bindings-linux-arm64-gnu@0.15.0':
-    resolution: {integrity: sha512-YndyCJV54uohq0G4xcamTeVyp4edwXFcJ98c5liAVshpPXfKo9WCAEMdLzNkpgBvlJfGnM52Pmy41j4aaQT1dw==}
+  '@livekit/rtc-ffi-bindings-linux-arm64-gnu@0.18.0':
+    resolution: {integrity: sha512-I0/PxdXp0sEM5+ophvYebjaRnBeJvZNUhkA2EhS4fq+s8EY8rrtYGDYgEVYJp1u0oPRxJcA2DinuMhsvHbrvlQ==}
     engines: {node: '>= 18'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@livekit/rtc-ffi-bindings-linux-x64-gnu@0.15.0':
-    resolution: {integrity: sha512-LwkpWwVwsAqnU3wzZYjRu1L/0tKLFwQ3/Doc9NQ9b1G5m+iiuuFr3+guz7dEMPBH64L68sX8kjls4uI2jbxP/Q==}
+  '@livekit/rtc-ffi-bindings-linux-x64-gnu@0.18.0':
+    resolution: {integrity: sha512-nNW1uTKhscU0bMQwmaw5igOeqPeKKYrFo02riHG2782pEBAJcfVR1z2YR1qHPq6PTUCigramP/iArSmr3NMiXg==}
     engines: {node: '>= 18'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@livekit/rtc-ffi-bindings-win32-x64-msvc@0.15.0':
-    resolution: {integrity: sha512-2i1RpvZtEM5Q9R/7sKjbBgoNIH+GxfZyUUZc5FoI+Rtz3t2V7UE179Wwp0bKqM9jJ/O10UvGQeNrMjjRuckHnA==}
+  '@livekit/rtc-ffi-bindings-win32-x64-msvc@0.18.0':
+    resolution: {integrity: sha512-kpVl6IOmlXMm4Ya49pu2YEUVs2gtp3HN2Mu43qYylcLOnP3BgoEipDexoy83lnXY3JAbKRCz0nfg3F5C4hp8Kg==}
     engines: {node: '>= 18'}
     cpu: [x64]
     os: [win32]
 
-  '@livekit/rtc-ffi-bindings@0.15.0':
-    resolution: {integrity: sha512-RPK2Iu7TsyUbiYZHOeheLenLFLY9ur4fvgn0h9tGnQOpjt6h1w/PgrTxU8C3+B9QGSVSl2IvOb5IUVcd9zhLQw==}
+  '@livekit/rtc-ffi-bindings@0.18.0':
+    resolution: {integrity: sha512-p2CeH/TeUOQif10Yqqo8YbP+W+2r4qPy3pFl0jn92Bv9hG+CT8R97+ZkHtLbX3TxVmOi3FdYC59nur5aqzuN6A==}
     engines: {node: '>= 18'}
 
-  '@livekit/rtc-node@1.2.3':
-    resolution: {integrity: sha512-Fe8r/6kzE/GK++w/RyM3rD3ylT5a+g/CfGE1a9DBcNvwCg4O+nvVe3I1CWVK63o2O/PfOyiMTMpuDV/sLETRPA==}
+  '@livekit/rtc-node@1.2.4':
+    resolution: {integrity: sha512-ZbiajLstDz6nz2h1baaqqFAvfc58T37tto8CnmjQtXU1xRcFmtqKRkLe+4KbXDQ/L7vY4nwpheTSIanyuo3bCQ==}
     engines: {node: '>= 18'}
 
   '@livekit/typed-emitter@3.0.0':
@@ -1239,36 +1239,36 @@ snapshots:
 
   '@livekit/mutex@1.1.1': {}
 
-  '@livekit/rtc-ffi-bindings-darwin-arm64@0.15.0':
+  '@livekit/rtc-ffi-bindings-darwin-arm64@0.18.0':
     optional: true
 
-  '@livekit/rtc-ffi-bindings-darwin-x64@0.15.0':
+  '@livekit/rtc-ffi-bindings-darwin-x64@0.18.0':
     optional: true
 
-  '@livekit/rtc-ffi-bindings-linux-arm64-gnu@0.15.0':
+  '@livekit/rtc-ffi-bindings-linux-arm64-gnu@0.18.0':
     optional: true
 
-  '@livekit/rtc-ffi-bindings-linux-x64-gnu@0.15.0':
+  '@livekit/rtc-ffi-bindings-linux-x64-gnu@0.18.0':
     optional: true
 
-  '@livekit/rtc-ffi-bindings-win32-x64-msvc@0.15.0':
+  '@livekit/rtc-ffi-bindings-win32-x64-msvc@0.18.0':
     optional: true
 
-  '@livekit/rtc-ffi-bindings@0.15.0':
+  '@livekit/rtc-ffi-bindings@0.18.0':
     dependencies:
       '@bufbuild/protobuf': 1.10.1
     optionalDependencies:
-      '@livekit/rtc-ffi-bindings-darwin-arm64': 0.15.0
-      '@livekit/rtc-ffi-bindings-darwin-x64': 0.15.0
-      '@livekit/rtc-ffi-bindings-linux-arm64-gnu': 0.15.0
-      '@livekit/rtc-ffi-bindings-linux-x64-gnu': 0.15.0
-      '@livekit/rtc-ffi-bindings-win32-x64-msvc': 0.15.0
+      '@livekit/rtc-ffi-bindings-darwin-arm64': 0.18.0
+      '@livekit/rtc-ffi-bindings-darwin-x64': 0.18.0
+      '@livekit/rtc-ffi-bindings-linux-arm64-gnu': 0.18.0
+      '@livekit/rtc-ffi-bindings-linux-x64-gnu': 0.18.0
+      '@livekit/rtc-ffi-bindings-win32-x64-msvc': 0.18.0
 
-  '@livekit/rtc-node@1.2.3':
+  '@livekit/rtc-node@1.2.4':
     dependencies:
       '@datastructures-js/deque': 1.0.8
       '@livekit/mutex': 1.1.1
-      '@livekit/rtc-ffi-bindings': 0.15.0
+      '@livekit/rtc-ffi-bindings': 0.18.0
       '@livekit/typed-emitter': 3.0.0
       pino: 9.14.0
       pino-pretty: 13.2.0
