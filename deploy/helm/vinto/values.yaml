@@ -147,7 +147,7 @@ dashboard:
     NEXT_PUBLIC_USE_MOCK_SESSION: "0"
     FLUXER_OAUTH_REDIRECT_URI: http://127.0.0.1:3000/api/auth/callback
     FLUXER_OAUTH_SCOPE: identify guilds
-    FLUXER_API_BASE: https://api.fluxer.app/v1
+    FLUXER_API_BASE: https://fluxer.com/api/v1
   ingress:
     enabled: false
     className: ""

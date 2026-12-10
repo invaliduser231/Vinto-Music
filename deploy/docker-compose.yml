@@ -91,7 +91,7 @@ services:
       DASHBOARD_API_URL: ${DASHBOARD_API_INTERNAL_URL:-http://app:9092}
       FLUXER_OAUTH_REDIRECT_URI: ${FLUXER_OAUTH_REDIRECT_URI:-http://127.0.0.1:3000/api/auth/callback}
       FLUXER_OAUTH_SCOPE: ${FLUXER_OAUTH_SCOPE:-identify guilds}
-      FLUXER_API_BASE: ${FLUXER_API_BASE:-https://api.fluxer.app/v1}
+      FLUXER_API_BASE: ${FLUXER_API_BASE:-https://fluxer.com/api/v1}
     logging:
       driver: json-file
       options:

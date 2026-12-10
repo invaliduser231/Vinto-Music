@@ -35,11 +35,17 @@ function optionalText(value: unknown): string | null {
   return text || null;
 }
 
+const OFFICIAL_FLUXER_API_HOSTS = new Set(['fluxer.com', 'api.fluxer.app', 'web.fluxer.app']);
+
 export function isFluxerWebhookUrl(rawUrl: string, apiBase: string | null | undefined): boolean {
   try {
     const target = new URL(rawUrl);
     const api = new URL(String(apiBase ?? ''));
-    return target.host.toLowerCase() === api.host.toLowerCase() && FLUXER_WEBHOOK_PATH.test(target.pathname);
+    const targetHost = target.host.toLowerCase();
+    const apiHost = api.host.toLowerCase();
+    const sameInstance = targetHost === apiHost
+      || (OFFICIAL_FLUXER_API_HOSTS.has(targetHost) && OFFICIAL_FLUXER_API_HOSTS.has(apiHost));
+    return sameInstance && FLUXER_WEBHOOK_PATH.test(target.pathname);
   } catch {
     return false;
   }

@@ -58,7 +58,7 @@ function stripTrailingSlashes(pathname: string): string {
 }
 
 function normalizeApiBase(value: unknown): string {
-  const fallback = 'https://api.fluxer.app/v1';
+  const fallback = 'https://fluxer.com/api/v1';
   if (!value) return fallback;
 
   const candidate = ensureUrlScheme(value, 'https');
@@ -82,6 +82,12 @@ function normalizeApiBase(value: unknown): string {
     } else {
       parsed.pathname = path;
     }
+  } else if (host === 'fluxer.com' || host === 'www.fluxer.com') {
+    if (path === '/' || path.toLowerCase() === '/api' || path.toLowerCase() === '/v1') {
+      parsed.pathname = '/api/v1';
+    } else {
+      parsed.pathname = path;
+    }
   } else {
     parsed.pathname = path === '/' ? '' : path;
   }
@@ -89,8 +95,10 @@ function normalizeApiBase(value: unknown): string {
   return parsed.toString().replace(/\/$/, '');
 }
 
+const OFFICIAL_NON_GATEWAY_HOSTS = new Set(['app.fluxer.app', 'api.fluxer.app', 'web.fluxer.app', 'fluxer.com', 'www.fluxer.com']);
+
 function normalizeGatewayUrl(value: unknown): string {
-  const fallback = 'wss://gateway.fluxer.app';
+  const fallback = 'wss://gateway.fluxer.com';
   if (!value) return fallback;
 
   const candidate = ensureUrlScheme(value, 'wss');
@@ -102,7 +110,7 @@ function normalizeGatewayUrl(value: unknown): string {
   }
 
   const host = parsed.hostname.toLowerCase();
-  if (host === 'app.fluxer.app' || host === 'api.fluxer.app' || host === 'web.fluxer.app') {
+  if (OFFICIAL_NON_GATEWAY_HOSTS.has(host)) {
     return fallback;
   }
 

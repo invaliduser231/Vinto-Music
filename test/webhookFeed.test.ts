@@ -33,6 +33,9 @@ test('only webhook urls on the fluxer api host count as fluxer webhooks', () => 
   assert.equal(isFluxerWebhookUrl('https://api.fluxer.app/v1/channels/1/messages', API_BASE), false);
   assert.equal(isFluxerWebhookUrl('not a url', API_BASE), false);
   assert.equal(isFluxerWebhookUrl('https://api.fluxer.app/v1/webhooks/1/t', null), false);
+  assert.equal(isFluxerWebhookUrl('https://fluxer.com/api/v1/webhooks/123456/token', API_BASE), true);
+  assert.equal(isFluxerWebhookUrl('https://api.fluxer.app/v1/webhooks/123456/token', 'https://fluxer.com/api/v1'), true);
+  assert.equal(isFluxerWebhookUrl('https://chat.example.com/api/v1/webhooks/123456/token', 'https://fluxer.com/api/v1'), false);
 });
 
 test('fluxer webhooks get a silent embed posted as Vinto', () => {

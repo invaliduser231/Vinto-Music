@@ -21,14 +21,28 @@ test('loadConfig normalizes Fluxer API/Gateway URLs', () => {
   assert.equal(config.gatewayUrl, 'wss://gateway.fluxer.app');
 });
 
+test('loadConfig defaults to the fluxer.com endpoints', () => {
+  const config = loadConfig(buildEnv());
+
+  assert.equal(config.apiBase, 'https://fluxer.com/api/v1');
+  assert.equal(config.gatewayUrl, 'wss://gateway.fluxer.com');
+});
+
+test('loadConfig completes a fluxer.com api base to the versioned path', () => {
+  assert.equal(loadConfig(buildEnv({ API_BASE: 'fluxer.com' })).apiBase, 'https://fluxer.com/api/v1');
+  assert.equal(loadConfig(buildEnv({ API_BASE: 'https://fluxer.com/api/' })).apiBase, 'https://fluxer.com/api/v1');
+  assert.equal(loadConfig(buildEnv({ API_BASE: 'https://fluxer.com/api/v1' })).apiBase, 'https://fluxer.com/api/v1');
+  assert.equal(loadConfig(buildEnv({ GATEWAY_URL: 'https://fluxer.com' })).gatewayUrl, 'wss://gateway.fluxer.com');
+});
+
 test('loadConfig falls back to official API base for app/web URLs', () => {
   const config = loadConfig(buildEnv({
     API_BASE: 'https://app.fluxer.app/api',
     GATEWAY_URL: 'https://app.fluxer.app/gateway',
   }));
 
-  assert.equal(config.apiBase, 'https://api.fluxer.app/v1');
-  assert.equal(config.gatewayUrl, 'wss://gateway.fluxer.app');
+  assert.equal(config.apiBase, 'https://fluxer.com/api/v1');
+  assert.equal(config.gatewayUrl, 'wss://gateway.fluxer.com');
 });
 
 test('loadConfig defaults YOUTUBE_PLAYLIST_RESOLVER to ytdlp', () => {
