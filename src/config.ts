@@ -267,7 +267,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     nodeLinkPassword: env.NODELINK_PASSWORD?.trim() || null,
     nodeLinkDefaultSearch: env.NODELINK_DEFAULT_SEARCH?.trim() || 'search',
     nodeLinkMirrorSearchOrder: env.NODELINK_MIRROR_SEARCH_ORDER?.trim()
-      || 'dzsearch,tdsearch,scsearch,ytsearch,ytmsearch',
+      || 'dzsearch,ytmsearch,ytsearch',
     nodeLinkRoutingMode: normalizeNodeLinkRoutingMode(env.NODELINK_ROUTING_MODE),
     nodeLinkRequestTimeoutMs: parsePositiveInt(env.NODELINK_REQUEST_TIMEOUT_MS, 15_000),
     nodeLinkStreamStartTimeoutMs: parsePositiveInt(env.NODELINK_STREAM_START_TIMEOUT_MS, 10_000),

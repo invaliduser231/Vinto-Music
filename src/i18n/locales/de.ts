@@ -937,7 +937,7 @@ export const de: Catalog = {
   'play.queuedShort': 'In der Warteschlange: {track}',
   'play.position': 'Platz {position}',
   'play.positionEta': 'Platz {position}, läuft {time}',
-  'search.sourceHint': 'Mit yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: oder mc: davor suchst du nur in einer Quelle.',
+  'search.sourceHint': 'Mit yt:, sc:, dz:, sp:, am:, bc:, adm:, au: oder mc: davor suchst du nur in einer Quelle.',
   'pick.searchFirst': 'Starte zuerst `{prefix}search <Suche>`.',
   'errors.unexpectedCommand': '{command} ist bei uns fehlgeschlagen. Der Fehler wurde protokolliert.',
   'errors.unexpectedHint': 'Wenn das öfter passiert, sag uns in der {support} Bescheid.',

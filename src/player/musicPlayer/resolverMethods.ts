@@ -256,7 +256,7 @@ export const resolverMethods: ResolverMethodMembers & ThisType<MusicPlayer> = {
     if (this.nodeLinkEnabled && this.nodeLinkClient?.enabled) {
       const order = Array.isArray(this.nodeLinkMirrorSearchOrder) && this.nodeLinkMirrorSearchOrder.length
         ? this.nodeLinkMirrorSearchOrder
-        : ['dzsearch', 'tdsearch', 'scsearch', 'ytsearch', 'ytmsearch'];
+        : ['dzsearch', 'ytmsearch', 'ytsearch'];
 
       const deadline = Date.now() + MIRROR_TOTAL_BUDGET_MS;
 

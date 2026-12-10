@@ -342,7 +342,7 @@ export class MusicPlayer extends EventEmitter {
     this.nodeLinkMirrorSearchOrder = String(
       options.nodeLinkMirrorSearchOrder
       ?? process.env.NODELINK_MIRROR_SEARCH_ORDER
-      ?? 'dzsearch,tdsearch,scsearch,ytsearch,ytmsearch',
+      ?? 'dzsearch,ytmsearch,ytsearch',
     )
       .split(',')
       .map((entry) => entry.trim())

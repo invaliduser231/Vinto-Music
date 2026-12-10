@@ -937,7 +937,7 @@ export const ptBR: Catalog = {
   'play.queuedShort': 'Na fila: {track}',
   'play.position': 'Posição {position}',
   'play.positionEta': 'Posição {position}, toca {time}',
-  'search.sourceHint': 'Comece com yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: ou mc: para buscar em uma fonte só.',
+  'search.sourceHint': 'Comece com yt:, sc:, dz:, sp:, am:, bc:, adm:, au: ou mc: para buscar em uma fonte só.',
   'pick.searchFirst': 'Use `{prefix}search <busca>` primeiro.',
   'errors.unexpectedCommand': '{command} falhou do nosso lado. O erro foi registrado.',
   'errors.unexpectedHint': 'Se continuar acontecendo, avise a gente na {support}.',

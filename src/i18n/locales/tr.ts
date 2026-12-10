@@ -937,7 +937,7 @@ export const tr: Catalog = {
   'play.queuedShort': 'Sıraya eklendi: {track}',
   'play.position': '{position}. sırada',
   'play.positionEta': '{position}. sırada, {time} çalacak',
-  'search.sourceHint': 'Tek bir kaynakta aramak için başına yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: veya mc: yaz.',
+  'search.sourceHint': 'Tek bir kaynakta aramak için başına yt:, sc:, dz:, sp:, am:, bc:, adm:, au: veya mc: yaz.',
   'pick.searchFirst': 'Önce `{prefix}search <arama>` kullan.',
   'errors.unexpectedCommand': '{command} bizim tarafımızda başarısız oldu. Hata kaydedildi.',
   'errors.unexpectedHint': 'Tekrar olursa {support} üzerinden bize haber ver.',

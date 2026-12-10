@@ -937,7 +937,7 @@ export const es: Catalog = {
   'play.queuedShort': 'En la cola: {track}',
   'play.position': 'Posición {position}',
   'play.positionEta': 'Posición {position}, suena {time}',
-  'search.sourceHint': 'Empieza con yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: o mc: para buscar en una sola fuente.',
+  'search.sourceHint': 'Empieza con yt:, sc:, dz:, sp:, am:, bc:, adm:, au: o mc: para buscar en una sola fuente.',
   'pick.searchFirst': 'Usa primero `{prefix}search <búsqueda>`.',
   'errors.unexpectedCommand': '{command} falló por nuestra parte. El error quedó registrado.',
   'errors.unexpectedHint': 'Si sigue pasando, avísanos en la {support}.',

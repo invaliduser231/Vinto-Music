@@ -105,7 +105,7 @@ test('help for one command shows what it does, how to type it and its neighbours
     'Queue a song, URL or attached audio file.',
     '`!play <query|url|attachment>`',
     '-# Also `!p`. In Playback with `playnext`, `search`, `pick`.',
-    '-# Start with yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: or mc: to search one source.',
+    '-# Start with yt:, sc:, dz:, sp:, am:, bc:, adm:, au: or mc: to search one source.',
   ]);
   assert.doesNotMatch(String(embed.description), /\b \| \b/);
 });

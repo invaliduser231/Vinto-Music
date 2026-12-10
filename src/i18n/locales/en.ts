@@ -935,7 +935,7 @@ export const en = {
   'play.queuedShort': 'Queued {track}',
   'play.position': 'Position {position}',
   'play.positionEta': 'Position {position}, plays {time}',
-  'search.sourceHint': 'Start with yt:, sc:, dz:, sp:, am:, td:, bc:, adm:, au: or mc: to search one source.',
+  'search.sourceHint': 'Start with yt:, sc:, dz:, sp:, am:, bc:, adm:, au: or mc: to search one source.',
   'pick.searchFirst': 'Run `{prefix}search <query>` first.',
   'errors.unexpectedCommand': '{command} failed on our side. It is logged.',
   'errors.unexpectedHint': 'If it keeps happening, tell us in the {support}.',

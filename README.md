@@ -46,7 +46,7 @@ Resilient, self-hosted music bot for Fluxer with persistent music data, queue sa
 
 - Reliable gateway handling with reconnect, resume, heartbeat watchdogs, and REST retry logic.
 - Playback through NodeLink from YouTube, SoundCloud, Deezer, Audius, radio streams, and mirrored imports from Spotify, Apple Music, Amazon Music, Tidal, Bandcamp, Audiomack, Mixcloud, and JioSaavn URLs.
-- Source prefixes for `play` and `search`: `yt:`, `ytm:`, `sc:`, `dz:`, `sp:`, `am:`, `td:`, `bc:`, `js:`, `adm:`, `au:`, `mc:` search only that service.
+- Source prefixes for `play` and `search`: `yt:`, `ytm:`, `sc:`, `dz:`, `sp:`, `am:`, `bc:`, `js:`, `adm:`, `au:`, `mc:` search only that service.
 - Now playing cards: an image with the blurred cover as background, the cover, title, artist, progress, and the next track (`npcard` turns them off per guild).
 - Independent multi-voice playback sessions per guild, with separate queues per voice channel.
 - Voice-channel-scoped 24/7 mode plus one-shot restart recovery for active non-24/7 sessions. A watchdog rejoins dropped 24/7 channels with backoff. If an admin disconnects the bot, a regular session ends, and a 24/7 channel is left alone after three removals within 15 minutes.
@@ -206,7 +206,7 @@ Default prefix: `!`
 - `join`, `leave`
 - `radio <station|random|url>`, `stations [filter] [page]`
 - `play <query|url>`, `playnext <query|url>`, `search <query>`, `pick <index>`
-- start a query with `yt:`, `ytm:`, `sc:`, `dz:`, `sp:`, `am:`, `td:`, `bc:`, `js:`, `adm:`, `au:`, or `mc:` to search a single service, for example `play sc: lofi beats`
+- start a query with `yt:`, `ytm:`, `sc:`, `dz:`, `sp:`, `am:`, `bc:`, `js:`, `adm:`, `au:`, or `mc:` to search a single service, for example `play sc: lofi beats`
 - `play` with an attached audio or video file queues the file, and `play` without arguments as a reply queues the file, voice message or link from the replied or forwarded message
 - `skip`, `skipto <index>`, `voteskip`, `pause`, `resume`, `seek <time>`
 - `now`, `queue [page]`, `history [page]`, `previous`, `replay`

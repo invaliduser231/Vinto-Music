@@ -15,6 +15,7 @@ test('parseSearchPrefix maps short and long aliases to NodeLink identifiers', ()
 
 test('parseSearchPrefix ignores unknown prefixes, urls and empty queries', () => {
   assert.equal(parseSearchPrefix('Lecrae: Blessings'), null);
+  assert.equal(parseSearchPrefix('td: song'), null);
   assert.equal(parseSearchPrefix('https://example.com/a'), null);
   assert.equal(parseSearchPrefix('sc:   '), null);
   assert.equal(parseSearchPrefix('just a song'), null);

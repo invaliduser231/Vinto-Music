@@ -11,7 +11,6 @@ const SEARCH_SOURCES: Array<{ aliases: string[]; identifier: string; label: stri
   { aliases: ['dz', 'deezer'], identifier: 'dzsearch', label: 'Deezer' },
   { aliases: ['sp', 'spotify'], identifier: 'spsearch', label: 'Spotify' },
   { aliases: ['am', 'apple', 'applemusic'], identifier: 'amsearch', label: 'Apple Music' },
-  { aliases: ['td', 'tidal'], identifier: 'tdsearch', label: 'Tidal' },
   { aliases: ['bc', 'bandcamp'], identifier: 'bcsearch', label: 'Bandcamp' },
   { aliases: ['js', 'jiosaavn'], identifier: 'jssearch', label: 'JioSaavn' },
   { aliases: ['adm', 'audiomack'], identifier: 'admsearch', label: 'Audiomack' },
