@@ -19,7 +19,7 @@ export function readOAuthConfig(): OAuthConfig | null {
     return null;
   }
 
-  const apiBase = (process.env.FLUXER_API_BASE?.trim() || 'https://api.fluxer.app/v1').replace(/\/+$/, '');
+  const apiBase = (process.env.FLUXER_API_BASE?.trim() || 'https://fluxer.com/api/v1').replace(/\/+$/, '');
   const oauthApiBase = apiBase.replace(/\/v1$/i, '');
   const tokenUrl = (process.env.FLUXER_OAUTH_TOKEN_URL?.trim() || `${oauthApiBase}/oauth2/token`).replace(/\/+$/, '');
 
@@ -28,7 +28,7 @@ export function readOAuthConfig(): OAuthConfig | null {
     clientSecret,
     redirectUri,
     apiBase,
-    authorizeUrl: process.env.FLUXER_OAUTH_AUTHORIZE_URL?.trim() || 'https://web.fluxer.app/oauth2/authorize',
+    authorizeUrl: process.env.FLUXER_OAUTH_AUTHORIZE_URL?.trim() || 'https://fluxer.com/oauth2/authorize',
     tokenUrl,
     revokeUrl: `${tokenUrl}/revoke`,
     scope: process.env.FLUXER_OAUTH_SCOPE?.trim() || 'identify guilds',

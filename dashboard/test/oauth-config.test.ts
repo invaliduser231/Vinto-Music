@@ -30,9 +30,27 @@ test('readOAuthConfig uses web app authorize and root token endpoints', () => {
 
   const config = readOAuthConfig();
   assert.ok(config);
-  assert.equal(config.authorizeUrl, 'https://web.fluxer.app/oauth2/authorize');
+  assert.equal(config.authorizeUrl, 'https://fluxer.com/oauth2/authorize');
   assert.equal(config.tokenUrl, 'https://api.fluxer.app/oauth2/token');
   assert.equal(config.apiBase, 'https://api.fluxer.app/v1');
+
+  restoreEnv(snapshot);
+});
+
+test('readOAuthConfig defaults to the fluxer.com api and token endpoint', () => {
+  const snapshot = { ...process.env };
+  for (const [key, value] of Object.entries(REQUIRED_ENV)) {
+    process.env[key] = value;
+  }
+  delete process.env.FLUXER_API_BASE;
+  delete process.env.FLUXER_OAUTH_AUTHORIZE_URL;
+  delete process.env.FLUXER_OAUTH_TOKEN_URL;
+
+  const config = readOAuthConfig();
+  assert.ok(config);
+  assert.equal(config.apiBase, 'https://fluxer.com/api/v1');
+  assert.equal(config.tokenUrl, 'https://fluxer.com/api/oauth2/token');
+  assert.equal(config.authorizeUrl, 'https://fluxer.com/oauth2/authorize');
 
   restoreEnv(snapshot);
 });
