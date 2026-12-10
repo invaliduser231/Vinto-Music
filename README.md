@@ -25,7 +25,7 @@ Resilient, self-hosted music bot for Fluxer with persistent music data, queue sa
 
 | Area | Highlights |
 | --- | --- |
-| Playback | NodeLink-backed YouTube, SoundCloud, Deezer, Audius, radio streams, and mirrored imports from Spotify, Apple Music, Amazon Music, Tidal, Bandcamp, Audiomack, Mixcloud, and JioSaavn |
+| Playback | NodeLink-backed YouTube, SoundCloud, Deezer, Bandcamp, Audius, radio streams, and mirrored imports from Spotify, Apple Music, Amazon Music, Tidal, Audiomack, Mixcloud, and JioSaavn |
 | Reliability | reconnect, playback resume, 24/7 voice watchdog, heartbeat watchdogs, REST retries, graceful shutdown |
 | Look and feel | now playing cards with cover art, replies in English, German, Brazilian Portuguese, Spanish and Turkish |
 | Persistence | playlists, favorites, history, templates, recap state, reputation/taste signals |
@@ -45,7 +45,7 @@ Resilient, self-hosted music bot for Fluxer with persistent music data, queue sa
 ## What It Does
 
 - Reliable gateway handling with reconnect, resume, heartbeat watchdogs, and REST retry logic.
-- Playback through NodeLink from YouTube, SoundCloud, Deezer, Audius, radio streams, and mirrored imports from Spotify, Apple Music, Amazon Music, Tidal, Bandcamp, Audiomack, Mixcloud, and JioSaavn URLs.
+- Playback through NodeLink from YouTube, SoundCloud, Deezer, Bandcamp, Audius, radio streams, and mirrored imports from Spotify, Apple Music, Amazon Music, Tidal, Audiomack, Mixcloud, and JioSaavn URLs.
 - Source prefixes for `play` and `search`: `yt:`, `ytm:`, `sc:`, `dz:`, `sp:`, `am:`, `bc:`, `js:`, `adm:`, `au:`, `mc:` search only that service.
 - Now playing cards: an image with the blurred cover as background, the cover, title, artist, progress, and the next track (`npcard` turns them off per guild).
 - Independent multi-voice playback sessions per guild, with separate queues per voice channel.
@@ -212,6 +212,8 @@ Default prefix: `!`
 - `now`, `queue [page]`, `history [page]`, `previous`, `replay`
 - `remove <index|from-to>`, `clear [from-to]`, `move <from> <to>`, `shuffle`, `loop <off|track|queue>`, `volume [0-200]`
 - `filter`, `eq`, `tempo`, `pitch`, `effects`, `lyrics`, `stats`
+- `export` sends the current queue as a CSV file
+- `kicktimer <seconds|off>` disconnects everyone from voice after the delay
 
 Playback pauses on its own while the voice channel is empty or the bot is server-muted, and continues once someone is back or the mute is lifted. Radio streams keep running.
 
@@ -255,6 +257,8 @@ Available when `LIBREFM_ENABLED=1` or `LISTENBRAINZ_ENABLED=1`. Scrobbling follo
 
 - `prefix`
 - `settings`
+- `language [en|de|pt-BR|es|tr|community <code>|reset]` sets the language of bot replies for the server
+- `permissions [#voice-channel]` lists the permissions Vinto is missing in this channel or the given voice channel
 - `minimalmode [on|off]` / `minimal [on|off]`
 - `volumedefault [0-200]`
 - `djrole`
@@ -274,6 +278,7 @@ Available when `LIBREFM_ENABLED=1` or `LISTENBRAINZ_ENABLED=1`. Scrobbling follo
 ### Extended Features
 
 - `mood`
+- `vote` shows the voter perks and whether they are active for you
 - `musicwebhook <set <url>|off|show>` posts track, error, queue and session events to a webhook. A Fluxer webhook URL gets a silent embed from Vinto, any other URL gets JSON with `type`, `guildId`, `voiceChannelId`, `track`, `text` and `timestamp`
 - `queueguard`
 - `template`

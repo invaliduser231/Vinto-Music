@@ -82,7 +82,7 @@ Resolution is intentionally layered:
    - Apple Music song, album, artist
    - Amazon Music song or album
    - Deezer track, album, playlist
-   - Tidal track, album, playlist, mix
+   - Tidal track, album, playlist, mix, artist
    - Bandcamp track or album
    - Audiomack song URLs
    - Mixcloud cloudcast and playlist-style URLs
@@ -99,7 +99,8 @@ Playback path notes:
 - Direct YouTube startup can optionally prefetch the next direct media URL before the normal playback call path when `ENABLE_YOUTUBE_PREFETCHED_PLAYBACK=1`.
 - SoundCloud and Audius use direct API-backed playback paths.
 - Deezer can use direct media URL resolution when `DEEZER_ARL` is available.
-- Spotify, Apple Music, Amazon Music, Tidal, Bandcamp, Audiomack, Mixcloud, and JioSaavn act as metadata resolvers only. They are mirrored to Deezer first when possible, otherwise YouTube.
+- Bandcamp streams directly through NodeLink.
+- Spotify, Apple Music, Amazon Music, Tidal, Audiomack, Mixcloud, and JioSaavn act as metadata resolvers only. They are mirrored to Deezer first when possible, otherwise YouTube.
 - Radio streams are treated as live sources and are not seekable.
 
 ## Session and Voice Lifecycle
