@@ -584,7 +584,7 @@ export function registerLibraryCommands(registry: CommandRegistry, h: LibraryHel
         await typedCtx.safeTyping?.();
         const validatedTrack = await validateRadioStationUrl(ctx, url);
         const saved = await library.setGuildStation?.(ctx.guildId, name, {
-          url: String(validatedTrack.url ?? url).trim() || url,
+          url,
           description: null,
           tags: [],
         }, ctx.authorId);

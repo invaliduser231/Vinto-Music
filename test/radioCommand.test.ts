@@ -850,13 +850,14 @@ test('station save still allows manage server without configured DJ roles', asyn
   assert.ok(execute);
 
   let savedName: string | null = null;
+  let savedUrl: unknown = null;
   const replies: string[] = [];
 
   await execute({
     guildId: '1474874137937518680',
     channelId: 'text-1',
     authorId: 'user-1',
-    args: ['save', 'Night', 'Shift', 'https://example.com/live.mp3'],
+    args: ['save', 'Night', 'Shift', 'https://example.com/live'],
     prefix: '!',
     config: {
       prefix: '!',
@@ -902,9 +903,10 @@ test('station save still allows manage server without configured DJ roles', asyn
       },
     },
     library: {
-      async setGuildStation(_guildId: string, name: string) {
+      async setGuildStation(_guildId: string, name: string, data: { url: string }) {
         savedName = name;
-        return { name, url: 'https://example.com/live.mp3' };
+        savedUrl = data.url;
+        return { name, url: data.url };
       },
     },
     sessions: {
@@ -915,7 +917,7 @@ test('station save still allows manage server without configured DJ roles', asyn
               return [{
                 title: 'Night Shift',
                 duration: 'Live',
-                url: 'https://example.com/live.mp3',
+                url: 'https://cdn.example.com/live?session=1',
                 source: 'radio-stream',
                 isLive: true,
               }];
@@ -938,5 +940,6 @@ test('station save still allows manage server without configured DJ roles', asyn
   } as never);
 
   assert.equal(savedName, 'Night Shift');
+  assert.equal(savedUrl, 'https://example.com/live');
   assert.ok(replies.some((entry) => entry.includes('Saved radio preset')));
 });
