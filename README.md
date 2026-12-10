@@ -12,6 +12,7 @@ Resilient, self-hosted music bot for Fluxer with persistent music data, queue sa
 [![Monitoring](https://img.shields.io/badge/Monitoring-healthz%20%7C%20readyz%20%7C%20metrics-0A66C2?style=for-the-badge)](#what-it-does)
 
 [![Invite Bot](https://img.shields.io/badge/Invite-Hosted%20Bot-ff2d78?style=for-the-badge)](https://fluxer.com/oauth2/authorize?client_id=1474774210677452817&scope=bot&permissions=36029106285308992)
+[![Communities](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdashboard.vinto.music%2Fapi%2Fstats&query=%24.guilds&label=Communities&color=ff2d78&style=for-the-badge&cacheSeconds=3600)](https://fluxer.com/oauth2/authorize?client_id=1474774210677452817&scope=bot&permissions=36029106285308992)
 [![Support Guild](https://img.shields.io/badge/Support-Vinto%20Guild-2ea44f?style=for-the-badge)](https://fluxer.gg/qDoq4Tf0)
 [![Website](https://img.shields.io/badge/Website-vinto.music-f54b8a?style=for-the-badge)](https://vinto.music)
 
