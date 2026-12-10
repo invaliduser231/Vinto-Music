@@ -19,6 +19,10 @@ test('an http endpoint is translated instead of prefixed', () => {
     toVoiceRoomUrl('https://my.fluxerinstance.com/livekit'),
     'wss://my.fluxerinstance.com/livekit',
   );
+  assert.equal(
+    toVoiceRoomUrl('https://chat.example.com:443/livekit'),
+    'wss://chat.example.com:443/livekit',
+  );
   assert.equal(toVoiceRoomUrl('http://livekit:7880'), 'ws://livekit:7880');
   assert.equal(toVoiceRoomUrl('HTTPS://Voice.Example.net'), 'wss://Voice.Example.net');
 });
