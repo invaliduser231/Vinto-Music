@@ -225,7 +225,7 @@ These are used only by `pnpm spotify:token`.
 | `YTDLP_YOUTUBE_CLIENT` | empty | Optional YouTube extractor profile(s). Comma-separated values are tried as a strategy list before fallback. |
 | `YTDLP_EXTRA_ARGS` | empty | Comma-separated extra yt-dlp args. |
 | `YTDLP_PROXY_URL` | empty | Optional yt-dlp proxy used only as a retry fallback for YouTube block errors. Keep credentials out of tracked files. |
-| `BGUTIL_POT_PROVIDER_IMAGE` | `brainicism/bgutil-ytdlp-pot-provider:1.3.1-node` | Docker image used by the Compose PO-token provider sidecar. |
+| `BGUTIL_POT_PROVIDER_IMAGE` | `brainicism/bgutil-ytdlp-pot-provider:2.0.2-node` | Docker image used by the Compose PO-token provider sidecar. |
 | `YOUTUBE_PLAYLIST_RESOLVER` | `ytdlp` | Playlist resolver order. Single-track YouTube metadata and startup also prefer hardened `yt-dlp`, with `play-dl` fallback when needed. |
 
 Notes:

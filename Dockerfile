@@ -16,7 +16,7 @@ RUN pnpm run build
 
 FROM node:26-bookworm-slim AS runtime
 
-ARG BGUTIL_YTDLP_POT_PROVIDER_VERSION=1.3.1
+ARG BGUTIL_YTDLP_POT_PROVIDER_VERSION=2.0.2
 
 ENV NODE_ENV=production \
     NODE_OPTIONS="--max-old-space-size=1024 --openssl-legacy-provider" \
