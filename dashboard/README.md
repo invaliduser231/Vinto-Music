@@ -39,6 +39,19 @@ It exists because Next.js route handlers cannot accept WebSocket upgrades. It
 reads the shard directory from the bot through `DASHBOARD_API_URL`, routes `/ws`
 by the guild id in the query string and leaves every other request to Next.js.
 
+## Public stats
+
+`GET /api/stats` needs no sign-in and allows any origin, so websites can show
+the bot's numbers:
+
+```json
+{ "guilds": 512, "members": 40000, "playing": 48, "listeners": 90, "updatedAt": "2026-12-10T22:00:00.000Z" }
+```
+
+It reads `GET /api/v1/stats` from the bot, caches the result for a minute and
+keeps answering with the last known numbers while the bot is unreachable.
+`members`, `playing` and `listeners` are `null` until every shard has reported.
+
 ## Fluxer OAuth
 
 Optional. Set `FLUXER_OAUTH_CLIENT_ID`, `FLUXER_OAUTH_CLIENT_SECRET`, and `AUTH_COOKIE_SECRET` in `.env.local`.
