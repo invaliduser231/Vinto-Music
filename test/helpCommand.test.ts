@@ -84,7 +84,7 @@ test('help shows every command on one page grouped by category', async () => {
     'Vinto',
   ]);
   assert.ok(embed.fields?.[0]?.value.includes('`play` `playnext` `search` `pick`'));
-  assert.equal(embed.fields?.at(-1)?.value, '`help` `support` `ping` `donate` `vote`');
+  assert.equal(embed.fields?.at(-1)?.value, '`help` `support` `invite` `ping` `donate` `vote`');
   const listed = (embed.fields ?? []).flatMap((field) => field.value.match(/`[^`]+`/g) ?? []);
   assert.equal(listed.length, registry.list().length);
   assert.ok(!listed.includes('`eval`'));

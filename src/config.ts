@@ -300,6 +300,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     fluxerlistBotId: env.FLUXERLIST_BOT_ID?.trim() || null,
     fluxerlistApiBase: (env.FLUXERLIST_API_BASE?.trim() || 'https://fluxerlist.com').replace(/\/+$/, ''),
     fluxerlistStatsIntervalMs: Math.max(FLUXERLIST_MIN_INTERVAL_MS, parsePositiveInt(env.FLUXERLIST_STATS_INTERVAL_MS, 1_800_000)),
+    inviteUrl: env.INVITE_URL?.trim() || null,
     voteRewardsEnabled: parseBool(env.VOTE_REWARDS_ENABLED, false),
     voteRefreshIntervalMs: Math.max(FLUXERLIST_MIN_INTERVAL_MS, parsePositiveInt(env.VOTE_REFRESH_INTERVAL_MS, 3_600_000)),
     voteUrl: env.VOTE_URL?.trim() || null,

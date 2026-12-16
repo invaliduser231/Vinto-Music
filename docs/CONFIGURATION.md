@@ -286,6 +286,7 @@ floor of five minutes and the defaults stay well inside that budget.
 | `VOTE_REWARDS_ENABLED` | `0` | Raise per user limits for people who voted. Votes are kept permanently in the `fluxerlist_voters` collection. |
 | `VOTE_REFRESH_INTERVAL_MS` | `3600000` | How often shard 0 reads the voter list, at least `300000`. It stops at the first page with a known voter. Other shards read new voters from MongoDB every five minutes. The `vote` command checks a single user right away, at most once per user every ten minutes. |
 | `VOTE_URL` | empty | Link shown by the `vote` command. |
+| `INVITE_URL` | empty | Link shown by the `invite` command, for example the bot's FluxerList page so invites count there. Without it the command says that no link is set up. |
 | `PLAY_LOG_RETENTION_DAYS` | `400` | How long the play log behind `charts` and `wrapped` keeps a track end, through a TTL index on `play_events`. One entry is roughly 300 bytes. |
 | `BOT_EVENTS_RETENTION_DAYS` | `400` | How long `bot_events` keeps process starts, shutdowns and outage events for `diag stability`, through a TTL index. |
 | `ANALYTICS_ENABLED` | `1` | Record commands, session ends, playback errors, guild joins and leaves and system samples for the admin panel. |

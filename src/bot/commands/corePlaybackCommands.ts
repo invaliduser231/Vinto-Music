@@ -574,6 +574,24 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
   }));
 
   registry.register(createCommand({
+    name: 'invite',
+    category: 'vinto',
+    aliases: ['addbot'],
+    description: 'Get the link to add the bot to another community.',
+    usage: 'invite',
+    async execute(ctx: PlaybackCommandContext) {
+      const inviteUrl = String(ctx.config.inviteUrl ?? '').trim();
+      if (!inviteUrl) {
+        await ctx.reply.warning(ctx.t('invite.unavailable'));
+        return;
+      }
+      await ctx.reply.info('', [
+        { name: ctx.t('invite.link'), value: inviteUrl },
+      ], { title: ctx.t('invite.title') });
+    },
+  }));
+
+  registry.register(createCommand({
     name: 'ping',
     category: 'vinto',
     description: 'Show current latency.',
