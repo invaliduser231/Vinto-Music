@@ -928,7 +928,7 @@ export class CommandRouter {
         session?.settings?.nowPlayingThreadEnabled === true,
         eventT('npthread.name'),
       );
-      const published = await this._publishNowPlaying(session, track, targetChannelId, localizedChannelTag, eventT);
+      const published = await this._publishNowPlaying(session, track, targetChannelId, localizedChannelTag, eventT, targetChannelId !== channelId);
       const nowPlayingText = eventT('events.nowPlaying', { channel: localizedChannelTag, title: escapeMarkdown(String(track.title)), duration: String(track.duration) });
       if (!published) {
         await this._safeReply(
@@ -1308,6 +1308,7 @@ export class CommandRouter {
     channelId: string,
     voiceChannelTag: string,
     eventT: ReturnType<typeof createTranslator>,
+    keepPrevious = false,
   ): Promise<boolean> {
     if (session?.settings?.minimalMode === true) return false;
     if (this.config.enableEmbeds === false) return false;
@@ -1320,7 +1321,7 @@ export class CommandRouter {
     const requestedBy = String(track?.requestedBy ?? '').trim();
     const scrobblerFooter = await this._buildScrobbleFooter(session, eventT);
 
-    const cardSent = await this._publishNowPlayingCard(session, track, channelId, messageKey, requestedBy, scrobblerFooter, eventT);
+    const cardSent = await this._publishNowPlayingCard(session, track, channelId, messageKey, requestedBy, scrobblerFooter, eventT, keepPrevious);
     if (cardSent) return true;
 
     const embed = buildEmbed({
@@ -1341,7 +1342,7 @@ export class CommandRouter {
       flags: SUPPRESS_NOTIFICATIONS_FLAG,
     };
 
-    const existing = this.nowPlayingMessages.get(messageKey);
+    const existing = keepPrevious ? null : this.nowPlayingMessages.get(messageKey);
     if (existing && existing.channelId === channelId && !existing.isCard) {
       const edited = await this.rest.editMessage(channelId, existing.messageId, payload).catch(() => null);
       if (edited) {
@@ -1381,6 +1382,7 @@ export class CommandRouter {
     requestedBy: string,
     scrobblerFooter: string | null,
     eventT: ReturnType<typeof createTranslator>,
+    keepPrevious = false,
   ): Promise<boolean> {
     if (!this.rest.sendFile) return false;
     const guildConfig = await this._resolveGuildConfig(String(session?.guildId ?? '').trim() || null);
@@ -1421,7 +1423,7 @@ export class CommandRouter {
     if (!sent) return false;
 
     const previous = this.nowPlayingMessages.get(messageKey);
-    if (previous) {
+    if (previous && !keepPrevious) {
       await this.rest.deleteMessage?.(previous.channelId, previous.messageId).catch(() => null);
     }
     const messageId = String((sent as { id?: unknown })?.id ?? '').trim();

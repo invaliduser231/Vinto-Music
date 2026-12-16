@@ -157,3 +157,26 @@ test('track start falls back to the embed when the upload fails', async () => {
   assert.equal(await router._publishNowPlaying(session, track, '4000004', '', ((key: string) => key) as never), true);
   assert.equal(messages.length, 1);
 });
+
+test('in a now playing thread every card stays as a track log', async () => {
+  let counter = 0;
+  const { router, files, deleted } = createRouter(async () => ({ id: `card-${++counter}` }));
+  const t = (key: string) => key;
+
+  assert.equal(await router._publishNowPlaying(session, track, '5000005', '', t as never, true), true);
+  assert.equal(await router._publishNowPlaying(session, track, '5000005', '', t as never, true), true);
+
+  assert.equal(files.length, 2);
+  assert.deepEqual(deleted, []);
+});
+
+test('in a now playing thread embeds are posted instead of edited', async () => {
+  const { router, messages, deleted } = createRouter(null);
+  const t = (key: string) => key;
+
+  await router._publishNowPlaying(session, track, '5000005', '', t as never, true);
+  await router._publishNowPlaying(session, track, '5000005', '', t as never, true);
+
+  assert.equal(messages.length, 2);
+  assert.deepEqual(deleted, []);
+});

@@ -272,7 +272,7 @@ Available when `LIBREFM_ENABLED=1` or `LISTENBRAINZ_ENABLED=1`. Scrobbling follo
 - `earrape [on|off]`
 - `normalize [on|off]` evens out loudness differences between tracks
 - `stageradio [on|off]` lets Vinto start a stage on its own and keep the current track as the stage topic, on by default
-- `npthread [on|off]` posts now playing messages in one thread per session
+- `npthread [on|off]` posts now playing messages in one thread per session and keeps them there as a track log
 - `channelbitrate [on|off]` streams at the bitrate set on the voice channel instead of `VOICE_MAX_BITRATE`
 - `autoplay [on|off]`
 
