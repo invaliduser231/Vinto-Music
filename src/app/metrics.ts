@@ -24,6 +24,7 @@ const KNOWN_DESTROY_REASONS: ReadonlySet<string> = new Set([
   'restore_failed',
   'unknown_guild',
   'guild_left',
+  'admin',
 ]);
 const KNOWN_CLOSE_CODES: ReadonlySet<number> = new Set([
   1000, 1001, 1005, 1006, 1011, 1012,

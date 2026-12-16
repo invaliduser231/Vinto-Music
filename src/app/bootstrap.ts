@@ -58,6 +58,9 @@ import {
 } from './metrics.ts';
 import { startHealthProbe } from './healthProbe.ts';
 import { bindBotEvents, type BotEventsBinding } from './botEventsBinding.ts';
+import { setupAnalytics, type AnalyticsHandle } from './analyticsSetup.ts';
+import { AdminControls } from '../monitoring/admin/adminControls.ts';
+import { AdminApi } from '../monitoring/admin/adminApi.ts';
 import { BotEventLog } from '../bot/services/botEventLog.ts';
 import { StabilityReport } from '../bot/services/stabilityReport.ts';
 import { getAppVersion } from '../utils/appVersion.ts';
@@ -743,6 +746,45 @@ export async function startApp() {
 
   setBotUserId(me?.id, 'rest');
 
+  const analytics: AnalyticsHandle | null = config.analyticsEnabled
+    ? await setupAnalytics({
+      collection: (name) => mongo.collection(name),
+      registry: metricSet.registry,
+      config,
+      version: getAppVersion(),
+      gateway,
+      sessions: sessions as never,
+      guilds: guildStateCache,
+      usersInChannel: (guildId, channelId) => voiceStateStore.getUsersInChannel(guildId, channelId),
+      botUserId: () => resolvedBotUserId,
+      logger: logger.child('analytics'),
+    })
+    : null;
+  router.analytics = analytics?.recorder ?? null;
+  const adminControls = new AdminControls({
+    collection: (name) => mongo.collection(name),
+    logger: logger.child('admin'),
+  });
+  await adminControls.init().catch((err) => {
+    logger.warn('Admin state setup failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  });
+  router.adminControls = adminControls;
+  router.adminUserIds = new Set(config.adminUserIds);
+  gateway.on('guild_joined', ({ guildId }: { guildId: string }) => {
+    if (!adminControls.isGuildBlocked(guildId)) return;
+    logger.info('Leaving a blocked guild', { guildId });
+    rest.request('DELETE', `/users/@me/guilds/${guildId}`).catch((err: unknown) => {
+      logger.warn('Failed to leave a blocked guild', {
+        guildId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+  });
+  analytics?.start();
+
+
   const fluxerlistLogger = logger.child('fluxerlist');
   const pushFluxerListStatsSafe = async (reason: string): Promise<void> => {
     if (!config.fluxerlistStatsEnabled || !config.fluxerlistApiKey) return;
@@ -910,6 +952,23 @@ export async function startApp() {
     enabled: config.dashboardApiEnabled,
     listShards: () => shardRegistry.list(),
     shardTotals: () => shardRegistry.totals(),
+    admin: config.adminUserIds.length
+      ? new AdminApi({
+        collection: (name) => mongo.collection(name),
+        controls: adminControls,
+        adminUserIds: config.adminUserIds,
+        shardId: config.shardId,
+        shardCount: config.shardCount,
+        version: getAppVersion(),
+        startedAt,
+        sessions: sessions as never,
+        guilds: guildStateCache,
+        usersInChannel: (guildId, channelId) => voiceStateStore.getUsersInChannel(guildId, channelId),
+        botUserId: () => resolvedBotUserId,
+        rest: rest as never,
+        logger: logger.child('admin'),
+      })
+      : null,
     host: config.dashboardApiHost,
     port: config.dashboardApiPort,
     secret: config.dashboardApiSecret,
@@ -1233,6 +1292,8 @@ export async function startApp() {
         error: err instanceof Error ? err.message : String(err),
       });
     });
+    await analytics?.stop().catch(() => null);
+    adminControls.stop();
     await botEvents.drain(2_000);
     botEvents.stop();
     await mongo.close().catch((err) => {

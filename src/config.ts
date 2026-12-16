@@ -211,6 +211,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     voiceMaxBitrate: parsePositiveInt(env.VOICE_MAX_BITRATE, 192_000),
     playLogRetentionDays: parsePositiveInt(env.PLAY_LOG_RETENTION_DAYS, 400),
     botEventsRetentionDays: parsePositiveInt(env.BOT_EVENTS_RETENTION_DAYS, 400),
+    analyticsEnabled: parseBool(env.ANALYTICS_ENABLED, true),
+    analyticsRetentionDays: parsePositiveInt(env.ANALYTICS_RETENTION_DAYS, 400),
+    analyticsSampleRetentionDays: parsePositiveInt(env.ANALYTICS_SAMPLE_RETENTION_DAYS, 14),
+    analyticsHashSecret: env.ANALYTICS_HASH_SECRET?.trim() || null,
+    adminUserIds: String(env.ADMIN_USER_IDS?.trim() || env.BOT_OWNER_USER_ID || '')
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter((entry) => /^\d+$/.test(entry)),
     voiceConnectTimeoutMs: parsePositiveInt(env.VOICE_CONNECT_TIMEOUT_MS, 8_000),
     voiceE2eeEnabled: parseBool(env.VOICE_E2EE_ENABLED, false),
 

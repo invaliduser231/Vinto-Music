@@ -47,6 +47,8 @@ import type { LastFmBundle, ScrobbleAccountsBundle } from './commands/helpers/ty
 import { toLastFmTrack, trackIdentity } from '../integrations/lastfm/trackMetadata.ts';
 import { evaluateMirrorCandidate, normalizeMirrorText } from '../player/musicPlayer/mirrorMatch.ts';
 import type { ShardTotals } from './services/shardRegistry.ts';
+import type { AnalyticsRecorder, CommandRecord } from '../analytics/analyticsRecorder.ts';
+import type { AdminControls } from '../monitoring/admin/adminControls.ts';
 
 type RouterContextOptions = {
   prefix?: string;
@@ -306,6 +308,9 @@ export class CommandRouter {
   botAvatarUrl: string | null;
   startedAt: number | Date | null | undefined;
   metrics: MetricsLike | null;
+  analytics: Pick<AnalyticsRecorder, 'recordCommand'> | null;
+  adminControls: Pick<AdminControls, 'isGuildBlocked' | 'isUserBlocked' | 'maintenance'> | null;
+  adminUserIds: Set<string>;
   errorReporter: ErrorReporterLike | null;
   guildOpLocks: Map<string, number>;
   helpPaginations: Map<string, HelpPaginationState>;
@@ -347,6 +352,9 @@ export class CommandRouter {
     this.botAvatarUrl = options.botAvatarUrl ?? null;
     this.startedAt = options.startedAt;
     this.metrics = options.metrics ?? null;
+    this.analytics = null;
+    this.adminControls = null;
+    this.adminUserIds = new Set();
     this.errorReporter = options.errorReporter ?? null;
     this.guildOpLocks = new Map();
     this.helpPaginations = new Map();
@@ -421,24 +429,57 @@ export class CommandRouter {
     }
 
     let parsed = parseCommand(content, configuredPrefix);
+    let prefixKind: CommandRecord['prefixKind'] = configuredPrefix === fallbackPrefix ? 'default' : 'custom';
     if (!parsed && this.config.allowDefaultPrefixFallback && configuredPrefix !== fallbackPrefix) {
       parsed = parseCommand(content, fallbackPrefix);
+      prefixKind = 'default';
     }
     if (!parsed) {
       parsed = parseMentionCommand(content, this.botUserId);
+      prefixKind = 'mention';
     }
     if (!parsed && !guildId) {
       parsed = parseDirectMessageToken(content);
+      prefixKind = 'dm';
     }
     if (!parsed) return;
 
+    const commandStartedAt = Date.now();
+    const commandAuthorId = message.author?.id ?? message.user_id ?? message.member?.user?.id ?? null;
+    let commandLocale: string | null = null;
+    const countCommand = (name: string, outcome: string, error: unknown = null) => {
+      this.metrics?.commandsTotal?.inc?.(1, { command: name, outcome });
+      this.analytics?.recordCommand({
+        command: name,
+        alias: name === 'unknown' ? null : parsed.name,
+        outcome,
+        guildId,
+        userId: commandAuthorId,
+        args: name === 'unknown' ? null : parsed.args,
+        durationMs: Date.now() - commandStartedAt,
+        locale: commandLocale,
+        prefixKind,
+        error,
+      });
+    };
+
     const command = this.registry.resolve(parsed.name);
     if (!command) {
-      this.metrics?.commandsTotal?.inc?.(1, { command: 'unknown', outcome: 'unknown' });
+      countCommand('unknown', 'unknown');
       return;
     }
     if (guildId && this._isBotTimedOut(guildId)) {
-      this.metrics?.commandsTotal?.inc?.(1, { command: command.name, outcome: 'bot_timed_out' });
+      countCommand(command.name, 'bot_timed_out');
+      return;
+    }
+    if (this.adminControls?.isUserBlocked(commandAuthorId) || (guildId && this.adminControls?.isGuildBlocked(guildId))) {
+      countCommand(command.name, 'blocked');
+      return;
+    }
+    const maintenance = this.adminControls?.maintenance;
+    if (maintenance?.enabled && !this.adminUserIds.has(String(commandAuthorId ?? ''))) {
+      countCommand(command.name, 'maintenance');
+      await this._safeReply(channelId, 'warning', maintenance.message || 'Vinto is under maintenance right now. Please try again later.', undefined, undefined);
       return;
     }
 
@@ -446,6 +487,7 @@ export class CommandRouter {
       message.author?.id ?? message.user_id ?? message.member?.user?.id ?? null,
       guildConfig
     );
+    commandLocale = locale ?? null;
 
     const authorId = message.author?.id ?? message.user_id ?? message.member?.user?.id ?? null;
     await this.voiceStateStore.resolveStageAudienceMember?.(message, this.rest).catch(() => null);
@@ -456,7 +498,7 @@ export class CommandRouter {
       hasVoted: authorId ? Boolean(this.voteService?.hasVoted(authorId)) : false,
     });
     if (context.guildId && this._isOutsideCommandChannels(guildConfig, channelId, command.name)) {
-      this.metrics?.commandsTotal?.inc?.(1, { command: command.name, outcome: 'wrong_channel' });
+      countCommand(command.name, 'wrong_channel');
       await this._redirectToCommandChannels(message, channelId, guildConfig?.settings?.commandChannelIds ?? [], context.t);
       return;
     }
@@ -474,7 +516,7 @@ export class CommandRouter {
             channelId: context.channelId,
             command: command.name,
           });
-          this.metrics?.commandsTotal?.inc?.(1, { command: command.name, outcome: 'blocked_bot_send_perm' });
+          countCommand(command.name, 'blocked_bot_send_perm');
           return;
         }
       }
@@ -503,7 +545,7 @@ export class CommandRouter {
           rest: this.rest,
         });
         if (stageChannelId) {
-          this.metrics?.commandsTotal?.inc?.(1, { command: String(command.name), outcome: 'stage_audience' });
+          countCommand(String(command.name), 'stage_audience');
           await context.reply.warning([
             context.t('stage.audienceNoControl', { channel: `<#${stageChannelId}>` }),
             subtext(context.t('stage.audienceNoControlHint')),
@@ -514,11 +556,11 @@ export class CommandRouter {
 
       this._noticeDegradedGuild(context);
       await command.execute(context);
-      this.metrics?.commandsTotal?.inc?.(1, { command: commandName, outcome: 'success' });
+      countCommand(commandName, 'success');
     } catch (err) {
       const commandName = String(command.name ?? '').trim() || 'unknown';
       if (err instanceof ValidationError) {
-        this.metrics?.commandsTotal?.inc?.(1, { command: commandName, outcome: 'validation_error' });
+        countCommand(commandName, 'validation_error');
         const localized = err.translationKey
           ? context.t.optional(err.translationKey, err.translationParams ?? undefined)
           : null;
@@ -527,7 +569,7 @@ export class CommandRouter {
         return;
       }
 
-      this.metrics?.commandsTotal?.inc?.(1, { command: commandName, outcome: 'internal_error' });
+      countCommand(commandName, 'internal_error', err);
       this.logger?.error?.('Command execution failed', {
         command: commandName,
         guildId: context.guildId,

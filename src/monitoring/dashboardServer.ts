@@ -1,4 +1,5 @@
 import http from 'node:http';
+import type { AdminApi } from './admin/adminApi.ts';
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { SessionManager } from '../bot/sessionManager.ts';
@@ -82,6 +83,7 @@ type DashboardServerOptions = {
   shardAssignment?: ShardAssignment | null;
   listShards?: (() => Promise<ShardRecord[]>) | null;
   shardTotals?: (() => Promise<ShardTotals | null>) | null;
+  admin?: AdminApi | null;
 };
 
 type ClientSubscription = {
@@ -199,6 +201,7 @@ export class DashboardServer {
   shardAssignment: ShardAssignment;
   listShards: (() => Promise<ShardRecord[]>) | null;
   shardTotals: (() => Promise<ShardTotals | null>) | null;
+  admin: AdminApi | null;
   scrobbleAccounts: DashboardScrobbleAccounts;
   botGuildMembershipCache: Map<string, { present: boolean; expiresAt: number }>;
   memberProfileCache: TtlCache<DashboardMemberProfile>;
@@ -243,6 +246,7 @@ export class DashboardServer {
     this.shardAssignment = options.shardAssignment ?? { shardId: 0, shardCount: 1 };
     this.listShards = options.listShards ?? null;
     this.shardTotals = options.shardTotals ?? null;
+    this.admin = options.admin ?? null;
     this.scrobbleAccounts = new DashboardScrobbleAccounts({
       ...(options.scrobbleServices ?? {}),
       lastfm: this.lastfm,
@@ -370,7 +374,7 @@ export class DashboardServer {
     const path = url.pathname;
 
     const queryGuildId = String(url.searchParams.get('guildId') ?? '').trim();
-    if (queryGuildId && this._rejectForeignGuild(req, res, queryGuildId)) return;
+    if (queryGuildId && !path.startsWith('/api/v1/admin/') && this._rejectForeignGuild(req, res, queryGuildId)) return;
 
     if (path === '/api/v1/guild' && req.method === 'GET') {
       void this._handleGuildGet(req, res, url);
@@ -429,6 +433,12 @@ export class DashboardServer {
 
     if (path === '/api/v1/guild/settings' && req.method === 'PATCH') {
       void this._handleGuildSettingsPatch(req, res, url);
+      return;
+    }
+
+    if (path.startsWith('/api/v1/admin/') && this.admin) {
+      if (!this._authorizeRequest(req, res)) return;
+      void this.admin.handle(req, res, url);
       return;
     }
 
