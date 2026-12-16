@@ -4,7 +4,7 @@
 
 # Vinto Music Bot
 
-Resilient, self-hosted music bot for Fluxer with persistent music data, queue safety, and operational monitoring.
+Music bot for Fluxer. Plays YouTube, SoundCloud, Deezer, Bandcamp and radio, imports Spotify and Apple Music links, scrobbles to Last.fm and keeps playing 24/7. Invite the hosted bot or run your own with Docker Compose.
 
 [![Node.js](https://img.shields.io/badge/Node.js-24%2B-339933?style=for-the-badge&logo=node.js&logoColor=white)](#requirements)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Required-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](#requirements)
