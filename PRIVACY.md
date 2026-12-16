@@ -1,53 +1,58 @@
 # Privacy Policy
 
-Last updated: March 8, 2026
+Last updated: December 16, 2026
+
+This file describes what the code stores by default. The hosted Vinto bot is covered by the
+privacy policy at https://vinto.music/legal/privacy/.
 
 ## Data We Process
 
-This bot processes and stores the minimum data required to provide music features:
+The bot reacts to commands and events. It does not store message content, voice audio or
+uploaded files.
 
-- Guild/server configuration:
-  - command prefix
-  - playback settings (dedupe, 24/7, vote-skip)
-  - DJ role ids
-  - optional music log channel id
-- User and guild music data:
-  - saved guild playlists
-  - user favorites
-  - guild playback history
-  - queue templates
-  - queue guard configuration
-  - voice-channel playback profiles
-  - optional weekly recap channel and recap send-state
-  - optional session panel channel/message state
+- Guild configuration:
+  - command prefix, language and playback settings (dedupe, 24/7, vote-skip)
+  - DJ role ids and allowed music channels
+  - optional channels for music logs, recaps and session panels
   - optional music webhook target URL
-- Lightweight preference and usage signals:
-  - requester ids attached to saved tracks/history entries
-  - per-user taste terms derived from track metadata
-  - per-guild user reputation counters such as plays, skips, and favorites
-- Runtime/operational data:
-  - structured logs
-  - optional metrics
-  - optional error traces (if Sentry is enabled by operator)
+- Music data:
+  - guild playlists, user favorites, guild playback history and queue templates
+  - requester ids attached to saved tracks and history entries
+  - per-user taste terms and per-guild reputation counters (plays, skips, favorites)
+  - a play log of finished tracks for `charts` and `wrapped`
+- Linked accounts, only after a user connects them:
+  - Last.fm and Libre.fm session keys and ListenBrainz user tokens, stored encrypted
+  - failed scrobbles waiting for a retry
+- Votes, when FluxerList vote rewards are enabled: ids of users who voted
+- Analytics, when `ANALYTICS_ENABLED=1`: commands, session ends, playback errors, guild joins and
+  leaves and system samples. User ids are replaced by a keyed hash, and without
+  `ANALYTICS_HASH_SECRET` no user reference is kept.
+- Runtime data: structured logs, optional metrics and optional error traces (Sentry)
 
 ## How Data Is Used
 
-Data is used only to operate bot functionality and reliability:
+Data is used only to operate the bot:
 
-- execute commands
-- persist queue/library features
-- enforce configured permissions/rules
+- execute commands and persist library features
+- enforce configured permissions and rules
+- scrobble to the services a user linked
+- generate recaps, charts and personal stats
 - monitor uptime and failures
-- generate optional recap, template, and personalization features
 
 ## Data Retention
 
-Data is retained until removed by command, overwritten by user action, or deleted by the operator.
+- Playlists, favorites, history, settings and linked accounts stay until they are removed by
+  command or deleted by the operator.
+- The play log is kept for `PLAY_LOG_RETENTION_DAYS` (default 400).
+- Analytics events and hourly system data are kept for `ANALYTICS_RETENTION_DAYS` (default 400),
+  per minute samples for `ANALYTICS_SAMPLE_RETENTION_DAYS` (default 14).
 
 ## Data Sharing
 
-No data is sold. Data may be processed by infrastructure providers used by the bot operator
-(hosting, database, monitoring).
+No data is sold. Data is processed by the infrastructure providers the operator uses (hosting,
+database, monitoring). Scrobbles go to Last.fm, Libre.fm or ListenBrainz only for users who linked
+an account there. The guild count and the command list are posted to bot lists when the operator
+enables it.
 
 ## Security
 
