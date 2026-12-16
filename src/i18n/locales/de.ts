@@ -927,6 +927,8 @@ export const de: Catalog = {
   'radio.scopeCommunity': 'Community',
   'radio.scopeBuiltIn': 'Mitgeliefert',
   'mention.help': 'Mit `{command}` siehst du alle Befehle.',
+  'welcome.message': 'Danke, dass ihr Vinto hinzugefügt habt. Geht in einen Sprachkanal und schreibt `{prefix}play <Song oder Link>`.\n`{prefix}help` zeigt alle Befehle, mit `{prefix}language` stellt ihr die Sprache ein und mit `{prefix}prefix` das Präfix.',
+  'welcome.dashboard': 'Warteschlange, Einstellungen und Songtexte gibt es auch im Dashboard: {url}',
   'now.artist': 'Künstler',
   'now.detectFailed': 'Der aktuelle Song konnte nicht erkannt werden.',
   'now.noStreamMetadata': 'Der Stream liefert keine Metadaten. Setze `AUDD_API_TOKEN`, um auf Audio-Erkennung auszuweichen.',

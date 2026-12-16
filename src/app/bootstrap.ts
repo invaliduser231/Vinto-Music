@@ -61,6 +61,7 @@ import { bindBotEvents, type BotEventsBinding } from './botEventsBinding.ts';
 import { setupAnalytics, type AnalyticsHandle } from './analyticsSetup.ts';
 import { AdminControls } from '../monitoring/admin/adminControls.ts';
 import { AdminApi } from '../monitoring/admin/adminApi.ts';
+import { WelcomeMessenger } from '../bot/services/welcomeMessage.ts';
 import { BotEventLog } from '../bot/services/botEventLog.ts';
 import { StabilityReport } from '../bot/services/stabilityReport.ts';
 import { getAppVersion } from '../utils/appVersion.ts';
@@ -772,8 +773,25 @@ export async function startApp() {
   });
   router.adminControls = adminControls;
   router.adminUserIds = new Set(config.adminUserIds);
-  gateway.on('guild_joined', ({ guildId }: { guildId: string }) => {
-    if (!adminControls.isGuildBlocked(guildId)) return;
+  const welcome = config.welcomeMessageEnabled
+    ? new WelcomeMessenger({
+      canSend: (guildId, channelId) => permissions.canBotSendMessages(guildId, channelId),
+      send: (channelId, text) => router.responder.info(channelId, text),
+      prefix: config.prefix,
+      fallbackLocale: config.defaultLanguage,
+      dashboardUrl: config.dashboardPublicUrl,
+      logger: logger.child('welcome'),
+    })
+    : null;
+  gateway.on('guild_joined', ({ guildId, guild }: { guildId: string; guild?: unknown }) => {
+    if (!adminControls.isGuildBlocked(guildId)) {
+      if (!welcome) return;
+      const timer = setTimeout(() => {
+        welcome.greet((guild ?? { id: guildId }) as never).catch(() => null);
+      }, 3_000);
+      timer.unref?.();
+      return;
+    }
     logger.info('Leaving a blocked guild', { guildId });
     rest.request('DELETE', `/users/@me/guilds/${guildId}`).catch((err: unknown) => {
       logger.warn('Failed to leave a blocked guild', {

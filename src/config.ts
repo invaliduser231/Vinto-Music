@@ -211,6 +211,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     voiceMaxBitrate: parsePositiveInt(env.VOICE_MAX_BITRATE, 192_000),
     playLogRetentionDays: parsePositiveInt(env.PLAY_LOG_RETENTION_DAYS, 400),
     botEventsRetentionDays: parsePositiveInt(env.BOT_EVENTS_RETENTION_DAYS, 400),
+    welcomeMessageEnabled: parseBool(env.WELCOME_MESSAGE_ENABLED, true),
+    dashboardPublicUrl: /^https?:\/\//i.test(String(env.DASHBOARD_PUBLIC_URL ?? '').trim()) ? String(env.DASHBOARD_PUBLIC_URL).trim().replace(/\/+$/, '') : null,
     analyticsEnabled: parseBool(env.ANALYTICS_ENABLED, true),
     analyticsRetentionDays: parsePositiveInt(env.ANALYTICS_RETENTION_DAYS, 400),
     analyticsSampleRetentionDays: parsePositiveInt(env.ANALYTICS_SAMPLE_RETENTION_DAYS, 14),

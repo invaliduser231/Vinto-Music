@@ -927,6 +927,8 @@ export const tr: Catalog = {
   'radio.scopeCommunity': 'Topluluk',
   'radio.scopeBuiltIn': 'Hazır',
   'mention.help': 'Tüm komutları görmek için `{command}` yaz.',
+  'welcome.message': 'Vinto\'yu eklediğiniz için teşekkürler. Bir ses kanalına girin ve başlamak için `{prefix}play <şarkı veya bağlantı>` yazın.\n`{prefix}help` tüm komutları gösterir, `{prefix}language` dili, `{prefix}prefix` ise öneki değiştirir.',
+  'welcome.dashboard': 'Sıra, ayarlar ve şarkı sözleri panelde de var: {url}',
   'now.artist': 'Sanatçı',
   'now.detectFailed': 'Çalan şarkıyı tanıyamadım.',
   'now.noStreamMetadata': 'Yayında meta veri yok. Ses tanımaya geçmek için `AUDD_API_TOKEN` ayarla.',

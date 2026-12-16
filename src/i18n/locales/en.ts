@@ -925,6 +925,8 @@ export const en = {
   'radio.scopeCommunity': 'Community',
   'radio.scopeBuiltIn': 'Built-in',
   'mention.help': 'Use `{command}` to see all commands.',
+  'welcome.message': 'Thanks for adding Vinto. Join a voice channel and type `{prefix}play <song or link>` to start.\n`{prefix}help` lists all commands, `{prefix}language` sets the language and `{prefix}prefix` changes the prefix.',
+  'welcome.dashboard': 'Queue, settings and lyrics are also in the dashboard: {url}',
   'now.artist': 'Artist',
   'now.detectFailed': 'Could not detect the current song.',
   'now.noStreamMetadata': 'No stream metadata available. Set `AUDD_API_TOKEN` for audio recognition fallback.',
