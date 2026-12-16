@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.24.0] - 2026-12-16
+
+- Welcome: a short start guide in the language of the community when Vinto is added, with the dashboard link when `DASHBOARD_PUBLIC_URL` is set (`WELCOME_MESSAGE_ENABLED`)
+- Now playing threads: every track keeps its message in the thread instead of replacing the previous one
+- Tests: welcome message, now playing track log
+
 ## [0.23.1] - 2026-12-16
 
 - Fixes:
