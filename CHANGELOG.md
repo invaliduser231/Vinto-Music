@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.23.0] - 2026-12-16
+
+- Admin panel: `/admin` in the dashboard for the bot owner, with overview, live sessions, communities, growth, commands, playback, users, stability and controls
+- Analytics: commands, session ends, playback errors, guild joins and leaves and per minute system samples are stored in MongoDB, user IDs only as a keyed hash
+- Controls: maintenance mode, announcements to active sessions, blocklist for users and communities, audit log
+- Config: `ADMIN_USER_IDS`, `ANALYTICS_ENABLED`, `ANALYTICS_RETENTION_DAYS`, `ANALYTICS_SAMPLE_RETENTION_DAYS`, `ANALYTICS_HASH_SECRET`
+- Tests: analytics recorder, guild registry, system sampler, admin API
+
 ## [0.22.1] - 2026-12-16
 
 - Fixes:
