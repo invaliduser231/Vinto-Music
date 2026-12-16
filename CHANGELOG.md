@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.23.1] - 2026-12-16
+
+- Fixes:
+  - the admin panel is rendered per request instead of once at build time, where it was baked in as not found
+
 ## [0.23.0] - 2026-12-16
 
 - Admin panel: `/admin` in the dashboard for the bot owner, with overview, live sessions, communities, growth, commands, playback, users, stability and controls
