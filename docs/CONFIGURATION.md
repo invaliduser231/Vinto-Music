@@ -286,6 +286,10 @@ floor of five minutes and the defaults stay well inside that budget.
 | `VOTE_URL` | empty | Link shown by the `vote` command. |
 | `PLAY_LOG_RETENTION_DAYS` | `400` | How long the play log behind `charts` and `wrapped` keeps a track end, through a TTL index on `play_events`. One entry is roughly 300 bytes. |
 | `BOT_EVENTS_RETENTION_DAYS` | `400` | How long `bot_events` keeps process starts, shutdowns and outage events for `diag stability`, through a TTL index. |
+| `ANALYTICS_ENABLED` | `1` | Record commands, session ends, playback errors, guild joins and leaves and system samples for the admin panel. |
+| `ANALYTICS_RETENTION_DAYS` | `400` | TTL for `analytics_events` and `system_hourly`. `guild_registry`, `guild_events` and `analytics_daily` are kept. |
+| `ANALYTICS_SAMPLE_RETENTION_DAYS` | `14` | TTL for the per minute `system_samples`. |
+| `ANALYTICS_HASH_SECRET` | empty | Key for the HMAC that replaces user IDs in analytics. Without it commands keep no user hash. Changing it starts the user counts over. |
 | `VOTE_REMINDER_AFTER_TRACKS` | `5` | After this many tracks a user requested and that played to the end, the bot posts a one time vote reminder for that user. Needs `VOTE_URL`. Voters and minimal mode are skipped. `0` turns it off. |
 
 ## Dashboard API
@@ -298,6 +302,7 @@ Local web UI for session-scoped playback control. Disabled by default.
 | `DASHBOARD_API_HOST` | `127.0.0.1` | Bind host. Keep on localhost unless you explicitly expose it. |
 | `DASHBOARD_API_PORT` | `9092` | Bind port. |
 | `DASHBOARD_API_SECRET` | empty | Shared secret between the bot and the dashboard server. Minimum 24 characters when enabled. It stays server side: the browser authenticates with a short lived ticket the dashboard mints from it. |
+| `ADMIN_USER_IDS` | `BOT_OWNER_USER_ID` | Comma separated Fluxer user IDs allowed into `/admin`. Read by the bot and the dashboard. Empty turns the admin API off. |
 | `DASHBOARD_API_REQUIRE_TICKET` | `1` | Accept only signed tickets on the WebSocket and take the user id from the ticket instead of the client. Turning this off lets any holder of the secret act as any user, so keep it on outside local debugging. |
 | `DASHBOARD_API_ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated browser origins for CORS. Behind a reverse proxy this is the public origin, for example `https://vinto.example.com`. |
 | `DASHBOARD_API_ADVERTISE_URL` | `http://127.0.0.1:<DASHBOARD_API_PORT>` | Address under which the dashboard reaches this process. Each process announces it in the shard directory, which is how the dashboard finds every shard. The bundled compose file sets it per container. |

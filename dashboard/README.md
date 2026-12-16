@@ -52,6 +52,12 @@ It reads `GET /api/v1/stats` from the bot, caches the result for a minute and
 keeps answering with the last known numbers while the bot is unreachable.
 `members`, `playing` and `listeners` are `null` until every shard has reported.
 
+## Admin panel
+
+`/admin` is only rendered for the Fluxer users in `ADMIN_USER_IDS` (or `BOT_OWNER_USER_ID`), everyone else gets a 404. It reads `/api/admin/*`, which checks the session again and forwards to the bot API.
+
+For a local look without a bot, start the dev server with `ADMIN_PREVIEW=1`; the panel then shows generated data. The flag is ignored in production.
+
 ## Fluxer OAuth
 
 Optional. Set `FLUXER_OAUTH_CLIENT_ID`, `FLUXER_OAUTH_CLIENT_SECRET`, and `AUTH_COOKIE_SECRET` in `.env.local`.
