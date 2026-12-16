@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.22.1] - 2026-12-16
+
+- Fixes:
+  - sessions close when the bot is removed from a community, so a 24/7 session no longer retries the voice join forever
+- Tests: guild leave event
+
 ## [0.22.0] - 2026-12-10
 
 - Public stats: the dashboard serves community, member, playing and listener counts at `/api/stats` for websites and badges, cached for a minute; the bot API got `/api/v1/stats` with the totals of all shards
