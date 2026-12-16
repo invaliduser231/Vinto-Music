@@ -27,6 +27,7 @@ import { StageSpeakerService } from '../bot/services/stageSpeakerService.ts';
 import { createTranslator, resolveLocale } from '../i18n/index.ts';
 import { MongoVoterStore } from '../bot/services/voterStore.ts';
 import { pushFluxerListStats } from '../bot/services/fluxerListStats.ts';
+import { buildFblCommands, pushFblCommands, pushFblStats, type FblTarget } from '../bot/services/fblSync.ts';
 import { GuildStateCache } from '../bot/services/guildStateCache.ts';
 import { skipChannelActionsWhileTimedOut } from '../bot/services/communicationTimeout.ts';
 import { EarrapeProfileStore } from '../bot/services/earrapeProfileStore.ts';
@@ -154,6 +155,7 @@ export async function startApp() {
       config.nodeLinkPassword,
       config.auddApiToken,
       config.fluxerlistApiKey,
+      config.fblApiToken,
       config.dashboardApiSecret,
       config.sentryDsn,
     ],
@@ -336,6 +338,7 @@ export async function startApp() {
   let presenceUpdateHandle: NodeJS.Timeout | null = null;
   let nodeLinkPresenceHandle: NodeJS.Timeout | null = null;
   let fluxerlistStatsHandle: NodeJS.Timeout | null = null;
+  let fblStatsHandle: NodeJS.Timeout | null = null;
   let presenceBotName: string | null = null;
   const gatewayPresenceEnabled = Boolean(config.gatewayPresenceEnabled);
   const collectPresenceStats = async (): Promise<PresenceStats> => {
@@ -726,7 +729,7 @@ export async function startApp() {
 
   let resolvedBotUserId: string | null = null;
   let persistentRestoreStarted = false;
-  let fluxerlistStartupPushDone = false;
+  let botListStartupPushDone = false;
   const setBotUserId = (botUserId: string | null | undefined, source: string) => {
     const normalized = botUserId ? String(botUserId) : null;
     if (!normalized || normalized === resolvedBotUserId) return;
@@ -834,6 +837,45 @@ export async function startApp() {
     }
   };
 
+  const fblLogger = logger.child('fbl');
+  const resolveFblTarget = (): FblTarget | null => {
+    if (!config.fblEnabled || !config.fblApiToken || !isPrimaryShard(config)) return null;
+    const botId = config.fblBotId ?? resolvedBotUserId;
+    if (!botId) return null;
+    return { apiBase: config.fblApiBase, botId, token: config.fblApiToken };
+  };
+  const pushFblStatsSafe = async (reason: string): Promise<void> => {
+    const target = resolveFblTarget();
+    if (!target) return;
+    const guildCount = await fetchGlobalGuildCount(rest).catch(() => null);
+    if (guildCount == null || !Number.isFinite(guildCount)) {
+      fblLogger.debug('Skipping FBL stats push: guild count unavailable', { reason });
+      return;
+    }
+    try {
+      await pushFblStats({ ...target, guildCount });
+      fblLogger.info('FBL stats pushed', { reason, botId: target.botId, guildCount });
+    } catch (err) {
+      fblLogger.warn('FBL stats push failed', {
+        reason,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  };
+  const syncFblCommandsSafe = async (): Promise<void> => {
+    const target = resolveFblTarget();
+    if (!target) return;
+    const commands = buildFblCommands(router.registry.listByRegistration());
+    try {
+      await pushFblCommands({ ...target, commands });
+      fblLogger.info('FBL command list synced', { count: commands.length });
+    } catch (err) {
+      fblLogger.warn('FBL command sync failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  };
+
   gateway.on('READY', (payload) => {
     setBotUserId(payload?.user?.id, 'gateway_ready');
     const readyGuildCount = Array.isArray(payload?.guilds) ? payload.guilds.length : null;
@@ -842,9 +884,11 @@ export async function startApp() {
       'ready',
       config.shardCount > 1 ? null : { guildCount: readyGuildCount, sessionCount: sessions.sessions.size },
     ).catch(() => null);
-    if (!fluxerlistStartupPushDone) {
-      fluxerlistStartupPushDone = true;
+    if (!botListStartupPushDone) {
+      botListStartupPushDone = true;
       pushFluxerListStatsSafe('startup').catch(() => null);
+      pushFblStatsSafe('startup').catch(() => null);
+      syncFblCommandsSafe().catch(() => null);
     }
 
     if (!persistentRestoreStarted) {
@@ -1200,6 +1244,12 @@ export async function startApp() {
     }, config.fluxerlistStatsIntervalMs);
     fluxerlistStatsHandle.unref?.();
   }
+  if (config.fblEnabled && config.fblApiToken && isPrimaryShard(config)) {
+    fblStatsHandle = setInterval(() => {
+      pushFblStatsSafe('interval').catch(() => null);
+    }, config.fblStatsIntervalMs);
+    fblStatsHandle.unref?.();
+  }
 
   const statusChannel = config.statusChannelId && isPrimaryShard(config)
     ? new StatusChannelService({
@@ -1278,6 +1328,10 @@ export async function startApp() {
     if (fluxerlistStatsHandle) {
       clearInterval(fluxerlistStatsHandle);
       fluxerlistStatsHandle = null;
+    }
+    if (fblStatsHandle) {
+      clearInterval(fblStatsHandle);
+      fblStatsHandle = null;
     }
     if (unhealthyExitHandle) {
       clearInterval(unhealthyExitHandle);

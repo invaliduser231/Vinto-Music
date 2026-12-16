@@ -300,6 +300,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     fluxerlistBotId: env.FLUXERLIST_BOT_ID?.trim() || null,
     fluxerlistApiBase: (env.FLUXERLIST_API_BASE?.trim() || 'https://fluxerlist.com').replace(/\/+$/, ''),
     fluxerlistStatsIntervalMs: Math.max(FLUXERLIST_MIN_INTERVAL_MS, parsePositiveInt(env.FLUXERLIST_STATS_INTERVAL_MS, 1_800_000)),
+    fblEnabled: parseBool(env.FBL_ENABLED, false),
+    fblApiToken: env.FBL_API_TOKEN?.trim() || null,
+    fblBotId: env.FBL_BOT_ID?.trim() || null,
+    fblApiBase: (env.FBL_API_BASE?.trim() || 'https://fbl.gg').replace(/\/+$/, ''),
+    fblStatsIntervalMs: Math.max(FLUXERLIST_MIN_INTERVAL_MS, parsePositiveInt(env.FBL_STATS_INTERVAL_MS, 1_800_000)),
     inviteUrl: env.INVITE_URL?.trim() || null,
     voteRewardsEnabled: parseBool(env.VOTE_REWARDS_ENABLED, false),
     voteRefreshIntervalMs: Math.max(FLUXERLIST_MIN_INTERVAL_MS, parsePositiveInt(env.VOTE_REFRESH_INTERVAL_MS, 3_600_000)),
@@ -370,6 +375,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
 
   if (config.fluxerlistStatsEnabled && !config.fluxerlistApiKey) {
     throw new ConfigurationError('FLUXERLIST_API_KEY is required when FLUXERLIST_STATS_ENABLED=1');
+  }
+
+  if (config.fblEnabled && !config.fblApiToken) {
+    throw new ConfigurationError('FBL_API_TOKEN is required when FBL_ENABLED=1');
   }
 
   if (config.lastfmEnabled) {

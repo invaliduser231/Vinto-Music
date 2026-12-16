@@ -295,6 +295,21 @@ floor of five minutes and the defaults stay well inside that budget.
 | `ANALYTICS_HASH_SECRET` | empty | Key for the HMAC that replaces user IDs in analytics. Without it commands keep no user hash. Changing it starts the user counts over. |
 | `VOTE_REMINDER_AFTER_TRACKS` | `5` | After this many tracks a user requested and that played to the end, the bot posts a one time vote reminder for that user. Needs `VOTE_URL`. Voters and minimal mode are skipped. `0` turns it off. |
 
+## Fluxer Bot List
+
+Shard 0 posts the guild count to fbl.gg once at startup and then on the interval,
+and uploads the command list at startup so it shows in the listing's Commands tab
+and in the fbl.gg command search. The token is generated in the API tab of the
+bot's edit page. Bot endpoints allow 60 requests per minute.
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `FBL_ENABLED` | `0` | Turn on the stats push and the command upload. Needs `FBL_API_TOKEN`. |
+| `FBL_API_TOKEN` | empty | fbl.gg API token, sent as the raw `Authorization` header. |
+| `FBL_BOT_ID` | bot user id | Fluxer bot id or fbl.gg listing UUID. |
+| `FBL_API_BASE` | `https://fbl.gg` | API origin. |
+| `FBL_STATS_INTERVAL_MS` | `1800000` | Stats push interval, at least `300000`. |
+
 ## Dashboard API
 
 Local web UI for session-scoped playback control. Disabled by default.
