@@ -607,6 +607,7 @@ export class Gateway extends EventEmitter {
     if ((data as { unavailable?: unknown } | null)?.unavailable === true) return;
     if (!this.ownGuildIds.delete(guildId)) return;
     this.logger?.info?.('Left guild', { guildId, shardId: this.shardId });
+    this.emit('guild_left', { guildId });
   }
 
   _noteRateLimited(data: unknown) {

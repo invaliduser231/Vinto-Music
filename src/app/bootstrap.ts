@@ -1070,6 +1070,15 @@ export async function startApp() {
     });
   });
 
+  gateway.on('guild_left', ({ guildId }: { guildId: string }) => {
+    sessions.destroy(guildId, 'guild_left').catch((err) => {
+      logger.warn('Failed to close sessions of a left guild', {
+        guildId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+  });
+
   gateway.on('MESSAGE_REACTION_ADD', (payload) => {
     router.handleReactionAdd(payload).catch((err) => {
       logger.warn('Unhandled MESSAGE_REACTION_ADD handler error', {
