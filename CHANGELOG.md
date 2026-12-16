@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.25.0] - 2026-12-16
+
+- Invite: `invite` command (alias `addbot`) shows the link from `INVITE_URL`
+- Fluxer Bot List: guild count and command list are posted to fbl.gg (`FBL_ENABLED`, `FBL_API_TOKEN`, `FBL_BOT_ID`, `FBL_API_BASE`, `FBL_STATS_INTERVAL_MS`)
+- Tests: invite command, fbl.gg stats and command sync
+
 ## [0.24.0] - 2026-12-16
 
 - Welcome: a short start guide in the language of the community when Vinto is added, with the dashboard link when `DASHBOARD_PUBLIC_URL` is set (`WELCOME_MESSAGE_ENABLED`)

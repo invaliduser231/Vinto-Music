@@ -1,6 +1,6 @@
 {
   "name": "fluxer-music-bot",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": "Music bot for Fluxer with YouTube, SoundCloud, Deezer, radio, Last.fm and 24/7 playback.",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
