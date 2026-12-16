@@ -200,6 +200,7 @@ export class VoiceConnection {
   _grantSwap: Promise<void> | null;
   _pendingGrant: VoiceServerUpdate | null;
   _activeGrantToken: string | null;
+  lastEndpoint: string | null;
   _rejoinAfterGrantSwap: string | null;
   onReconnectFailed: ((lastError: unknown, channelId: string) => void) | null;
   autoReconnectEnabled: boolean;
@@ -262,6 +263,7 @@ export class VoiceConnection {
     this._grantSwap = null;
     this._pendingGrant = null;
     this._activeGrantToken = null;
+    this.lastEndpoint = null;
     this._rejoinAfterGrantSwap = null;
     this.onReconnectFailed = null;
     this.autoReconnectEnabled = options.autoReconnectEnabled !== false;
@@ -504,6 +506,7 @@ export class VoiceConnection {
     try {
       await room.connect(roomUrl, token, this._roomOptions(update));
       this._activeGrantToken = token;
+      this.lastEndpoint = endpoint;
       this.channelId = channelId;
       const speaker = this.awaitSpeaker ? await this.awaitSpeaker(channelId) : true;
       if (!speaker) throw new Error(STAGE_SPEAKER_TIMEOUT_MESSAGE);

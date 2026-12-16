@@ -601,6 +601,7 @@ export class Gateway extends EventEmitter {
       if (this.ownGuildIds.has(guildId)) return;
       this.ownGuildIds.add(guildId);
       this.logger?.info?.('Joined guild', { guildId, shardId: this.shardId });
+      this.emit('guild_joined', { guildId, guild: data });
       return;
     }
 

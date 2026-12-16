@@ -100,7 +100,9 @@ test('the owning shard logs joins and leaves, but not guilds it already had at r
   const { gateway, internal, logged } = createGateway(0, 2);
   const OTHER_SHARD_0_GUILD = '1488115521506995110';
   const left: unknown[] = [];
+  const joined: unknown[] = [];
   gateway.on('guild_left', (payload) => left.push(payload));
+  gateway.on('guild_joined', (payload) => joined.push((payload as { guildId: string }).guildId));
 
   dispatch(internal, 'READY', { session_id: 's', guilds: [{ id: SHARD_0_GUILD, unavailable: true }] }, 1);
   dispatch(internal, 'GUILD_CREATE', { id: SHARD_0_GUILD }, 2);
@@ -117,4 +119,5 @@ test('the owning shard logs joins and leaves, but not guilds it already had at r
     `Left guild:${OTHER_SHARD_0_GUILD}`,
   ]);
   assert.deepEqual(left, [{ guildId: OTHER_SHARD_0_GUILD }]);
+  assert.deepEqual(joined, [OTHER_SHARD_0_GUILD]);
 });

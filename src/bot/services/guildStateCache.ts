@@ -274,6 +274,19 @@ export class GuildStateCache {
     return { memberCount, uncountedGuildCount };
   }
 
+  guildSummaries(): Array<{ id: string; name: string | null; ownerId: string | null; memberCount: number | null }> {
+    return [...this.guilds.values()].map((guild) => ({
+      id: guild.id,
+      name: guild.name,
+      ownerId: guild.ownerId,
+      memberCount: this.memberCounts.get(guild.id) ?? null,
+    }));
+  }
+
+  memberCount(guildId: unknown): number | null {
+    return this.memberCounts.get(String(guildId ?? '').trim()) ?? null;
+  }
+
   resolveOwnerId(guildId: unknown): string | null {
     const guild = this.guilds.get(String(guildId ?? '').trim());
     return guild?.ownerId ?? null;
