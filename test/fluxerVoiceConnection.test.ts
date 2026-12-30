@@ -98,6 +98,11 @@ test('joins only announce fluxer voice when it is enabled', () => {
   limited.joinVoice('9', '2');
   assert.deepEqual(sent.map((data) => data.fluxer_voice), [true, undefined]);
 
+  limited._queueVoiceStateUpdate = (_key, data) => { sent.push(data); return true; };
+  limited.joinVoice('1', '2', { connectionId: 'bot-1', selfMute: true });
+  assert.equal(sent.at(-1)?.connection_id, 'bot-1');
+  assert.equal(sent.at(-1)?.fluxer_voice, undefined);
+
   const env = { BOT_TOKEN: 'test-token', MONGODB_URI: 'mongodb://127.0.0.1:27017/test' };
   assert.deepEqual(loadConfig({ ...env, FLUXER_VOICE_GUILD_IDS: ' 12, x,34 ' }).fluxerVoiceGuildIds, ['12', '34']);
   assert.equal(loadConfig(env).fluxerVoiceEnabled, false);

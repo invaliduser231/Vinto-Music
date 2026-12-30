@@ -302,13 +302,15 @@ export class Gateway extends EventEmitter {
     options: { selfDeaf?: boolean; selfMute?: boolean; connectionId?: string | null } = {},
   ) {
     const selfDeaf = options.selfDeaf !== false;
+    // With a connection id Fluxer reads this flag as a rejoin and replaces the running connection.
+    const offersFluxerVoice = !options.connectionId && this._offersFluxerVoice(guildId);
     const payload = {
       guild_id: guildId,
       channel_id: channelId,
       ...(options.connectionId ? { connection_id: options.connectionId } : {}),
       self_mute: options.selfMute === true,
       self_deaf: selfDeaf,
-      ...(this._offersFluxerVoice(guildId) ? { fluxer_voice: true } : {}),
+      ...(offersFluxerVoice ? { fluxer_voice: true } : {}),
     };
     if (!options.connectionId) return this._sendVoiceState(payload);
     return this._queueVoiceStateUpdate(`${guildId}:${options.connectionId}`, payload);
