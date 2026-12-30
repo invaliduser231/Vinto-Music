@@ -10,6 +10,7 @@ import { escapeMarkdown, maskedLink, subtext } from './fluxerMarkdown.ts';
 import { buildCardDetails, buildNowPlayingCardFile, isCardEnabled, type CardTrack } from './cards/cardService.ts';
 import { buildNowPlayingDetails, buildTrackAuthor, cleanTrackTitle } from './commands/helpers/formatting.ts';
 import { SUPPORT_SERVER_URL } from './commands/helpers/constants.ts';
+import { warnAboutMissingTextPermissions } from './commands/helpers/context.ts';
 import { CommandRegistry } from './commandRegistry.ts';
 import { registerCommands } from './commands/index.ts';
 import { CommandRateLimiter } from './services/commandRateLimiter.ts';
@@ -557,6 +558,7 @@ export class CommandRouter {
       this._noticeDegradedGuild(context);
       await command.execute(context);
       countCommand(commandName, 'success');
+      void warnAboutMissingTextPermissions(context, 'EMBED_LINKS');
     } catch (err) {
       const commandName = String(command.name ?? '').trim() || 'unknown';
       if (err instanceof ValidationError) {

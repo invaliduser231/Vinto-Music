@@ -247,7 +247,10 @@ export function _resetPermissionWarnings(): void {
   permissionWarningsSent.clear();
 }
 
-export async function warnAboutMissingTextPermissions(ctx: CommandContextLike): Promise<boolean> {
+export async function warnAboutMissingTextPermissions(
+  ctx: Pick<CommandContextLike, 'channelId' | 't' | 'permissionService' | 'reply'> & { guildId: string | null },
+  onlyWhenMissing: PermissionFlag | null = null,
+): Promise<boolean> {
   const check = ctx.permissionService?.checkBotPermissions;
   if (!check || !ctx.guildId || !ctx.channelId) return false;
 
@@ -258,6 +261,7 @@ export async function warnAboutMissingTextPermissions(ctx: CommandContextLike): 
 
   const result = await check.call(ctx.permissionService, ctx.guildId, ctx.channelId, JOIN_TEXT_PERMISSIONS).catch(() => null);
   if (!result?.known || !result.missing.length) return false;
+  if (onlyWhenMissing && !result.missing.includes(onlyWhenMissing)) return false;
 
   permissionWarningsSent.set(key, now);
   for (const [entry, sentAt] of permissionWarningsSent) {

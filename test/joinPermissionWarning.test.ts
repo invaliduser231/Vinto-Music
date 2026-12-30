@@ -46,3 +46,13 @@ test('joining stays quiet when permissions are fine or unknown', async () => {
   assert.deepEqual(fine.warnings, []);
   assert.deepEqual(unknown.warnings, []);
 });
+
+test('commands only warn when embeds are missing, then name everything that is', async () => {
+  _resetPermissionWarnings();
+  const reactions = createCtx(['ADD_REACTIONS']);
+  const embeds = createCtx(['EMBED_LINKS', 'ADD_REACTIONS']);
+
+  assert.equal(await warnAboutMissingTextPermissions(reactions.ctx, 'EMBED_LINKS'), false);
+  assert.equal(await warnAboutMissingTextPermissions(embeds.ctx, 'EMBED_LINKS'), true);
+  assert.match(embeds.warnings[0]!, /Embed Links.*Add Reactions/);
+});
