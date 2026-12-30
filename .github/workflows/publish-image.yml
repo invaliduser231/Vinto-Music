@@ -22,14 +22,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  publish-app:
-    name: Build And Publish Bot Image
-    runs-on: ubuntu-latest
+  build:
+    name: Build ${{ matrix.image }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      matrix:
+        image:
+          - app
+          - dashboard
+        arch:
+          - amd64
+          - arm64
+        include:
+          - image: app
+            context: .
+            suffix: ''
+            description: Fluxer music bot
+          - image: dashboard
+            context: ./dashboard
+            suffix: -dashboard
+            description: Vinto Music dashboard
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-26.04-arm
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Set image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}${{ matrix.suffix }}" >> "$GITHUB_ENV"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -45,36 +69,61 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=ref,event=branch
-            type=ref,event=tag
-            type=sha,prefix=sha-
+          images: ${{ env.IMAGE }}
           labels: |
-            org.opencontainers.image.title=${{ github.event.repository.name }}
-            org.opencontainers.image.description=Fluxer music bot
+            org.opencontainers.image.title=${{ github.event.repository.name }}${{ matrix.suffix }}
+            org.opencontainers.image.description=${{ matrix.description }}
             org.opencontainers.image.vendor=${{ github.repository_owner }}
 
-      - name: Build and push app image
+      - name: Build and push by digest
+        id: build
         uses: docker/build-push-action@v7
         with:
-          context: .
-          file: ./Dockerfile
-          push: true
-          cache-from: type=gha,scope=app
-          cache-to: type=gha,mode=max,scope=app,ignore-error=true
-          tags: ${{ steps.meta.outputs.tags }}
+          context: ${{ matrix.context }}
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }},ignore-error=true
           labels: ${{ steps.meta.outputs.labels }}
 
-  publish-dashboard:
-    name: Build And Publish Dashboard Image
+      - name: Export digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - name: Upload digest
+        uses: actions/upload-artifact@v7
+        with:
+          name: digest-${{ matrix.image }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish ${{ matrix.image }}
+    needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        include:
+          - image: app
+            suffix: ''
+          - image: dashboard
+            suffix: -dashboard
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - name: Set image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}${{ matrix.suffix }}" >> "$GITHUB_ENV"
+
+      - name: Download digests
+        uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-${{ matrix.image }}-*
+          merge-multiple: true
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -87,29 +136,18 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract Docker metadata
-        id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}-dashboard
+          images: ${{ env.IMAGE }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=ref,event=branch
             type=ref,event=tag
             type=sha,prefix=sha-
-          labels: |
-            org.opencontainers.image.title=${{ github.event.repository.name }}-dashboard
-            org.opencontainers.image.description=Vinto Music dashboard
-            org.opencontainers.image.vendor=${{ github.repository_owner }}
 
-      - name: Build and push dashboard image
-        uses: docker/build-push-action@v7
-        with:
-          context: ./dashboard
-          file: ./dashboard/Dockerfile
-          push: true
-          cache-from: type=gha,scope=dashboard
-          cache-to: type=gha,mode=max,scope=dashboard,ignore-error=true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            NEXT_PUBLIC_USE_MOCK_SESSION=0
+      - name: Publish multi-arch tags
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          docker buildx imagetools create \
+            $(jq -r '.tags[] | "-t " + .' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf "$IMAGE@sha256:%s " *)

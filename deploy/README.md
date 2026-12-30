@@ -31,7 +31,8 @@ monitoring and dashboard ports are bound to `127.0.0.1`.
 - Docker Engine with the Compose plugin.
 - A bot account and its token from the Fluxer developer portal.
 
-The images are public, no registry login is needed.
+The images are public, no registry login is needed. They run on amd64 and
+arm64.
 
 ```bash
 curl -fsSL https://get.docker.com | sh

@@ -49,7 +49,8 @@ ENV NODE_ENV=production \
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl \
-  && curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o /usr/local/bin/yt-dlp \
+  && case "$(uname -m)" in aarch64) ytdlp=yt-dlp_linux_aarch64 ;; *) ytdlp=yt-dlp_linux ;; esac \
+  && curl -fL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$ytdlp" -o /usr/local/bin/yt-dlp \
   && chmod 755 /usr/local/bin/yt-dlp \
   && mkdir -p /etc/yt-dlp/plugins \
   && curl -L "https://github.com/Brainicism/bgutil-ytdlp-pot-provider/releases/download/${BGUTIL_YTDLP_POT_PROVIDER_VERSION}/bgutil-ytdlp-pot-provider.zip" -o /etc/yt-dlp/plugins/bgutil-ytdlp-pot-provider.zip \
