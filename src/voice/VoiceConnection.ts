@@ -22,6 +22,7 @@ import {
   type InternalParticipantLike,
   type InternalRoomLike,
 } from './livekitRoom.ts';
+import { stereoSignal } from './stereoSignal.ts';
 import {
   CAPTURE_FRAME_MAX_RETRIES,
   CAPTURE_FRAME_RETRY_DELAY_MS,
@@ -113,6 +114,7 @@ type VoiceConnectionOptions = {
   voiceMaxBitrate?: number;
   earrapeProtectionEnabled?: boolean;
   e2eeEnabled?: boolean;
+  stereo?: boolean;
   botUserId?: string | null;
   onEarrapeDetected?: EarrapeDetectionHandler | null;
   earrapeProfileStore?: EarrapeProfileStoreLike | null;
@@ -189,6 +191,7 @@ export class VoiceConnection {
   roomTrackUnsubscribedListener: ((track: unknown, publication: unknown, participant: unknown) => void) | null;
   roomParticipantDisconnectedListener: ((participant: unknown) => void) | null;
   earrapeProtectionEnabled: boolean;
+  stereo: boolean;
   e2eeEnabled: boolean;
   botUserId: string | null;
   onEarrapeDetected: EarrapeDetectionHandler | null;
@@ -254,6 +257,7 @@ export class VoiceConnection {
     this.roomParticipantDisconnectedListener = null;
     this.earrapeProtectionEnabled = options.earrapeProtectionEnabled === true;
     this.e2eeEnabled = options.e2eeEnabled === true;
+    this.stereo = options.stereo === true;
     this.botUserId = String(options.botUserId ?? '').trim() || null;
     this.onEarrapeDetected = options.onEarrapeDetected ?? null;
     this.earrapeProfileStore = options.earrapeProfileStore ?? null;
@@ -509,7 +513,7 @@ export class VoiceConnection {
     this.gateway.on('VOICE_SERVER_UPDATE', onLaterGrant);
 
     try {
-      await room.connect(roomUrl, token, this._roomOptions(update));
+      await room.connect(await this._signalUrl(roomUrl), token, this._roomOptions(update));
       this._activeGrantToken = token;
       this.lastEndpoint = endpoint;
       this.channelId = channelId;
@@ -612,6 +616,19 @@ export class VoiceConnection {
     this.logger?.info?.('Moved to the main stage room', { guildId: this.guildId, channelId });
   }
 
+  async _signalUrl(roomUrl: string): Promise<string> {
+    if (!this.stereo) return roomUrl;
+    try {
+      return await stereoSignal.urlFor(roomUrl);
+    } catch (err) {
+      this.logger?.warn?.('Stereo is not available, playing in mono', {
+        guildId: this.guildId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return roomUrl;
+    }
+  }
+
   _roomOptions(grant: VoiceServerUpdate): RoomOptions {
     const options: RoomOptions = { autoSubscribe: this.earrapeProtectionEnabled, dynacast: false };
     const key = String(grant?.e2ee_key ?? '').trim();
@@ -635,7 +652,7 @@ export class VoiceConnection {
     this.room = room;
     this._attachRoomListeners(room);
     try {
-      await room.connect(toVoiceRoomUrl(grant.endpoint), grant.token, this._roomOptions(grant));
+      await room.connect(await this._signalUrl(toVoiceRoomUrl(grant.endpoint)), grant.token, this._roomOptions(grant));
       await beforeTeardown?.();
     } finally {
       await previous?.disconnect?.().catch(() => null);

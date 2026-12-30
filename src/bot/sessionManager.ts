@@ -736,6 +736,7 @@ export class SessionManager extends EventEmitter {
       ...(this.config.voiceConnectTimeoutMs != null ? { connectTimeoutMs: this.config.voiceConnectTimeoutMs } : {}),
       earrapeProtectionEnabled: Boolean(initialSettings.earrapeProtectionEnabled),
       e2eeEnabled: this.config.voiceE2eeEnabled === true,
+      stereo: this.config.voiceStereoEnabled === true,
       botUserId: this.botUserId,
       earrapeProfileStore: this.earrapeProfiles,
       onEarrapeDetected: (event: EarrapeDetectionEvent) => this._handleEarrapeDetected(event),
