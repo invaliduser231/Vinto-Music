@@ -20,6 +20,8 @@ const MAX_PER_WINDOW = 10;
 const STACK_LINES = 6;
 const MIN_SECRET_LENGTH = 6;
 
+const COMMUNITY_REFUSAL_CODES = new Set(['MISSING_PERMISSIONS', 'MISSING_ACCESS', 'COMMUNICATION_DISABLED']);
+
 const REDACTIONS: Array<[RegExp, string]> = [
   [/(mongodb(?:\+srv)?:\/\/)[^@\s/]+@/gi, '$1***@'],
   [/(https?:\/\/)[^@\s/]+:[^@\s/]+@/gi, '$1***@'],
@@ -39,6 +41,11 @@ export function redactErrorText(text: string, secrets: Array<string | null | und
     output = output.replace(pattern, replacement);
   }
   return output;
+}
+
+function isCommunityRefusal(error: unknown): boolean {
+  const { status, details } = (error ?? {}) as { status?: unknown; details?: { code?: unknown } | null };
+  return status === 403 && COMMUNITY_REFUSAL_CODES.has(String(details?.code ?? '').toUpperCase());
 }
 
 function describeError(error: unknown): { message: string; stack: string } {
@@ -108,6 +115,7 @@ export function createErrorChannelReporter(options: ErrorChannelOptions): ErrorR
   return {
     captureException(error, context = {}) {
       options.inner?.captureException?.(error, context);
+      if (isCommunityRefusal(error)) return;
       post(error, context ?? {}).catch((err: unknown) => {
         options.logger?.debug?.('Posting to the error channel failed', {
           error: err instanceof Error ? err.message : String(err),

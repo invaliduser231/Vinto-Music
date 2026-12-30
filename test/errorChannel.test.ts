@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createErrorChannelReporter, redactErrorText } from '../src/monitoring/errorChannel.ts';
+import { RestError } from '../src/rest.ts';
 
 function flushMicrotasks() {
   return new Promise((resolve) => setImmediate(resolve));
@@ -75,4 +76,29 @@ test('error channel caps posts per window', async () => {
 test('without a channel the reporter falls back to the inner reporter', () => {
   const inner = { captureException() {} };
   assert.equal(createErrorChannelReporter({ channelId: null, rest: { async sendMessage() { return {}; } }, inner }), inner);
+});
+
+test('error channel skips permissions and timeouts set by a community', async () => {
+  const posted: string[] = [];
+  const inner: unknown[] = [];
+  const reporter = createErrorChannelReporter({
+    channelId: '1000001',
+    rest: {
+      async sendMessage(_channelId, payload) {
+        posted.push(String(payload.content));
+        return {};
+      },
+    },
+    inner: { captureException: (error) => inner.push(error) },
+  });
+
+  for (const code of ['MISSING_PERMISSIONS', 'COMMUNICATION_DISABLED']) {
+    reporter?.captureException?.(new RestError(`403 ${code}`, { status: 403, details: { code } }), { source: 'command_router' });
+  }
+  reporter?.captureException?.(new RestError('403 other', { status: 403, details: { code: 'SOMETHING_ELSE' } }), { source: 'command_router' });
+  await flushMicrotasks();
+
+  assert.equal(inner.length, 3);
+  assert.equal(posted.length, 1);
+  assert.match(posted[0]!, /403 other/);
 });
