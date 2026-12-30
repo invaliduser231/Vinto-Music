@@ -1,3 +1,4 @@
+import { MESSAGE_CONTENT_LIMIT, renderEmbedAsText } from './bot/messageFormatter.ts';
 import { sleep } from './utils/retry.ts';
 import type { AllowedMentions, Dict, LoggerLike, MessagePayload } from './types/core.ts';
 
@@ -250,6 +251,22 @@ function isEmbedValidationError(error: RestError): boolean {
   if (String(error.details.code ?? '').toUpperCase() !== 'INVALID_FORM_BODY') return false;
   const errors = Array.isArray(error.details.errors) ? error.details.errors : [];
   return errors.some((entry) => isRecord(entry) && typeof entry.path === 'string' && entry.path.startsWith('embeds'));
+}
+
+function isEmbedPermissionError(error: RestError): boolean {
+  return error.status === 403
+    && isRecord(error.details)
+    && String(error.details.code ?? '').toUpperCase() === 'MISSING_PERMISSIONS';
+}
+
+function withEmbedsAsText(body: MessagePayload): MessagePayload {
+  const next: MessagePayload = { ...body };
+  delete next.embeds;
+  next.content = [body.content, ...(body.embeds ?? []).map(renderEmbedAsText)]
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, MESSAGE_CONTENT_LIMIT) || 'Message';
+  return next;
 }
 
 function buildMessageNonce() {
@@ -723,29 +740,19 @@ export class RestClient {
         retryUnsafe: hasMessageNonce(body),
       });
     } catch (err) {
-      if (
-        err instanceof RestError &&
-        Array.isArray(body.embeds) &&
-        isEmbedValidationError(err)
-      ) {
+      if (!(err instanceof RestError) || !body.embeds?.length) throw err;
+      if (isEmbedValidationError(err)) {
         this.logger?.warn?.('Embed payload rejected by API, falling back to plain content', {
           channelId,
           error: err.message,
         });
-        const fallbackContent = body.content || body.embeds[0]?.description || body.embeds[0]?.title || 'Message';
-        return this.request('POST', `/channels/${channelId}/messages`, {
-          body: {
-            content: fallbackContent,
-            nonce: body.nonce,
-            message_reference: body.message_reference,
-            allowed_mentions: body.allowed_mentions,
-            ...(body.flags !== undefined ? { flags: body.flags } : {}),
-          },
-          retryUnsafe: hasMessageNonce(body),
-        });
+      } else if (!isEmbedPermissionError(err)) {
+        throw err;
       }
-
-      throw err;
+      return this.request('POST', `/channels/${channelId}/messages`, {
+        body: withEmbedsAsText(body),
+        retryUnsafe: hasMessageNonce(body),
+      });
     }
   }
 
@@ -800,10 +807,13 @@ export class RestClient {
 
   async editMessage(channelId: string, messageId: string, payload: MessagePayload | string) {
     const body = normalizeMessageEditPayload(payload);
-    return this.request('PATCH', `/channels/${channelId}/messages/${messageId}`, {
-      body,
-      retryUnsafe: true,
-    });
+    const path = `/channels/${channelId}/messages/${messageId}`;
+    try {
+      return await this.request('PATCH', path, { body, retryUnsafe: true });
+    } catch (err) {
+      if (!(err instanceof RestError) || !body.embeds?.length || !isEmbedPermissionError(err)) throw err;
+      return this.request('PATCH', path, { body: { ...withEmbedsAsText(body), embeds: [] }, retryUnsafe: true });
+    }
   }
 
   async deleteMessage(channelId: string, messageId: string) {

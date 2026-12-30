@@ -9,7 +9,7 @@ import type {
   ResponderEmbedOptions,
   RestLike,
 } from '../types/core.ts';
-import { admonition, heading, subtext, type AdmonitionKind } from './fluxerMarkdown.ts';
+import { admonition, heading, maskedLink, subtext, type AdmonitionKind } from './fluxerMarkdown.ts';
 
 const COLORS = {
   brand: 0xff2d78,
@@ -138,6 +138,16 @@ export function renderMinimalEmbedContent(
   if (safeFooter) lines.push(safeFooter);
 
   return lines.join('\n').slice(0, MESSAGE_CONTENT_LIMIT);
+}
+
+export function renderEmbedAsText(embed: EmbedPayload): string {
+  const author = String(embed.author?.name ?? '').trim();
+  return renderMinimalEmbedContent(
+    [author ? `**${author}**` : '', embed.description].filter(Boolean).join('\n'),
+    embed.fields,
+    embed.footer?.text,
+    { title: embed.url ? maskedLink(embed.title ?? '', embed.url) : embed.title ?? null },
+  );
 }
 
 type ResponderMethod = (

@@ -206,6 +206,46 @@ test('sendMessage falls back to plain content only for embed validation errors',
   }
 });
 
+test('messages and edits fall back to text where the bot may not embed links', async () => {
+  const originalFetch = global.fetch;
+  const requests: Array<{ method: string; body: Record<string, unknown> }> = [];
+
+  global.fetch = async (_url, init) => {
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    requests.push({ method: String(init?.method), body });
+    return Array.isArray(body.embeds) && body.embeds.length
+      ? jsonResponse({ code: 'MISSING_PERMISSIONS', message: 'nope' }, { status: 403 })
+      : jsonResponse({ id: 'message-1' });
+  };
+
+  try {
+    const rest = new RestClient({ token: 'test-token', base: 'https://api.fluxer.app/v1', maxRetries: 4, retryBaseDelayMs: 1 });
+    const embeds = [{
+      color: 1,
+      title: 'Help',
+      url: 'https://vinto.music',
+      author: { name: 'Vinto' },
+      description: 'All commands',
+      fields: [{ name: 'Playback', value: 'play, stop' }],
+      footer: { text: 'Prefix !' },
+    }];
+    const text = '### [Help](<https://vinto.music>)\n**Vinto**\nAll commands\n**Playback**: play, stop\n-# Prefix !';
+
+    await rest.sendMessage('channel-1', { embeds, message_reference: { message_id: '5' } });
+    await rest.editMessage('channel-1', 'message-1', { embeds });
+
+    assert.deepEqual(requests.map((request) => request.method), ['POST', 'POST', 'PATCH', 'PATCH']);
+    assert.equal(requests[1]!.body.content, text);
+    assert.equal(requests[1]!.body.embeds, undefined);
+    assert.equal(requests[1]!.body.nonce, requests[0]!.body.nonce);
+    assert.deepEqual(requests[1]!.body.message_reference, { message_id: '5' });
+    assert.equal(requests[3]!.body.content, text);
+    assert.deepEqual(requests[3]!.body.embeds, []);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('sendMessage does not resend embeds as plain text for other 400 errors', async () => {
   const originalFetch = global.fetch;
   const responses = [
