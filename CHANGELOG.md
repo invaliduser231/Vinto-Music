@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.28.0] - 2026-12-30
+
+- Audio: LiveKit and Fluxer Voice send with real-time priority, so a busy host no longer causes short stutters (`VOICE_REALTIME_ENABLED`, needs the `SYS_NICE` capability from `docker-compose.yml`)
+- Radio: live streams pause while nobody is in the channel and return to the live position when someone joins
+- Diagnostics: `diag` shows how punctual audio is sent, Fluxer Voice sessions log their send timing
+- Tests: audio priority, radio pause
+
 ## [0.27.1] - 2026-12-30
 
 - Fluxer Voice: mute and deafen updates no longer replace the running connection
