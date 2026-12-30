@@ -11,11 +11,14 @@ declare module 'ws' {
     constructor(url: string, options?: {
       handshakeTimeout?: number;
       perMessageDeflate?: boolean;
+      maxPayload?: number;
     });
-    send(data: string): void;
-    close(): void;
-    on(event: 'close', listener: () => void): this;
-    on(event: 'message', listener: (data: Buffer | ArrayBuffer | Buffer[]) => void): this;
+    send(data: string | Uint8Array): void;
+    close(code?: number): void;
+    terminate(): void;
+    on(event: 'close', listener: (code: number, reason: Buffer) => void): this;
+    on(event: 'message', listener: (data: Buffer | ArrayBuffer | Buffer[], isBinary: boolean) => void): this;
+    on(event: 'error', listener: (err: Error) => void): this;
     on(event: string, listener: (...args: unknown[]) => void): this;
   }
 
