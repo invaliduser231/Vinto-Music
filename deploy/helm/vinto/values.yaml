@@ -80,9 +80,9 @@ nodelink:
     NODELINK_PLAYBACK_AUDIO_LOUDNESSNORMALIZER: "true"
     NODELINK_SOURCES_SPOTIFY_ENABLED: "true"
     NODELINK_SOURCES_SPOTIFY_MARKET: US
-    NODELINK_SOURCES_SPOTIFY_EXTERNALAUTHURL: http://get.1lucas1apk.fun/spotify/gettoken
+    NODELINK_SOURCES_SPOTIFY_EXTERNALAUTHURL: https://nodelink.1lucas1apk.com.br/spotify/gettoken
     NODELINK_SOURCES_DEEZER_ENABLED: "true"
-    NODELINK_SOURCES_PANDORA_REMOTETOKENURL: https://get.1lucas1apk.fun/pandora/gettoken
+    NODELINK_SOURCES_PANDORA_REMOTETOKENURL: https://nodelink.1lucas1apk.com.br/pandora/gettoken
     NODELINK_SOURCES_ETERNALBOX_BASEURL: https://eternalboxmirror.xyz
     NODELINK_PLAYBACK_SPONSORBLOCK_API: https://sponsor.ajay.app
     NODELINK_SOURCES_APPLEMUSIC_MARKET: US
