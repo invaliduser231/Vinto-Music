@@ -104,6 +104,14 @@ export function errorSummary(error: unknown): string | null {
   return cleaned ? cleaned.slice(0, 160) : null;
 }
 
+export function refusalReason(error: unknown): string | null {
+  const key = (error as { translationKey?: unknown } | null)?.translationKey;
+  if (typeof key === 'string' && key) return key;
+  return errorSummary(error)
+    ?.replace(/`[^`]*`|"[^"]*"|\*\*[^*]*\*\*/g, '<text>')
+    .replace(/<[#@][!&]?\d+>|\d{5,}/g, '<id>') ?? null;
+}
+
 function finiteOrNull(value: unknown): number | null {
   const number = Number(value);
   return Number.isFinite(number) ? Math.round(number) : null;
@@ -173,7 +181,7 @@ export class AnalyticsRecorder {
       urlHost: shape.urlHost,
       locale: input.locale ? String(input.locale).slice(0, 12) : null,
       prefixKind: input.prefixKind ?? null,
-      error: errorSummary(input.error),
+      error: input.outcome === 'validation_error' ? refusalReason(input.error) : errorSummary(input.error),
     });
   }
 

@@ -8,7 +8,8 @@ export type StabilitySignal =
   | { type: 'voice_connect_failed'; kind: VoiceConnectFailureKind; code: string | null }
   | { type: 'voice_reconnect'; outcome: VoiceReconnectOutcome; guildId: string; reason: string | null }
   | { type: 'voice_grant_swap'; kind: VoiceGrantSwapKind; ok: boolean }
-  | { type: 'nodelink_load_failed'; source: string };
+  | { type: 'nodelink_load_failed'; source: string; unanswered: boolean }
+  | { type: 'nodelink_load_answered' };
 
 const hub = new EventEmitter();
 hub.setMaxListeners(0);

@@ -157,14 +157,19 @@ type IdentifierBuilder = {
   buildIdentifier?: (query: string, options?: { searchIdentifier?: string | null }) => string;
 };
 
-function reportLoadFailure(client: IdentifierBuilder, query: string, options: { searchIdentifier?: string | null }) {
+function reportLoadFailure(
+  client: IdentifierBuilder,
+  query: string,
+  options: { searchIdentifier?: string | null },
+  unanswered: boolean,
+) {
   let identifier: string = query;
   try {
     identifier = client.buildIdentifier?.(query, options) ?? query;
   } catch {
     identifier = query;
   }
-  reportStabilitySignal({ type: 'nodelink_load_failed', source: nodeLinkSourceLabel(identifier) });
+  reportStabilitySignal({ type: 'nodelink_load_failed', source: nodeLinkSourceLabel(identifier), unanswered });
 }
 
 export const nodeLinkMethods: NodeLinkMethods & ThisType<NodeLinkRuntime> = {
@@ -196,11 +201,13 @@ export const nodeLinkMethods: NodeLinkMethods & ThisType<NodeLinkRuntime> = {
       try {
         result = await client.loadTracks(query, options);
       } catch (err) {
-        reportLoadFailure(client as IdentifierBuilder, query, options);
+        const status = Number((err as { status?: unknown } | null)?.status);
+        reportLoadFailure(client as IdentifierBuilder, query, options, !(status >= 400 && status < 500));
         throw err;
       }
+      reportStabilitySignal({ type: 'nodelink_load_answered' });
       const loadType = String(result?.loadType ?? '').trim().toLowerCase();
-      if (loadType === 'error') reportLoadFailure(client as IdentifierBuilder, query, options);
+      if (loadType === 'error') reportLoadFailure(client as IdentifierBuilder, query, options, false);
       if (cache && loadType && loadType !== 'empty' && loadType !== 'error') {
         if (cache.size >= NODELINK_RESOLVE_CACHE_MAX_ENTRIES) {
           const oldestKey = cache.keys().next().value;
