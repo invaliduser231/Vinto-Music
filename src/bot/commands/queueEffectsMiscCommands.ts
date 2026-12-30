@@ -1,3 +1,4 @@
+import type { AudioTiming } from '../../voice/audioPriority.ts';
 import { inspect } from 'node:util';
 import { ValidationError } from '../../core/errors.ts';
 import {
@@ -150,6 +151,15 @@ function parseQueueRange(args: string[]): { from: number; to: number } | null {
   const match = /^(\d+)\s*(?:-|\s)\s*(\d+)$/.exec(args.slice(0, 2).join(' ').trim());
   if (!match) return null;
   return { from: Number(match[1]), to: Number(match[2]) };
+}
+
+function diagTimingFields(voice: DiagnosticPayload): Array<{ name: string; value: string; inline: boolean }> {
+  const timing = voice?.timing as AudioTiming | null | undefined;
+  if (!timing) return [];
+  return [
+    { name: 'Audio clock', value: `max ${timing.lateMaxMs.toFixed(1)} ms late, ${timing.late}x over 10 ms`, inline: true },
+    { name: 'Real-time threads', value: `${timing.realtimeThreads} of ${timing.audioThreads}`, inline: true },
+  ];
 }
 
 function describeDiagStatus(snapshot: DiagnosticsSnapshot) {
@@ -531,6 +541,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
           aggregate.endedAt = Date.now();
           const fields = [
             ...formatTrackDiagSummary(aggregate),
+            ...diagTimingFields((await session.connection?.getDiagnostics?.()) ?? null),
             { name: 'End reason', value: reason, inline: true },
           ];
           await typedCtx.reply.info('Audio diagnostics (track summary)', fields);
@@ -614,6 +625,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
         { name: 'Concealed frames', value: String(snapshot.computed?.concealedFrames ?? 0), inline: true },
         { name: 'RTT/Jitter', value: `${toFixedSafe(snapshot.computed?.rttMs, 0)} / ${toFixedSafe(snapshot.computed?.jitterMs, 0)} ms`, inline: true },
         { name: 'Output bitrate', value: `${toFixedSafe(snapshot.computed?.outboundBitrateKbps, 0)} kbps`, inline: true },
+        ...diagTimingFields(voiceDiagnostics),
         { name: 'Status', value: describeDiagStatus(snapshot), inline: true },
       ]);
     },

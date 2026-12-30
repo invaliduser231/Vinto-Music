@@ -54,6 +54,8 @@ export type FluxerVoiceMedia = {
 };
 
 export type FluxerVoiceNative = {
+  raiseAudioThreads(prefixes: string[]): { matching: number; raised: number };
+  audioClock(): { lateMaxMs: number; late: number };
   daveMemberId(userId: string, connectionId: string): string;
   connectMedia(options: MediaOptions, onEvent: (event: MediaEvent) => void): Promise<FluxerVoiceMedia>;
 };

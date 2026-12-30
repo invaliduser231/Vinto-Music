@@ -1,5 +1,6 @@
 mod audio;
 mod dave;
+mod realtime;
 mod rtp;
 mod tls;
 mod transport;
@@ -10,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use napi::Status;
-use napi::bindgen_prelude::{Buffer, Error, Int16Array, Result, spawn};
+use napi::bindgen_prelude::{Buffer, Error, Int16Array, Result};
 use napi::threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode};
 use napi_derive::napi;
 use parking_lot::Mutex;
@@ -153,6 +154,30 @@ pub fn dave_member_id(user_id: String, connection_id: String) -> String {
     dave::member_id(&user_id, &connection_id).to_string()
 }
 
+#[napi(object)]
+pub struct RaisedThreads {
+    pub matching: u32,
+    pub raised: u32,
+}
+
+#[napi(object)]
+pub struct AudioClock {
+    pub late_max_ms: f64,
+    pub late: u32,
+}
+
+#[napi]
+pub fn audio_clock() -> AudioClock {
+    let (late_max_ms, late) = realtime::clock();
+    AudioClock { late_max_ms, late }
+}
+
+#[napi]
+pub fn raise_audio_threads(prefixes: Vec<String>) -> RaisedThreads {
+    let realtime::Raised { matching, raised } = realtime::raise_threads(&prefixes);
+    RaisedThreads { matching, raised }
+}
+
 #[napi]
 pub struct FluxerVoiceMedia {
     shared: Arc<Shared>,
@@ -161,15 +186,17 @@ pub struct FluxerVoiceMedia {
 #[napi]
 pub async fn connect_media(options: MediaOptions, on_event: Events) -> Result<FluxerVoiceMedia> {
     dave::silence_logs();
-    let transport = transport::connect(transport::Target {
-        host: &options.host,
+    let target = transport::Target {
+        host: options.host,
         port: options.port,
-        server_name: &options.server_name,
-        pinned: options.certificate_hashes.as_deref(),
-        token: &options.connect_token,
-    })
-    .await
-    .map_err(failure)?;
+        server_name: options.server_name,
+        pinned: options.certificate_hashes,
+        token: options.connect_token.to_vec(),
+    };
+    let transport = realtime::spawn(transport::connect(target))
+        .await
+        .map_err(|error| failure(error.to_string()))?
+        .map_err(failure)?;
 
     let mut encryptor = Encryptor::new();
     encryptor.assign_opus(options.ssrc);
@@ -189,8 +216,8 @@ pub async fn connect_media(options: MediaOptions, on_event: Events) -> Result<Fl
         counters: Counters::default(),
         events: on_event,
     });
-    spawn(run_sender(shared.clone()));
-    spawn(run_receiver(shared.clone(), transport));
+    realtime::spawn(run_sender(shared.clone()));
+    realtime::spawn(run_receiver(shared.clone(), transport));
     Ok(FluxerVoiceMedia { shared })
 }
 

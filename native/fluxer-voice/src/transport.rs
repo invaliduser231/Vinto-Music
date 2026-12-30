@@ -16,12 +16,12 @@ const CONTROL_FRAME_MAX_BYTES: u64 = 4_096;
 
 const CLOSE_PROTOCOL_VIOLATION: u32 = 1;
 
-pub struct Target<'a> {
-    pub host: &'a str,
+pub struct Target {
+    pub host: String,
     pub port: u16,
-    pub server_name: &'a str,
-    pub pinned: Option<&'a [String]>,
-    pub token: &'a [u8],
+    pub server_name: String,
+    pub pinned: Option<Vec<String>>,
+    pub token: Vec<u8>,
 }
 
 pub struct Transport {
@@ -92,11 +92,11 @@ async fn authenticate(connection: &Connection, token: &[u8]) -> Result<(SendStre
     Ok((send, receive))
 }
 
-pub async fn connect(target: Target<'_>) -> Result<Transport, String> {
+pub async fn connect(target: Target) -> Result<Transport, String> {
     if target.token.len() != 32 {
         return Err("the connect token must have 32 bytes".into());
     }
-    let config = client_config(target.pinned)?;
+    let config = client_config(target.pinned.as_deref())?;
     let host = target.host.trim_start_matches('[').trim_end_matches(']');
     let addresses: Vec<SocketAddr> = tokio::net::lookup_host((host, target.port))
         .await
@@ -104,7 +104,7 @@ pub async fn connect(target: Target<'_>) -> Result<Transport, String> {
         .collect();
     let mut last_error = "the media host has no address".to_owned();
     for address in addresses {
-        let (endpoint, connection) = match dial(address, target.server_name, config.clone()).await {
+        let (endpoint, connection) = match dial(address, &target.server_name, config.clone()).await {
             Ok(dialed) => dialed,
             Err(error) => {
                 last_error = error;
@@ -116,7 +116,7 @@ pub async fn connect(target: Target<'_>) -> Result<Transport, String> {
             last_error = "the path has no room for voice datagrams".into();
             continue;
         }
-        let control = timeout(STEP_TIMEOUT, authenticate(&connection, target.token))
+        let control = timeout(STEP_TIMEOUT, authenticate(&connection, &target.token))
             .await
             .map_err(|_| "media authentication timed out".to_owned())??;
         return Ok(Transport { connection, control, _endpoint: endpoint });

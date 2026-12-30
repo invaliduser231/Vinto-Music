@@ -26,6 +26,7 @@ import {
 import { loadFluxerVoiceNative } from './fluxerVoice/native.ts';
 import { FluxerVoiceAudioSource, FluxerVoiceRoom, FluxerVoiceTrack } from './fluxerVoice/room.ts';
 import type { RemoteAudio } from './fluxerVoice/session.ts';
+import { audioPriority } from './audioPriority.ts';
 import { stereoSignal } from './stereoSignal.ts';
 import {
   CAPTURE_FRAME_MAX_RETRIES,
@@ -86,6 +87,7 @@ import {
   type VoiceJoinQueuedPayload,
   type VoiceP2pChannelState,
 } from './voiceJoin.ts';
+import type { LoggerLike } from '../types/core.ts';
 import type { EarrapeProfileSnapshot, EarrapeProfileStoreLike } from '../types/domain.ts';
 import { reportStabilitySignal } from '../monitoring/stabilitySignals.ts';
 
@@ -1431,6 +1433,7 @@ export class VoiceConnection {
 
     this._stopAudioPump();
     this.setSelfMute(false);
+    audioPriority.raiseSoon(this.logger as LoggerLike | null);
     this.currentAudioStream = pcmStream;
     this._pumpStats = this._createPumpStats();
     this._pumpStats.startedAtMs = Date.now();
@@ -1753,7 +1756,7 @@ export class VoiceConnection {
 
     const transport = await this._collectTransportStats();
     const pump = this._collectPumpStatsSnapshot();
-    return { ...base, transport, pump };
+    return { ...base, transport, pump, timing: audioPriority.timing() };
   }
 
   _flushPauseWaiters() {
