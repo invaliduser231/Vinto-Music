@@ -38,7 +38,7 @@
     "mongodb": "^7.10.0",
     "play-dl": "^1.9.7",
     "undici": "^8.14.1",
-    "ws": "^8.23.2"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
