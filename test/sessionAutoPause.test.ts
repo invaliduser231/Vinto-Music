@@ -140,11 +140,30 @@ test('manual resume during auto-pause hands control back to the user', () => {
   assert.equal(player.paused, true);
 });
 
-test('keeps live streams running in an empty channel', () => {
+test('live streams pause in an empty channel and return to the live position', () => {
   const { store, player } = setup({ id: 'r1', title: 'Radio', source: 'radio', isLive: true });
+  let restarts = 0;
+  Object.assign(player, { refreshCurrentTrackProcessing: () => { restarts += 1; return true; } });
 
   store.humans = 0;
   store.emit('change', change({}));
+  assert.equal(player.paused, true);
+  assert.equal(restarts, 0);
+
+  store.humans = 1;
+  store.emit('change', change({ channelId: '2000001', previousChannelId: null }));
+  assert.equal(player.paused, false);
+  assert.equal(restarts, 1);
+});
+
+test('a normal track resumes where it was paused', () => {
+  const { store, player } = setup();
+  Object.assign(player, { refreshCurrentTrackProcessing: () => assert.fail('only live streams restart') });
+
+  store.humans = 0;
+  store.emit('change', change({}));
+  store.humans = 1;
+  store.emit('change', change({ channelId: '2000001', previousChannelId: null }));
   assert.equal(player.paused, false);
 });
 

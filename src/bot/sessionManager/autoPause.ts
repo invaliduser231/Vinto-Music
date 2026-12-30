@@ -15,6 +15,7 @@ type PausablePlayer = {
   currentTrack?: unknown;
   pause?: () => unknown;
   resume?: () => unknown;
+  refreshCurrentTrackProcessing?: () => unknown;
 };
 
 function isLiveTrack(track: Partial<Track> | null | undefined): boolean {
@@ -46,7 +47,7 @@ export function evaluateAutoPause(
 
   const player = session.player as PausablePlayer;
   const track = player.currentTrack as Partial<Track> | null | undefined;
-  if (!player.playing || !track || isLiveTrack(track)) {
+  if (!player.playing || !track) {
     state.reasons.clear();
     return null;
   }
@@ -70,6 +71,7 @@ export function evaluateAutoPause(
   if (state.reasons.size === 0) return null;
   state.reasons.clear();
   if (!player.paused || !player.resume?.()) return null;
+  if (isLiveTrack(track)) player.refreshCurrentTrackProcessing?.();
   host._clearIdleTimer(session);
   host.markSnapshotDirty(session, true);
   return 'resumed';
