@@ -43,6 +43,12 @@ export type FluxerVoiceMedia = {
     framesDecrypted: number;
     rttMs: number;
     packetsLost: number;
+    congestionEvents: number;
+    congestionWindow: number;
+    sendLateMaxMs: number;
+    sendsLate: number;
+    receiveGapMaxMs: number;
+    receiveGaps: number;
   };
   close(): void;
 };

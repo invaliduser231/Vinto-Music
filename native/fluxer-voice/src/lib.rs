@@ -25,6 +25,9 @@ const FEEDBACK_INTERVAL: Duration = Duration::from_millis(100);
 const REPORT_INTERVAL: Duration = Duration::from_secs(1);
 const REPORT_ACTIVE_WINDOW: Duration = Duration::from_secs(5);
 const DECODED_SAMPLES_MAX: usize = 5_760;
+const SEND_LATE_LIMIT: Duration = Duration::from_millis(10);
+const RECEIVE_GAP_LIMIT: Duration = Duration::from_millis(40);
+const RECEIVE_GAP_IGNORED: Duration = Duration::from_millis(1_000);
 
 type Events = ThreadsafeFunction<MediaEvent, (), MediaEvent, Status, false, true>;
 
@@ -65,6 +68,12 @@ pub struct MediaStats {
     pub frames_decrypted: u32,
     pub rtt_ms: f64,
     pub packets_lost: f64,
+    pub congestion_events: f64,
+    pub congestion_window: f64,
+    pub send_late_max_ms: f64,
+    pub sends_late: u32,
+    pub receive_gap_max_ms: f64,
+    pub receive_gaps: u32,
 }
 
 #[derive(Default)]
@@ -74,10 +83,22 @@ struct Counters {
     without_key: AtomicU32,
     received: AtomicU32,
     decrypted: AtomicU32,
+    send_late_max_us: AtomicU32,
+    sends_late: AtomicU32,
+    receive_gap_max_us: AtomicU32,
+    receive_gaps: AtomicU32,
+}
+
+fn note_delay(delay: Duration, max: &AtomicU32, count: &AtomicU32, limit: Duration) {
+    max.fetch_max(delay.as_micros().min(u128::from(u32::MAX)) as u32, Ordering::Relaxed);
+    if delay > limit {
+        count.fetch_add(1, Ordering::Relaxed);
+    }
 }
 
 struct RemoteAudio {
     member: u64,
+    last_arrival: Option<Instant>,
     decryptor: Decryptor,
     decoder: opus::Decoder,
 }
@@ -183,7 +204,12 @@ async fn run_sender(shared: Arc<Shared>) {
     loop {
         tokio::select! {
             _ = shared.connection.closed() => return,
-            _ = ticks.tick() => {}
+            due = ticks.tick() => {
+                let late = due.elapsed();
+                if last_sent.is_some_and(|sent| sent.elapsed() < REPORT_ACTIVE_WINDOW) {
+                    note_delay(late, &shared.counters.send_late_max_us, &shared.counters.sends_late, SEND_LATE_LIMIT);
+                }
+            }
         }
         timestamp = timestamp.wrapping_add(rtp::RTP_TICKS_PER_FRAME);
         let tick = shared.sender.lock().tick();
@@ -283,6 +309,10 @@ fn handle_datagram(shared: &Shared, datagram: &[u8], feedback: &mut TransportFee
     let samples = {
         let mut remotes = shared.remotes.lock();
         let Some(remote) = remotes.get_mut(&packet.ssrc) else { return };
+        let now = Instant::now();
+        if let Some(gap) = remote.last_arrival.replace(now).map(|last| now - last).filter(|gap| *gap < RECEIVE_GAP_IGNORED) {
+            note_delay(gap, &shared.counters.receive_gap_max_us, &shared.counters.receive_gaps, RECEIVE_GAP_LIMIT);
+        }
         let Some(frame) = remote.decryptor.decrypt(sealed) else { return };
         let mut samples = vec![0_i16; DECODED_SAMPLES_MAX];
         let Ok(count) = remote.decoder.decode(&frame, &mut samples, false) else { return };
@@ -332,7 +362,7 @@ impl FluxerVoiceMedia {
             decryptor.transition(&ratchet);
         }
         let decoder = opus::Decoder::new(48_000, opus::Channels::Mono).map_err(|error| failure(error.to_string()))?;
-        remotes.insert(ssrc, RemoteAudio { member, decryptor, decoder });
+        remotes.insert(ssrc, RemoteAudio { member, last_arrival: None, decryptor, decoder });
         Ok(())
     }
 
@@ -425,6 +455,12 @@ impl FluxerVoiceMedia {
             frames_decrypted: counters.decrypted.load(Ordering::Relaxed),
             rtt_ms: path.rtt.as_secs_f64() * 1_000.0,
             packets_lost: path.lost_packets as f64,
+            congestion_events: path.congestion_events as f64,
+            congestion_window: path.cwnd as f64,
+            send_late_max_ms: f64::from(counters.send_late_max_us.load(Ordering::Relaxed)) / 1_000.0,
+            sends_late: counters.sends_late.load(Ordering::Relaxed),
+            receive_gap_max_ms: f64::from(counters.receive_gap_max_us.load(Ordering::Relaxed)) / 1_000.0,
+            receive_gaps: counters.receive_gaps.load(Ordering::Relaxed),
         }
     }
 

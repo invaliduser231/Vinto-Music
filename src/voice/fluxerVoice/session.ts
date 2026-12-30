@@ -104,6 +104,7 @@ export class FluxerVoiceSession extends EventEmitter {
     this.closed = true;
     this.established = false;
     this._stopTimers();
+    if (this.media) this.options.logger?.info?.('Fluxer Voice transport stats', { ...this._meta(), ...this.media.stats() });
     this.media?.close();
     this._dropSocket(1000);
   }
