@@ -365,7 +365,8 @@ export const resolverMethods: ResolverMethodMembers & ThisType<MusicPlayer> = {
       const nodeLinkResolved = await this._resolveNodeLinkTracks(url, requestedBy, safeLimit, { urlQuery: true }).catch((err: unknown) => {
         const reason = err instanceof Error ? err.message : String(err);
         if (strictNodeLink) {
-          throw new ValidationError(`NodeLink could not resolve ${url}. It reported: ${reason}`);
+          const translationKey = err instanceof ValidationError ? err.translationKey : null;
+          throw new ValidationError(`NodeLink could not resolve ${url}. It reported: ${reason}`, { translationKey });
         }
         this.logger?.debug?.('NodeLink URL resolution failed, falling back to local resolver path', {
           url,
