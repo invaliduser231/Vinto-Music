@@ -420,6 +420,8 @@ export const tr: Catalog = {
   'errors.voiceMemberTimedOut': 'Bu toplulukta zaman aşımındayım, süre bitene kadar ses kanalına katılamam.',
   'errors.voiceConnectionLimit': 'Bu ses kanalının izin verdiği bağlantı sayısına zaten ulaştım.',
   'errors.voiceTokenFailed': 'Fluxer şu anda bir ses tokeni veremedi. Birazdan tekrar dene.',
+  'errors.voiceEngineUnsupported': 'Bu ses kanalı yeni ses sistemi Fluxer Voice üzerinde çalışıyor ve henüz katılamıyorum.',
+  'errors.voiceEngineUnavailable': 'Fluxer Voice için şu anda boş bir ses sunucusu yok. Birazdan tekrar dene.',
   'errors.voiceStagesUnavailable': 'Bu toplulukta sahne kanalları kullanılamıyor.',
   'errors.voiceP2pChannel': 'Bu ses kanalı yalnızca kişiler arasında doğrudan bağlantıya (eşler arası) izin veriyor ve botlar bu tür kanallara katılamıyor. Kanal boşaldığında katılabilirim ya da bir moderatör kanal için eşler arası bağlantıyı kapatabilir.',
   'errors.voiceP2pCall': 'Bu ses kanalındaki herkes birbirine doğrudan bağlı (eşler arası) ve botlar bu tür aramalara katılamıyor. Arama bir ses sunucusuna geçtiğinde ya da kanal boşaldığında katılabilirim.',

@@ -420,6 +420,8 @@ export const ptBR: Catalog = {
   'errors.voiceMemberTimedOut': 'Estou de castigo nesta comunidade, então só posso entrar em canais de voz quando ele acabar.',
   'errors.voiceConnectionLimit': 'Já tenho o máximo de conexões que esse canal de voz permite.',
   'errors.voiceTokenFailed': 'O Fluxer não conseguiu emitir um token de voz agora. Tente de novo daqui a pouco.',
+  'errors.voiceEngineUnsupported': 'Esse canal de voz usa o Fluxer Voice, o novo sistema de voz, e ainda não consigo entrar nele.',
+  'errors.voiceEngineUnavailable': 'O Fluxer Voice está sem servidor de voz livre agora. Tente de novo daqui a pouco.',
   'errors.voiceStagesUnavailable': 'Canais de palco não estão disponíveis nesta comunidade.',
   'errors.voiceP2pChannel': 'Esse canal de voz só permite conexões diretas entre as pessoas (peer-to-peer), e bots não conseguem entrar nesse tipo de canal. Posso entrar quando o canal estiver vazio, ou um moderador pode desativar o peer-to-peer nele.',
   'errors.voiceP2pCall': 'Todo mundo nesse canal de voz está conectado diretamente entre si (peer-to-peer), e bots não conseguem entrar nesse tipo de chamada. Posso entrar quando a chamada passar para um servidor de voz ou o canal ficar vazio.',

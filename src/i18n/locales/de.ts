@@ -420,6 +420,8 @@ export const de: Catalog = {
   'errors.voiceMemberTimedOut': 'Ich habe in dieser Community gerade einen Timeout und kann erst danach einem Sprachkanal beitreten.',
   'errors.voiceConnectionLimit': 'Ich habe in diesem Sprachkanal schon so viele Verbindungen, wie er erlaubt.',
   'errors.voiceTokenFailed': 'Fluxer konnte gerade kein Voice-Token ausstellen. Versuch es gleich noch einmal.',
+  'errors.voiceEngineUnsupported': 'Dieser Sprachkanal läuft über Fluxer Voice, das neue Sprachsystem. Dort kann ich noch nicht beitreten.',
+  'errors.voiceEngineUnavailable': 'Fluxer Voice hat gerade keinen freien Sprachserver. Versuche es gleich noch einmal.',
   'errors.voiceStagesUnavailable': 'Bühnenkanäle sind in dieser Community nicht verfügbar.',
   'errors.voiceP2pChannel': 'In diesem Sprachkanal sind nur direkte Verbindungen zwischen den Leuten erlaubt (Peer-to-Peer), und Bots können da nicht beitreten. Ich kann beitreten, sobald der Kanal leer ist, oder ein Moderator schaltet Peer-to-Peer für den Kanal ab.',
   'errors.voiceP2pCall': 'Alle in diesem Sprachkanal sind direkt miteinander verbunden (Peer-to-Peer), und solchen Anrufen können Bots nicht beitreten. Ich kann beitreten, sobald der Anruf auf einen Sprachserver wechselt oder der Kanal leer ist.',

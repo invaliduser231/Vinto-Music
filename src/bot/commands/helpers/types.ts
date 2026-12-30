@@ -107,6 +107,7 @@ export type SessionLike = {
     channelId?: string | null;
     connected?: boolean;
     publishDenied?: boolean;
+    engine?: 'fluxer_voice' | 'livekit';
     connect: (voiceChannelId: string, options?: { stayWhenPublishDenied?: boolean }) => Promise<unknown>;
     retryPublish?: () => Promise<unknown>;
     disconnect?: () => Promise<unknown>;

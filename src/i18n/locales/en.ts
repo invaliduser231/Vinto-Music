@@ -418,6 +418,8 @@ export const en = {
   'errors.voiceMemberTimedOut': 'I am timed out in this community, so I cannot join voice until the timeout ends.',
   'errors.voiceConnectionLimit': 'I already have the most connections this voice channel allows.',
   'errors.voiceTokenFailed': 'Fluxer could not hand out a voice token right now. Try again in a moment.',
+  'errors.voiceEngineUnsupported': 'That voice channel runs on Fluxer Voice, the new voice system, and I can\'t join it yet.',
+  'errors.voiceEngineUnavailable': 'Fluxer Voice has no free voice server right now. Try again in a moment.',
   'errors.voiceStagesUnavailable': 'Stage channels are not available in this community.',
   'errors.voiceP2pChannel': 'That voice channel only allows direct connections between people (peer-to-peer), and bots can\'t join those. I can join once the channel is empty, or a moderator can turn off peer-to-peer for it.',
   'errors.voiceP2pCall': 'Everyone in that voice channel is connected directly to each other (peer-to-peer), and bots can\'t join that kind of call. I can join once the call switches to a voice server or the channel is empty.',

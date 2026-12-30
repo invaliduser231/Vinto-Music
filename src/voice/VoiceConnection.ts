@@ -1,3 +1,4 @@
+import type { EventEmitter } from 'node:events';
 import {
   AudioStream,
   AudioFrame,
@@ -22,6 +23,9 @@ import {
   type InternalParticipantLike,
   type InternalRoomLike,
 } from './livekitRoom.ts';
+import { loadFluxerVoiceNative } from './fluxerVoice/native.ts';
+import { FluxerVoiceAudioSource, FluxerVoiceRoom, FluxerVoiceTrack } from './fluxerVoice/room.ts';
+import type { RemoteAudio } from './fluxerVoice/session.ts';
 import {
   CAPTURE_FRAME_MAX_RETRIES,
   CAPTURE_FRAME_RETRY_DELAY_MS,
@@ -129,7 +133,10 @@ type VoiceServerUpdate = {
   token?: string;
   shard?: number | null;
   e2ee_key?: string;
+  fluxer_voice?: boolean;
 };
+
+type VoiceRoom = Room | FluxerVoiceRoom;
 
 type GatewayConnectionState = {
   socketOpen: boolean;
@@ -168,10 +175,10 @@ export class VoiceConnection {
   logger: VoiceConnectionOptions['logger'];
   connectTimeoutMs: number;
   voiceMaxBitrate: number;
-  room: Room | null;
+  room: VoiceRoom | null;
   connectingPromise: Promise<void> | null;
-  audioSource: AudioSource | null;
-  audioTrack: LocalAudioTrack | null;
+  audioSource: AudioSource | FluxerVoiceAudioSource | null;
+  audioTrack: LocalAudioTrack | FluxerVoiceTrack | null;
   audioTrackSid: string | null;
   publishDenied: boolean;
   currentAudioStream: PcmReadableLike | null;
@@ -288,6 +295,10 @@ export class VoiceConnection {
     return Boolean(this.room?.isConnected);
   }
 
+  get engine(): 'fluxer_voice' | 'livekit' {
+    return this.room instanceof FluxerVoiceRoom ? 'fluxer_voice' : 'livekit';
+  }
+
   get isStreaming() {
     return Boolean(this.currentAudioStream);
   }
@@ -297,6 +308,7 @@ export class VoiceConnection {
     if (this.earrapeProtectionEnabled === next) return;
 
     this.earrapeProtectionEnabled = next;
+    if (this.room instanceof FluxerVoiceRoom) this.room.setReceiveAudio(next);
     this._setRemoteAudioSubscribed(next);
     if (next) {
       this._monitorSubscribedRemoteAudio();
@@ -419,7 +431,7 @@ export class VoiceConnection {
     this._detachRoomFfiListener(room);
     this._resetRoomPreConnectEvents(room);
     this._disposeRoomHandles(room);
-    room.removeAllListeners?.();
+    (room as EventEmitter | null)?.removeAllListeners?.();
     await this._closeAudioResources();
     this.room = null;
     return true;
@@ -499,7 +511,7 @@ export class VoiceConnection {
 
     const roomUrl = toVoiceRoomUrl(endpoint);
 
-    const room = this._createRoom();
+    const room = this._createRoom(update);
     this.room = room;
     this._attachRoomListeners(room);
     const laterGrants: VoiceServerUpdate[] = [];
@@ -509,7 +521,7 @@ export class VoiceConnection {
     this.gateway.on('VOICE_SERVER_UPDATE', onLaterGrant);
 
     try {
-      await room.connect(roomUrl, token, this._roomOptions(update));
+      await this._joinRoom(room, update, channelId);
       this._activeGrantToken = token;
       this.lastEndpoint = endpoint;
       this.channelId = channelId;
@@ -534,7 +546,8 @@ export class VoiceConnection {
     this.logger?.info?.('Voice connection established', {
       guildId: this.guildId,
       endpoint,
-      encrypted: Boolean(this.e2eeEnabled && update.e2ee_key),
+      ...(update.fluxer_voice === true ? { engine: 'fluxer_voice' } : {}),
+      encrypted: update.fluxer_voice === true || Boolean(this.e2eeEnabled && update.e2ee_key),
       ...(this.publishDenied ? { publishDenied: true } : {}),
     });
 
@@ -590,7 +603,7 @@ export class VoiceConnection {
     this._detachRoomFfiListener(room);
     this._resetRoomPreConnectEvents(room);
     this._disposeRoomHandles(room);
-    room?.removeAllListeners?.();
+    (room as EventEmitter | null)?.removeAllListeners?.();
     await this._closeAudioResources();
 
     this.room = null;
@@ -605,6 +618,7 @@ export class VoiceConnection {
   }
 
   async _adoptSpeakerGrant(channelId: string, initial: VoiceServerUpdate, laterGrants: VoiceServerUpdate[], promoted = false) {
+    if (initial.fluxer_voice === true) return;
     for (let waited = 0; promoted && !laterGrants.length && waited < 3_000; waited += 50) await new Promise((resolve) => setTimeout(resolve, 50));
     if (initial.shard == null && !laterGrants.length) return;
     const grant = laterGrants.at(-1) ?? await this._waitForVoiceServer(channelId);
@@ -631,18 +645,18 @@ export class VoiceConnection {
     const previous = this.room;
     this._stopRemoteAudioMonitoring();
     this._detachRoomListeners();
-    const room = this._createRoom();
+    const room = this._createRoom(grant);
     this.room = room;
     this._attachRoomListeners(room);
     try {
-      await room.connect(toVoiceRoomUrl(grant.endpoint), grant.token, this._roomOptions(grant));
+      await this._joinRoom(room, grant, this.channelId);
       await beforeTeardown?.();
     } finally {
       await previous?.disconnect?.().catch(() => null);
       this._detachRoomFfiListener(previous);
       this._resetRoomPreConnectEvents(previous);
       this._disposeRoomHandles(previous);
-      previous?.removeAllListeners?.();
+      (previous as EventEmitter | null)?.removeAllListeners?.();
     }
     this.connectionId = grant.connection_id ?? this.connectionId;
     this._activeGrantToken = grant.token;
@@ -714,12 +728,15 @@ export class VoiceConnection {
     }
     if (channelId) this.followMove(channelId);
 
-    let previousTrack: LocalAudioTrack | null = null;
+    let previousTrack: LocalAudioTrack | FluxerVoiceTrack | null = null;
     try {
+      if ((grant.fluxer_voice === true) !== (this.room instanceof FluxerVoiceRoom)) {
+        throw new Error('The channel runs on the other voice system.');
+      }
       await this._swapRoom(grant, async () => {
         previousTrack = await this._moveAudioTrack();
       });
-      await (previousTrack as LocalAudioTrack | null)?.close(false).catch(() => null);
+      await (previousTrack as LocalAudioTrack | FluxerVoiceTrack | null)?.close(false).catch(() => null);
       if (this.publishDenied) await this.retryPublish();
       else await this._ensureAudioTrack();
       this._syncVoiceDeafState();
@@ -742,23 +759,62 @@ export class VoiceConnection {
     }
   }
 
-  async _moveAudioTrack(): Promise<LocalAudioTrack | null> {
+  async _moveAudioTrack(): Promise<LocalAudioTrack | FluxerVoiceTrack | null> {
     const source = this.audioSource;
-    const participant = this.room?.localParticipant;
-    if (!source || !participant) return null;
+    if (!source || !this.room?.localParticipant) return null;
     const previousTrack = this.audioTrack;
-    this.audioTrack = LocalAudioTrack.createAudioTrack('music', source);
     this.audioTrackSid = null;
-    const publication = await participant.publishTrack(this.audioTrack, this._trackPublishOptions());
-    this.audioTrackSid = String(publication?.sid ?? '') || null;
+    await this._publishAudioSource(source);
     return previousTrack;
   }
 
-  _createRoom(): Room {
-    return new Room();
+  async _publishAudioSource(source: AudioSource | FluxerVoiceAudioSource) {
+    if (this.room instanceof FluxerVoiceRoom) {
+      if (!(source instanceof FluxerVoiceAudioSource)) throw new Error('The audio source belongs to LiveKit.');
+      const track = new FluxerVoiceTrack(source);
+      this.audioTrack = track;
+      const publication = await this.room.localParticipant.publishTrack(track);
+      this.audioTrackSid = publication.sid;
+      return publication;
+    }
+    const track = LocalAudioTrack.createAudioTrack('music', source as AudioSource);
+    this.audioTrack = track;
+    const publication = await this.room!.localParticipant!.publishTrack(track, this._trackPublishOptions());
+    this.audioTrackSid = String(publication?.sid ?? '') || null;
+    return publication;
   }
 
-  async _cleanupFailedConnect(room: Room) {
+  _createRoom(grant: VoiceServerUpdate): VoiceRoom {
+    if (grant.fluxer_voice !== true) return new Room();
+    const { native, error } = loadFluxerVoiceNative();
+    if (!native) throw new Error(`The Fluxer Voice module is not available: ${error}`);
+    return new FluxerVoiceRoom({
+      native,
+      bitrate: this.voiceMaxBitrate,
+      receiveAudio: this.earrapeProtectionEnabled,
+      connectTimeoutMs: this.connectTimeoutMs,
+      logger: this.logger,
+    });
+  }
+
+  async _joinRoom(room: VoiceRoom, grant: VoiceServerUpdate, channelId: string | null) {
+    const endpoint = String(grant.endpoint ?? '');
+    const token = String(grant.token ?? '');
+    if (!(room instanceof FluxerVoiceRoom)) {
+      await room.connect(toVoiceRoomUrl(endpoint), token, this._roomOptions(grant));
+      return;
+    }
+    await room.join({
+      guildId: this.guildId,
+      channelId: String(grant.channel_id ?? channelId ?? ''),
+      userId: String(this.botUserId ?? ''),
+      connectionId: String(grant.connection_id ?? ''),
+      token,
+      endpoint: toVoiceRoomUrl(endpoint),
+    });
+  }
+
+  async _cleanupFailedConnect(room: VoiceRoom) {
     this._stopAudioPump();
     this._stopRemoteAudioMonitoring();
     this._detachRoomListeners();
@@ -772,7 +828,7 @@ export class VoiceConnection {
     this._detachRoomFfiListener(room);
     this._resetRoomPreConnectEvents(room);
     this._disposeRoomHandles(room);
-    room.removeAllListeners?.();
+    (room as EventEmitter | null)?.removeAllListeners?.();
     await this._closeAudioResources();
 
     try {
@@ -790,7 +846,7 @@ export class VoiceConnection {
     this._reconnectInProgress = false;
   }
 
-  _handleUnexpectedRoomDisconnect(room: Room, reason?: unknown) {
+  _handleUnexpectedRoomDisconnect(room: VoiceRoom, reason?: unknown) {
     if (this.room !== room) return;
 
     const channelId = this.channelId;
@@ -984,8 +1040,19 @@ export class VoiceConnection {
     }
   }
 
-  _attachRoomListeners(room: Room) {
+  _attachRoomListeners(room: VoiceRoom) {
     this._detachRoomListeners();
+    if (room instanceof FluxerVoiceRoom) {
+      room.on('audio', (audio: RemoteAudio) => {
+        this._monitorRemoteFrame(audio).catch((err) => {
+          this.logger?.debug?.('Remote audio monitor failed', {
+            guildId: this.guildId,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      });
+      room.on('left', (userId: string) => this.roomTrackUnsubscribedListener?.(null, null, { identity: userId }));
+    }
     const roomLike = room as {
       on?: (event: string | number, listener: (...args: unknown[]) => void) => unknown;
     };
@@ -1072,7 +1139,7 @@ export class VoiceConnection {
     room.removeAllListeners?.(event);
   }
 
-  _detachRoomFfiListener(room: Room | null) {
+  _detachRoomFfiListener(room: VoiceRoom | null) {
     const ffiClient = (globalThis as typeof globalThis & {
       _ffiClientInstance?: FfiClientEmitterLike;
     })._ffiClientInstance;
@@ -1088,13 +1155,14 @@ export class VoiceConnection {
     ffiClient.removeListener?.('ffi_event', listener);
   }
 
-  _resetRoomPreConnectEvents(room: Room | null) {
+  _resetRoomPreConnectEvents(room: VoiceRoom | null) {
     const internalRoom = room as unknown as InternalRoomLike | null;
     if (!internalRoom || !Array.isArray(internalRoom.preConnectEvents)) return;
     internalRoom.preConnectEvents.length = 0;
   }
 
-  _disposeRoomHandles(room: Room | null) {
+  _disposeRoomHandles(room: VoiceRoom | null) {
+    if (room instanceof FluxerVoiceRoom) return;
     const internalRoom = room as unknown as InternalRoomLike | null;
     if (!internalRoom) return;
 
@@ -1167,6 +1235,14 @@ export class VoiceConnection {
     // Fluxer identities can include a user tag prefix/suffix around the real snowflake.
     const snowflakeMatch = normalized.match(/\d{17,20}/);
     return snowflakeMatch?.[0] ?? normalized;
+  }
+
+  async _monitorRemoteFrame({ userId, samples }: RemoteAudio) {
+    if (!this.earrapeProtectionEnabled || !userId || userId === this.botUserId) return;
+    const state = this._ensureParticipantAudioState(userId);
+    if (!state.profileLoaded) await this._hydrateParticipantProfile(userId, state).catch(() => null);
+    const decision = this._ingestParticipantFrame(userId, this._computeFrameMetrics({ data: samples }));
+    if (decision) await this._emitEarrapeDetection(userId, decision);
   }
 
   async _monitorRemoteAudioTrack(track: unknown, participant: unknown) {
@@ -1547,8 +1623,7 @@ export class VoiceConnection {
   async _ensureAudioTrack() {
     if (this.audioSource && this.audioTrack && this.audioTrackSid) return;
 
-    const participant = this.room?.localParticipant;
-    if (!participant) {
+    if (!this.room?.localParticipant) {
       throw new Error('No local participant available.');
     }
 
@@ -1556,11 +1631,10 @@ export class VoiceConnection {
       await this._closeAudioResources();
     }
 
-    this.audioSource = new AudioSource(SAMPLE_RATE, CHANNELS, MAX_QUEUE_MS);
-    this.audioTrack = LocalAudioTrack.createAudioTrack('music', this.audioSource);
-
-    const publication = await participant.publishTrack(this.audioTrack, this._trackPublishOptions());
-    this.audioTrackSid = String(publication?.sid ?? '') || null;
+    this.audioSource = this.room instanceof FluxerVoiceRoom
+      ? new FluxerVoiceAudioSource()
+      : new AudioSource(SAMPLE_RATE, CHANNELS, MAX_QUEUE_MS);
+    const publication = await this._publishAudioSource(this.audioSource);
     this.publishDenied = false;
     this._logAudioFeatures(publication);
   }
@@ -1646,6 +1720,7 @@ export class VoiceConnection {
   async getDiagnostics() {
     const base = {
       connected: this.connected,
+      engine: this.engine,
       isStreaming: this.isStreaming,
       guildId: this.guildId,
       channelId: this.channelId ?? null,
@@ -1709,7 +1784,7 @@ export class VoiceConnection {
     }
   }
 
-  async _captureFrameWithRetry(source: AudioSource, frame: AudioFrame, token: number) {
+  async _captureFrameWithRetry(source: AudioSource | FluxerVoiceAudioSource, frame: AudioFrame, token: number) {
     let attempt = 0;
     while (true) {
       try {
@@ -1758,13 +1833,14 @@ export class VoiceConnection {
   }
 
   async _collectTransportStats() {
-    const result = await collectTransportStats(resolvePublisherPeerConnection(this.room), this._transportStatsState);
+    const connection = this.room instanceof FluxerVoiceRoom ? this.room : resolvePublisherPeerConnection(this.room);
+    const result = await collectTransportStats(connection, this._transportStatsState);
     if (!result) return null;
     this._transportStatsState = result.state;
     return result.stats;
   }
 
-  async _pumpPcmStream(stream: PcmReadableLike, source: AudioSource, token: number) {
+  async _pumpPcmStream(stream: PcmReadableLike, source: AudioSource | FluxerVoiceAudioSource, token: number) {
     let pending: Uint8Array = Buffer.alloc(0);
     const stats = this._pumpStats ?? this._createPumpStats();
     const targetPendingBytes = Math.max(BYTES_PER_FRAME, Math.round((TARGET_QUEUE_MS / FRAME_DURATION_MS) * BYTES_PER_FRAME));

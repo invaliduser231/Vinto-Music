@@ -35,6 +35,7 @@ import { MonitoringServer } from '../monitoring/server.ts';
 import { DashboardServer } from '../monitoring/dashboardServer.ts';
 import { buildMemberAvatarUrl } from '../dashboard/memberProfile.ts';
 import { initializeSentry } from '../monitoring/sentry.ts';
+import { loadFluxerVoiceNative } from '../voice/fluxerVoice/native.ts';
 import { createErrorChannelReporter } from '../monitoring/errorChannel.ts';
 import { NodeLinkClient } from '../player/musicPlayer/NodeLinkClient.ts';
 import { LastFmClient, LIBREFM_API_BASE, LIBREFM_AUTH_BASE } from '../integrations/lastfm/LastFmClient.ts';
@@ -360,11 +361,16 @@ export async function startApp() {
   const initialPresence = gatewayPresenceEnabled
     ? presence.initialPresence({ guildCount: initialGuildCount, sessionCount: 0 })
     : null;
+  const fluxerVoice = config.fluxerVoiceEnabled ? loadFluxerVoiceNative() : null;
+  if (fluxerVoice && !fluxerVoice.native) {
+    logger.error('Fluxer Voice is enabled but its native module could not be loaded', { error: fluxerVoice.error });
+  }
   const gateway = new Gateway({
     url: gatewayUrl,
     token: config.token,
     initialPresence,
     e2eeCapable: config.voiceE2eeEnabled,
+    fluxerVoice: Boolean(fluxerVoice?.native),
     shardId: config.shardId,
     shardCount: config.shardCount,
     logger: logger.child('gateway'),

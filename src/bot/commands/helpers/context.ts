@@ -96,11 +96,13 @@ async function isBotServerMuted(ctx: CommandContextLike): Promise<boolean> {
 // Fluxer only lets moderators unmute members who are in voice, so a muted bot has to stay in the channel.
 async function refuseWhenPublishingIsDenied(ctx: CommandContextLike, prepared: PreparedSessionConnection): Promise<void> {
   const { hadSession, session } = prepared;
-  if (session.connection.publishDenied !== true) return;
+  const denied = session.connection.publishDenied === true;
+  if (!denied && session.connection.engine !== 'fluxer_voice') return;
   if (await isBotServerMuted(ctx)) {
     session.idleTimeoutIgnoreListeners = true;
     throw new ValidationError(ctx.t('errors.botMuted'));
   }
+  if (!denied) return;
   if (hadSession) {
     await session.connection.disconnect?.();
   } else {
@@ -219,6 +221,7 @@ const VOICE_REFUSAL_MESSAGE_KEYS: Readonly<Record<string, TranslationKey>> = {
   VOICE_MEMBER_TIMED_OUT: 'errors.voiceMemberTimedOut',
   VOICE_CONNECTION_LIMIT_REACHED: 'errors.voiceConnectionLimit',
   VOICE_TOKEN_FAILED: 'errors.voiceTokenFailed',
+  VOICE_ENGINE_UNAVAILABLE: 'errors.voiceEngineUnavailable',
   STAGE_CHANNELS_UNAVAILABLE: 'errors.voiceStagesUnavailable',
 };
 
@@ -227,6 +230,7 @@ export function describeVoiceJoinRefusal(t: CommandContextLike['t'], error: unkn
   if (error.code === 'VOICE_P2P_CONSENT_REQUIRED') {
     return t(error.rtcP2p ? 'errors.voiceP2pChannel' : 'errors.voiceP2pCall');
   }
+  if (error.code === 'VOICE_E2EE_REQUIRED' && error.fluxerVoice) return t('errors.voiceEngineUnsupported');
   const key = VOICE_REFUSAL_MESSAGE_KEYS[error.code];
   return key ? t(key) : t('errors.voiceJoinRefused', { code: error.code });
 }
@@ -304,8 +308,11 @@ export async function connectPreparedSession(
 
   if (session.connection.connected && hasUsablePlayer) {
     if (session.connection.publishDenied === true) await session.connection.retryPublish?.();
-    if (session.connection.publishDenied !== true) return session;
+    const denied = session.connection.publishDenied === true;
+    const idleOnFluxerVoice = session.connection.engine === 'fluxer_voice' && !session.player?.playing;
+    if (!denied && !idleOnFluxerVoice) return session;
     if (await isBotServerMuted(ctx)) throw new ValidationError(ctx.t('errors.botMuted'));
+    if (!denied) return session;
   }
 
   try {

@@ -47,6 +47,7 @@ type GatewayOptions = {
   connectOpenTimeoutMs?: number;
   initialPresence?: Record<string, unknown> | null;
   e2eeCapable?: boolean;
+  fluxerVoice?: boolean;
   shardId?: number;
   shardCount?: number;
 };
@@ -179,6 +180,7 @@ export class Gateway extends EventEmitter {
   degradedGuildIds: Set<string>;
   identifyNotBefore: number;
   e2eeCapable: boolean;
+  fluxerVoice: boolean;
   stageAudienceSubscriptions: Map<string, string>;
   voiceStateSentAt: number[];
   pendingVoiceStateUpdates: Map<string, Record<string, unknown>>;
@@ -199,6 +201,7 @@ export class Gateway extends EventEmitter {
     this.degradedGuildIds = new Set();
     this.identifyNotBefore = 0;
     this.e2eeCapable = options.e2eeCapable === true;
+    this.fluxerVoice = options.fluxerVoice === true;
     this.stageAudienceSubscriptions = new Map();
     this.voiceStateSentAt = [];
     this.pendingVoiceStateUpdates = new Map();
@@ -302,6 +305,7 @@ export class Gateway extends EventEmitter {
       ...(options.connectionId ? { connection_id: options.connectionId } : {}),
       self_mute: options.selfMute === true,
       self_deaf: selfDeaf,
+      ...(this.fluxerVoice ? { fluxer_voice: true } : {}),
     };
     if (!options.connectionId) return this._sendVoiceState(payload);
     return this._queueVoiceStateUpdate(`${guildId}:${options.connectionId}`, payload);

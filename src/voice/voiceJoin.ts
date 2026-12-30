@@ -12,6 +12,7 @@ export const VOICE_JOIN_REFUSAL_CODES = [
   'VOICE_P2P_CONSENT_REQUIRED',
   'VOICE_P2P_UNAVAILABLE',
   'VOICE_TOKEN_FAILED',
+  'VOICE_ENGINE_UNAVAILABLE',
   'STAGE_FULL',
   'STAGE_CLIENT_UNSUPPORTED',
   'STAGE_CHANNELS_UNAVAILABLE',
@@ -25,7 +26,7 @@ export const GATEWAY_OFFLINE_MESSAGE = 'Gateway socket is not open, voice join w
 export const STAGE_SPEAKER_TIMEOUT_MESSAGE = 'Not allowed to speak on this stage yet.';
 export const VOICE_SERVER_TIMEOUT_MESSAGE = 'Timeout waiting for VOICE_SERVER_UPDATE.';
 
-const RETRYABLE_REFUSAL_CODES: ReadonlySet<string> = new Set(['VOICE_TOKEN_FAILED']);
+const RETRYABLE_REFUSAL_CODES: ReadonlySet<string> = new Set(['VOICE_TOKEN_FAILED', 'VOICE_ENGINE_UNAVAILABLE']);
 const NON_JOIN_GATEWAY_ERROR_CODES: ReadonlySet<string> = new Set(['VOICE_MISSING_CONNECTION_ID']);
 
 export type VoiceJoinQueuedPayload = {
@@ -37,6 +38,7 @@ export type VoiceJoinQueuedPayload = {
 export type GatewayErrorPayload = {
   code?: unknown;
   message?: unknown;
+  fluxer_voice?: unknown;
 };
 
 export const VOICE_P2P_CONSENT_REQUIRED = 'VOICE_P2P_CONSENT_REQUIRED';
@@ -50,6 +52,7 @@ export class VoiceJoinRefusedError extends Error {
   readonly code: string;
   readonly retryable: boolean;
   rtcP2p: boolean;
+  fluxerVoice: boolean;
 
   constructor(code: string, detail: string | null = null) {
     super(`Voice join refused with ${code}${detail ? `: ${detail}` : ''}`);
@@ -57,6 +60,7 @@ export class VoiceJoinRefusedError extends Error {
     this.code = code;
     this.retryable = RETRYABLE_REFUSAL_CODES.has(code);
     this.rtcP2p = false;
+    this.fluxerVoice = false;
   }
 }
 
@@ -103,7 +107,9 @@ export function parseVoiceJoinRefusal(data: unknown): VoiceJoinRefusedError | nu
   const code = String(payload?.code ?? '').trim();
   if (!code || NON_JOIN_GATEWAY_ERROR_CODES.has(code)) return null;
   const detail = String(payload?.message ?? '').trim() || null;
-  return new VoiceJoinRefusedError(code, detail);
+  const refusal = new VoiceJoinRefusedError(code, detail);
+  refusal.fluxerVoice = payload?.fluxer_voice === true;
+  return refusal;
 }
 
 export function voiceJoinQueueDelayMs(retryAfterMs: unknown, random: () => number = Math.random): number {
