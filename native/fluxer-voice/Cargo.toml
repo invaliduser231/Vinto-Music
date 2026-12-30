@@ -1,0 +1,33 @@
+[package]
+name = "vinto-fluxer-voice"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+build = "build.rs"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "3.18.0", default-features = false, features = ["napi9", "tokio_rt"] }
+napi-derive = "3.9.0"
+bytes = "1.12.2"
+openssl-sys = { version = "0.9.119", features = ["vendored"] }
+opus = "0.4.0"
+parking_lot = "0.13.0"
+quinn = { version = "0.11.12", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
+rand = "0.10.5"
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rustls-native-certs = "0.8.5"
+sha2 = "0.11.3"
+siphasher = "1.0.6"
+tokio = { version = "1.55.1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+
+[build-dependencies]
+cmake = "0.1.58"
+napi-build = "2.8.0"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"

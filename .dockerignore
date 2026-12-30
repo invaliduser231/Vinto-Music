@@ -1,4 +1,7 @@
 node_modules
+native/*/target
+native/*/third-party
+native/*/*.node
 npm-debug.log
 .git
 .gitignore
