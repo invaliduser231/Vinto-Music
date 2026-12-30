@@ -411,6 +411,7 @@ export const tr: Catalog = {
   'errors.libraryUnavailable': 'Müzik kütüphanesi deposu kullanılamıyor.',
   'errors.noVoicePermission': 'Bu ses kanalına bağlanma ve konuşma iznim yok.',
   'errors.botDeafened': 'Bir moderatör beni burada sunucu genelinde sağırlaştırdı, bu yüzden ses çalamıyorum. Bunu kendim kaldırabilmem için bana Üyeleri Sağırlaştır iznini ver ya da beni yeniden davet et.',
+  'errors.botMuted': 'Bir moderatör beni burada sunucu genelinde susturdu, bu yüzden ses çalamıyorum. Susturmanın kaldırılabilmesi için birkaç dakika ses kanalında kalacağım. Ardından komutu tekrar çalıştır.',
   'errors.voiceConnectTimeout': 'Ses sunucusu zamanında yanıt vermedi, bu yüzden katılamadım. Komutu tekrar çalıştır.',
   'errors.voiceGatewayOffline': 'Fluxer ile bağlantım kısa bir süre koptu, bu yüzden katılamadım. Komutu tekrar çalıştır.',
   'errors.voiceChannelFull': 'Bu ses kanalı dolu, bu yüzden katılamadım. Bir yer aç ya da kullanıcı sınırını yükselt.',

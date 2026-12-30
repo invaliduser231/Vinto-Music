@@ -75,6 +75,11 @@ export function isFinalVoiceJoinRefusal(error: unknown): error is VoiceJoinRefus
   return isVoiceJoinRefusal(error) && !error.retryable;
 }
 
+export function isTrackPublishDenied(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  return /rejected by the server: NOT_ALLOWED/.test(message);
+}
+
 export function classifyVoiceConnectFailure(error: unknown): VoiceConnectFailureKind {
   if (isVoiceJoinRefusal(error)) return 'refused';
   const message = error instanceof Error ? error.message : String(error ?? '');

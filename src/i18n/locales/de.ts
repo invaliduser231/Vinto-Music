@@ -411,6 +411,7 @@ export const de: Catalog = {
   'errors.libraryUnavailable': 'Der Musikbibliothek-Speicher ist nicht verfügbar.',
   'errors.noVoicePermission': 'Mir fehlt die Berechtigung, diesem Sprachkanal beizutreten und dort zu sprechen.',
   'errors.botDeafened': 'Ein Moderator hat mich hier serverseitig taub geschaltet, deshalb kann ich nichts abspielen. Gib mir die Berechtigung Mitglieder taub schalten, damit ich das selbst aufheben kann, oder lade mich neu ein.',
+  'errors.botMuted': 'Ein Moderator hat mich hier serverseitig stummgeschaltet, deshalb kann ich nichts abspielen. Ich bleibe ein paar Minuten im Sprachkanal, damit die Stummschaltung dort aufgehoben werden kann. Gib den Befehl danach noch einmal ein.',
   'errors.voiceConnectTimeout': 'Der Sprachserver hat nicht rechtzeitig geantwortet, deshalb konnte ich nicht beitreten. Führe den Befehl noch einmal aus.',
   'errors.voiceGatewayOffline': 'Meine Verbindung zu Fluxer war kurz unterbrochen, deshalb konnte ich nicht beitreten. Führe den Befehl noch einmal aus.',
   'errors.voiceChannelFull': 'Der Sprachkanal ist voll, deshalb konnte ich nicht beitreten. Mach einen Platz frei oder erhöhe das Nutzerlimit.',

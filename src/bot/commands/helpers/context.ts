@@ -9,6 +9,7 @@ import type { CommandContextLike, GuildConfigLike, LibraryLike, SessionLike } fr
 
 type MemberLike = {
   deaf?: boolean;
+  mute?: boolean;
 };
 
 export function ensureGuild(ctx: Pick<CommandContextLike, 'guildId' | 't'>): void {
@@ -84,6 +85,28 @@ async function tryLiftBotServerDeafen(ctx: CommandContextLike): Promise<boolean>
     return false;
   }
   return !(await isBotCurrentlyDeafened(ctx, { fresh: true }));
+}
+
+async function isBotServerMuted(ctx: CommandContextLike): Promise<boolean> {
+  if (!ctx.botUserId || typeof ctx.rest?.getGuildMember !== 'function') return false;
+  const member = await ctx.rest.getGuildMember(ctx.guildId, ctx.botUserId).catch(() => null) as MemberLike | null;
+  return member?.mute === true;
+}
+
+// Fluxer only lets moderators unmute members who are in voice, so a muted bot has to stay in the channel.
+async function refuseWhenPublishingIsDenied(ctx: CommandContextLike, prepared: PreparedSessionConnection): Promise<void> {
+  const { hadSession, session } = prepared;
+  if (session.connection.publishDenied !== true) return;
+  if (await isBotServerMuted(ctx)) {
+    session.idleTimeoutIgnoreListeners = true;
+    throw new ValidationError(ctx.t('errors.botMuted'));
+  }
+  if (hadSession) {
+    await session.connection.disconnect?.();
+  } else {
+    await ctx.sessions.destroy(ctx.guildId, 'connect_failed', { sessionId: session.sessionId }).catch(() => null);
+  }
+  throw new ValidationError(ctx.t('errors.noVoicePermission'));
 }
 
 export async function ensureBotNotDeafened(ctx: CommandContextLike): Promise<void> {
@@ -225,7 +248,7 @@ async function connectWithRetry(
 
   for (let attempt = 1; attempt <= VOICE_CONNECT_ATTEMPTS; attempt += 1) {
     try {
-      await session.connection.connect?.(resolvedVoice);
+      await session.connection.connect?.(resolvedVoice, { stayWhenPublishDenied: true });
       return;
     } catch (err) {
       lastError = err;
@@ -279,7 +302,11 @@ export async function connectPreparedSession(
 ): Promise<SessionLike> {
   const { hadSession, hasUsablePlayer, resolvedVoice, session } = prepared;
 
-  if (session.connection.connected && hasUsablePlayer) return session;
+  if (session.connection.connected && hasUsablePlayer) {
+    if (session.connection.publishDenied === true) await session.connection.retryPublish?.();
+    if (session.connection.publishDenied !== true) return session;
+    if (await isBotServerMuted(ctx)) throw new ValidationError(ctx.t('errors.botMuted'));
+  }
 
   try {
     await connectWithRetry(session, resolvedVoice);
@@ -317,6 +344,7 @@ export async function connectPreparedSession(
     throw err;
   }
 
+  await refuseWhenPublishingIsDenied(ctx, prepared);
   return session;
 }
 

@@ -106,7 +106,10 @@ export type SessionLike = {
   connection: {
     channelId?: string | null;
     connected?: boolean;
-    connect: (voiceChannelId: string) => Promise<unknown>;
+    publishDenied?: boolean;
+    connect: (voiceChannelId: string, options?: { stayWhenPublishDenied?: boolean }) => Promise<unknown>;
+    retryPublish?: () => Promise<unknown>;
+    disconnect?: () => Promise<unknown>;
     hasUsablePlayer: () => boolean;
     getDiagnostics: () => Record<string, unknown>;
     [key: string]: unknown;

@@ -411,6 +411,7 @@ export const es: Catalog = {
   'errors.libraryUnavailable': 'El almacenamiento de la biblioteca no está disponible.',
   'errors.noVoicePermission': 'No tengo permiso para conectarme y hablar en ese canal de voz.',
   'errors.botDeafened': 'Un moderador me ensordeció en el servidor, así que no puedo reproducir audio. Dame el permiso Ensordecer miembros para quitármelo yo mismo, o vuelve a invitarme.',
+  'errors.botMuted': 'Un moderador me silenció en el servidor, así que no puedo reproducir audio. Me quedaré unos minutos en el canal de voz para que puedan quitarme el silencio ahí. Después, vuelve a ejecutar el comando.',
   'errors.voiceConnectTimeout': 'El servidor de voz no respondió a tiempo y no pude entrar. Vuelve a ejecutar el comando.',
   'errors.voiceGatewayOffline': 'Perdí la conexión con Fluxer un momento y no pude entrar. Vuelve a ejecutar el comando.',
   'errors.voiceChannelFull': 'Ese canal de voz está lleno y no pude entrar. Libera un sitio o sube su límite de usuarios.',

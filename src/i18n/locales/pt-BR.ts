@@ -411,6 +411,7 @@ export const ptBR: Catalog = {
   'errors.libraryUnavailable': 'O armazenamento da biblioteca de música não está disponível.',
   'errors.noVoicePermission': 'Não tenho permissão para entrar e falar nesse canal de voz.',
   'errors.botDeafened': 'Um moderador me ensurdeceu neste servidor, então não consigo tocar áudio. Dê-me a permissão Ensurdecer membros para eu remover isso sozinho, ou me convide de novo.',
+  'errors.botMuted': 'Um moderador me silenciou neste servidor, então não consigo tocar áudio. Vou ficar alguns minutos no canal de voz para que possam remover o silenciamento ali. Depois, use o comando de novo.',
   'errors.voiceConnectTimeout': 'O servidor de voz não respondeu a tempo, então não consegui entrar. Execute o comando novamente.',
   'errors.voiceGatewayOffline': 'Minha conexão com o Fluxer caiu por um instante, então não consegui entrar. Execute o comando novamente.',
   'errors.voiceChannelFull': 'Esse canal de voz está cheio, então não consegui entrar. Libere uma vaga ou aumente o limite de usuários.',

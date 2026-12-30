@@ -70,6 +70,7 @@ import {
   VOICE_P2P_CONSENT_REQUIRED,
   VOICE_SERVER_TIMEOUT_MESSAGE,
   isFinalVoiceJoinRefusal,
+  isTrackPublishDenied,
   isVoiceJoinRefusal,
   p2pJoinRefusal,
   parseVoiceJoinRefusal,
@@ -172,6 +173,7 @@ export class VoiceConnection {
   audioSource: AudioSource | null;
   audioTrack: LocalAudioTrack | null;
   audioTrackSid: string | null;
+  publishDenied: boolean;
   currentAudioStream: PcmReadableLike | null;
   audioPumpToken: number;
   playbackPaused: boolean;
@@ -234,6 +236,7 @@ export class VoiceConnection {
     this.audioSource = null;
     this.audioTrack = null;
     this.audioTrackSid = null;
+    this.publishDenied = false;
 
     this.currentAudioStream = null;
     this.audioPumpToken = 0;
@@ -378,7 +381,7 @@ export class VoiceConnection {
     this.onEarrapeDetected = handler ?? null;
   }
 
-  async connect(channelId: string) {
+  async connect(channelId: string, options: { stayWhenPublishDenied?: boolean } = {}) {
     if (!channelId) {
       throw new Error('Missing voice channel id.');
     }
@@ -387,7 +390,8 @@ export class VoiceConnection {
       this._cancelAutoReconnect();
     }
 
-    if (this.connected) {
+    const stayWhenPublishDenied = options.stayWhenPublishDenied === true;
+    if (this.connected && !(stayWhenPublishDenied && this.publishDenied)) {
       this.channelId = channelId;
       this._syncVoiceDeafState();
       return;
@@ -397,7 +401,7 @@ export class VoiceConnection {
       return this.connectingPromise;
     }
 
-    const attempt = this._connect(channelId).catch((err: unknown) => {
+    const attempt = this._connect(channelId, stayWhenPublishDenied).catch((err: unknown) => {
       reportVoiceConnectFailure(err);
       throw err;
     }).finally(() => {
@@ -449,7 +453,7 @@ export class VoiceConnection {
     return true;
   }
 
-  async _connect(channelId: string) {
+  async _connect(channelId: string, stayWhenPublishDenied = false) {
     this._stopListeningForGrants();
     const p2pRefusal = p2pJoinRefusal(this.p2pChannelState?.(channelId));
     if (p2pRefusal) {
@@ -469,6 +473,7 @@ export class VoiceConnection {
 
     this._needsVoiceStateReset = true;
     this._audioFeaturesLogged = false;
+    this.publishDenied = false;
     this._clearSelfMuteTimer();
     this.selfMuted = false;
     this._sentSelfMute = false;
@@ -511,7 +516,8 @@ export class VoiceConnection {
       const speaker = this.awaitSpeaker ? await this.awaitSpeaker(channelId) : true;
       if (!speaker) throw new Error(STAGE_SPEAKER_TIMEOUT_MESSAGE);
       await this._adoptSpeakerGrant(channelId, update, laterGrants, speaker === 'promoted');
-      await this._ensureAudioTrack();
+      if (stayWhenPublishDenied) await this.retryPublish();
+      else await this._ensureAudioTrack();
       this._syncVoiceDeafState();
     } catch (err) {
       await this._cleanupFailedConnect(this.room ?? room);
@@ -529,9 +535,10 @@ export class VoiceConnection {
       guildId: this.guildId,
       endpoint,
       encrypted: Boolean(this.e2eeEnabled && update.e2ee_key),
+      ...(this.publishDenied ? { publishDenied: true } : {}),
     });
 
-    if (wasConnectedBefore) {
+    if (wasConnectedBefore && !this.publishDenied) {
       try {
         this.onReconnected?.();
       } catch {
@@ -713,7 +720,8 @@ export class VoiceConnection {
         previousTrack = await this._moveAudioTrack();
       });
       await (previousTrack as LocalAudioTrack | null)?.close(false).catch(() => null);
-      await this._ensureAudioTrack();
+      if (this.publishDenied) await this.retryPublish();
+      else await this._ensureAudioTrack();
       this._syncVoiceDeafState();
       this.logger?.info?.('Followed a new voice grant', {
         guildId: this.guildId,
@@ -1553,7 +1561,18 @@ export class VoiceConnection {
 
     const publication = await participant.publishTrack(this.audioTrack, this._trackPublishOptions());
     this.audioTrackSid = String(publication?.sid ?? '') || null;
+    this.publishDenied = false;
     this._logAudioFeatures(publication);
+  }
+
+  async retryPublish(): Promise<void> {
+    try {
+      await this._ensureAudioTrack();
+    } catch (err) {
+      if (!isTrackPublishDenied(err)) throw err;
+      await this._closeAudioResources();
+      this.publishDenied = true;
+    }
   }
 
   _trackPublishOptions(): TrackPublishOptions {

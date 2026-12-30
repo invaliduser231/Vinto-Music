@@ -409,6 +409,7 @@ export const en = {
   'errors.libraryUnavailable': 'Music library storage is unavailable.',
   'errors.noVoicePermission': 'I do not have permission to connect and speak in that voice channel.',
   'errors.botDeafened': 'A moderator server-deafened me here, so I cannot play audio. Give me the Deafen Members permission so I can lift it myself, or re-invite me.',
+  'errors.botMuted': 'A moderator server-muted me here, so I cannot play audio. I will stay in the voice channel for a few minutes so I can be unmuted there. Run the command again afterwards.',
   'errors.voiceConnectTimeout': 'The voice server did not answer in time, so I could not join. Run the command again.',
   'errors.voiceGatewayOffline': 'I lost my connection to Fluxer for a moment, so I could not join. Run the command again.',
   'errors.voiceChannelFull': 'That voice channel is full, so I could not join. Free up a spot or raise its user limit.',
