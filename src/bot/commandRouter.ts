@@ -13,6 +13,7 @@ import { SUPPORT_SERVER_URL } from './commands/helpers/constants.ts';
 import { warnAboutMissingTextPermissions } from './commands/helpers/context.ts';
 import { CommandRegistry } from './commandRegistry.ts';
 import { registerCommands } from './commands/index.ts';
+import { suggestCommand } from './commandSuggestions.ts';
 import { CommandRateLimiter } from './services/commandRateLimiter.ts';
 import {
   buildCommandReplyOptions,
@@ -246,6 +247,7 @@ const COMMAND_CHANNEL_EXEMPT = new Set(['musicchannel', 'settings', 'prefix', 'l
 const COMMAND_CHANNEL_NOTICE_COOLDOWN_MS = 30_000;
 const COMMAND_CHANNEL_NOTICE_LIFETIME_MS = 10_000;
 const DEGRADED_NOTICE_INTERVAL_MS = 10 * 60_000;
+const SUGGESTION_INTERVAL_MS = 20_000;
 const WEEKLY_SWEEP_START_DELAY_MS = 2 * 60_000;
 const AUTOPLAY_RESOLVE_TIMEOUT_MS = 3000;
 const DEFERRED_TRACK_START_MESSAGE_GRACE_MS = 1200;
@@ -318,6 +320,7 @@ export class CommandRouter {
   removedPagerReactions: Map<string, number>;
   searchReactionSelections: Map<string, SearchReactionState>;
   degradedNoticeAt: Map<string, number>;
+  suggestionAt: Map<string, number>;
   nowPlayingThreads: NowPlayingThreads;
   nowPlayingMessages: Map<string, NowPlayingMessageRecord>;
   sessionEndMessages: Map<string, NowPlayingMessageRecord>;
@@ -362,6 +365,7 @@ export class CommandRouter {
     this.removedPagerReactions = new Map();
     this.searchReactionSelections = new Map();
     this.degradedNoticeAt = new Map();
+    this.suggestionAt = new Map();
     this.nowPlayingThreads = new NowPlayingThreads(this.rest, this.permissionService, this.logger);
     this.nowPlayingMessages = new Map();
     this.sessionEndMessages = new Map();
@@ -448,11 +452,11 @@ export class CommandRouter {
     const commandStartedAt = Date.now();
     const commandAuthorId = message.author?.id ?? message.user_id ?? message.member?.user?.id ?? null;
     let commandLocale: string | null = null;
-    const countCommand = (name: string, outcome: string, error: unknown = null) => {
+    const countCommand = (name: string, outcome: string, error: unknown = null, suggestion: string | null = null) => {
       this.metrics?.commandsTotal?.inc?.(1, { command: name, outcome });
       this.analytics?.recordCommand({
         command: name,
-        alias: name === 'unknown' ? null : parsed.name,
+        alias: name === 'unknown' ? suggestion : parsed.name,
         outcome,
         guildId,
         userId: commandAuthorId,
@@ -466,7 +470,11 @@ export class CommandRouter {
 
     const command = this.registry.resolve(parsed.name);
     if (!command) {
-      countCommand('unknown', 'unknown');
+      const suggestion = guildId ? suggestCommand(this.registry, parsed.name) : null;
+      countCommand('unknown', 'unknown', null, suggestion);
+      if (guildId && suggestion) {
+        await this._offerSuggestion(message, guildId, channelId, guildConfig, `${configuredPrefix}${suggestion}`);
+      }
       return;
     }
     if (guildId && this._isBotTimedOut(guildId)) {
@@ -562,7 +570,7 @@ export class CommandRouter {
     } catch (err) {
       const commandName = String(command.name ?? '').trim() || 'unknown';
       if (err instanceof ValidationError) {
-        countCommand(commandName, 'validation_error');
+        countCommand(commandName, 'validation_error', err);
         const localized = err.translationKey
           ? context.t.optional(err.translationKey, err.translationParams ?? undefined)
           : null;
@@ -1600,6 +1608,28 @@ export class CommandRouter {
       timeoutMs,
       expiredPayload,
     });
+  }
+
+  async _offerSuggestion(
+    message: RouterMessage,
+    guildId: string,
+    channelId: string,
+    guildConfig: Awaited<ReturnType<CommandRouter['_resolveGuildConfig']>>,
+    command: string,
+  ) {
+    const userId = message.author?.id ?? message.user_id ?? message.member?.user?.id ?? null;
+    if (this._isBotTimedOut(guildId) || this.adminControls?.maintenance?.enabled) return;
+    if (this.adminControls?.isUserBlocked(userId) || this.adminControls?.isGuildBlocked(guildId)) return;
+    if (this._isOutsideCommandChannels(guildConfig, channelId, 'help')) return;
+    const now = Date.now();
+    if (now - (this.suggestionAt.get(channelId) ?? 0) < SUGGESTION_INTERVAL_MS) return;
+    for (const [entry, sentAt] of this.suggestionAt) {
+      if (now - sentAt >= SUGGESTION_INTERVAL_MS) this.suggestionAt.delete(entry);
+    }
+    this.suggestionAt.set(channelId, now);
+    if (await this.permissionService?.canBotSendMessages(guildId, channelId) === false) return;
+    const t = createTranslator(await this._resolveLocale(userId, guildConfig));
+    await this._safeReply(channelId, 'info', t('errors.didYouMean', { command: `\`${command}\`` }), undefined, buildCommandReplyOptions(message));
   }
 
   _noticeDegradedGuild(context: { guildId: string | null; t: (key: 'errors.guildDegraded') => string; reply: { warning: (text: string) => Promise<unknown> } }) {

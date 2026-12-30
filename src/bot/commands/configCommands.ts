@@ -321,7 +321,7 @@ export function registerConfigCommands(registry: RegistryLike, h: ConfigCommandH
   registry.register(createCommand({
     name: '247',
     category: 'settings',
-    aliases: ['stay'],
+    aliases: ['stay', '24/7'],
     description: 'Toggle 24/7 mode for your current voice channel.',
     usage: '247 [on|off]',
     async execute(ctx: CommandContextLike) {

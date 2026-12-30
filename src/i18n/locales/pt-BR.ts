@@ -426,6 +426,8 @@ export const ptBR: Catalog = {
   'errors.voiceJoinRefused': 'O Fluxer recusou minha entrada nesse canal de voz ({code}).',
   'errors.notExecutable': 'O comando "{command}" não é executável.',
   'errors.rateLimit': 'Limite de uso atingido ({scope}). Tente novamente em {seconds}s.',
+  'errors.didYouMean': 'Não conheço esse comando. Você quis dizer {command}?',
+  'errors.loadUnavailable': 'No momento não dá para carregar música. Tente de novo em alguns minutos.',
   'errors.guildDegraded': 'O Fluxer está com atrasos nesta comunidade agora, então os comandos podem demorar mais que o normal.',
   'errors.mustBeInteger': '{field} deve ser um número inteiro.',
   'errors.mustBePositiveInteger': '{field} deve ser um número inteiro positivo.',

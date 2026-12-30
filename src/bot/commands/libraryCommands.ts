@@ -192,7 +192,7 @@ export function registerLibraryCommands(registry: CommandRegistry, h: LibraryHel
   registry.register(createCommand({
     name: 'playlist',
     category: 'library',
-    aliases: ['pl'],
+    aliases: ['pl', 'playlists'],
     description: 'Manage persistent community playlists.',
     usage: 'playlist <create|add|remove|show|list|delete|play> ...',
     async execute(ctx: CommandContextLike) {

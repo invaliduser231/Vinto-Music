@@ -426,6 +426,8 @@ export const de: Catalog = {
   'errors.voiceJoinRefused': 'Fluxer hat meinen Beitritt zu diesem Sprachkanal abgelehnt ({code}).',
   'errors.notExecutable': 'Der Befehl „{command}" ist nicht ausführbar.',
   'errors.rateLimit': 'Ratenbegrenzung erreicht ({scope}). Bitte versuche es in {seconds}s erneut.',
+  'errors.didYouMean': 'Diesen Befehl kenne ich nicht. Meintest du {command}?',
+  'errors.loadUnavailable': 'Musik lässt sich gerade nicht laden. Versuche es in ein paar Minuten noch einmal.',
   'errors.guildDegraded': 'Fluxer meldet gerade Verzögerungen in dieser Community, Befehle können länger dauern als sonst.',
   'errors.mustBeInteger': '{field} muss eine ganze Zahl sein.',
   'errors.mustBePositiveInteger': '{field} muss eine positive ganze Zahl sein.',

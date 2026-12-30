@@ -661,7 +661,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'clear',
     category: 'queue',
-    aliases: ['cq'],
+    aliases: ['cq', 'clr'],
     description: 'Clear all pending tracks or a range of them.',
     usage: 'clear [from-to]',
     async execute(ctx: CommandContextLike) {
@@ -741,7 +741,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'loop',
     category: 'queue',
-    aliases: ['repeat'],
+    aliases: ['repeat', 'lp'],
     description: 'Set loop mode: off, track, queue.',
     usage: 'loop <off|track|queue>',
     async execute(ctx: CommandContextLike) {
@@ -765,7 +765,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'volume',
     category: 'sound',
-    aliases: ['vol'],
+    aliases: ['vol', 'v'],
     description: 'Get/set volume percentage.',
     usage: 'volume [0-200]',
     async execute(ctx: CommandContextLike) {
@@ -845,7 +845,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'filter',
     category: 'sound',
-    aliases: ['fx'],
+    aliases: ['fx', 'filters'],
     description: 'Set audio filter preset.',
     usage: 'filter [off|bassboost|nightcore|vaporwave|8d|soft|karaoke|radio]',
     async execute(ctx: CommandContextLike) {
@@ -898,6 +898,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'tempo',
     category: 'sound',
+    aliases: ['speed'],
     description: 'Set playback tempo (0.5 - 2.0).',
     usage: 'tempo <0.5-2.0>',
     async execute(ctx: CommandContextLike) {
@@ -974,7 +975,7 @@ export function registerQueueEffectsAndMiscCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'lyrics',
     category: 'playback',
-    aliases: ['ly'],
+    aliases: ['ly', 'lyric'],
     description: 'Show lyrics for current track or a query.',
     usage: 'lyrics [artist - title]',
     async execute(ctx: CommandContextLike) {

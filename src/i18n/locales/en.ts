@@ -424,6 +424,8 @@ export const en = {
   'errors.voiceJoinRefused': 'Fluxer refused to let me join that voice channel ({code}).',
   'errors.notExecutable': 'Command "{command}" is not executable.',
   'errors.rateLimit': 'Rate limit hit ({scope}). Please retry in {seconds}s.',
+  'errors.didYouMean': 'I don\'t know that command. Did you mean {command}?',
+  'errors.loadUnavailable': 'Loading music is not working right now. Try again in a few minutes.',
   'errors.guildDegraded': 'Fluxer reports delays in this community right now, so commands may take longer than usual.',
   'errors.mustBeInteger': '{field} must be an integer.',
   'errors.mustBePositiveInteger': '{field} must be a positive integer.',
