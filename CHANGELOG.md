@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 ## [0.27.0] - 2026-12-30
 
-- Fluxer Voice: calls on the Fluxer voice server work next to LiveKit, end-to-end encrypted with DAVE, behind `FLUXER_VOICE_ENABLED`
+- Fluxer Voice: calls on the Fluxer voice server work next to LiveKit, end-to-end encrypted with DAVE, behind `FLUXER_VOICE_ENABLED`, which `FLUXER_VOICE_GUILD_IDS` can limit to single communities
 - Tests: Fluxer Voice protocol, session and connection
 
 ## [0.26.0] - 2026-12-30

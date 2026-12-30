@@ -373,6 +373,7 @@ export async function startApp() {
     initialPresence,
     e2eeCapable: config.voiceE2eeEnabled,
     fluxerVoice: Boolean(fluxerVoice?.native),
+    fluxerVoiceGuildIds: config.fluxerVoiceGuildIds,
     shardId: config.shardId,
     shardCount: config.shardCount,
     logger: logger.child('gateway'),

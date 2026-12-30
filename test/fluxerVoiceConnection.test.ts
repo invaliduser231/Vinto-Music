@@ -91,7 +91,15 @@ test('joins only announce fluxer voice when it is enabled', () => {
     gateway.joinVoice('1', '2');
     assert.equal(sent[0]?.fluxer_voice, enabled ? true : undefined);
   }
+  const limited = new Gateway({ url: 'wss://gateway.example/', token: 'token', logger: null, fluxerVoice: true, fluxerVoiceGuildIds: ['1'] });
+  const sent: Array<Record<string, unknown>> = [];
+  limited._send = ((_op: number, data: Record<string, unknown>) => { sent.push(data); return true; }) as never;
+  limited.joinVoice('1', '2');
+  limited.joinVoice('9', '2');
+  assert.deepEqual(sent.map((data) => data.fluxer_voice), [true, undefined]);
+
   const env = { BOT_TOKEN: 'test-token', MONGODB_URI: 'mongodb://127.0.0.1:27017/test' };
+  assert.deepEqual(loadConfig({ ...env, FLUXER_VOICE_GUILD_IDS: ' 12, x,34 ' }).fluxerVoiceGuildIds, ['12', '34']);
   assert.equal(loadConfig(env).fluxerVoiceEnabled, false);
   assert.equal(loadConfig({ ...env, FLUXER_VOICE_ENABLED: 'true' }).fluxerVoiceEnabled, true);
 });
