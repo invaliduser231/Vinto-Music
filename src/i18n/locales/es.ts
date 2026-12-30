@@ -428,6 +428,8 @@ export const es: Catalog = {
   'errors.voiceJoinRefused': 'Fluxer rechazó mi entrada en ese canal de voz ({code}).',
   'errors.notExecutable': 'El comando "{command}" no se puede ejecutar.',
   'errors.rateLimit': 'Límite de uso alcanzado ({scope}). Inténtalo de nuevo en {seconds}s.',
+  'errors.didYouMean': 'No conozco ese comando. ¿Querías decir {command}?',
+  'errors.loadUnavailable': 'Ahora mismo no se puede cargar música. Inténtalo de nuevo en unos minutos.',
   'errors.guildDegraded': 'Fluxer informa retrasos en esta comunidad ahora mismo, así que los comandos pueden tardar más de lo normal.',
   'errors.mustBeInteger': '{field} tiene que ser un número entero.',
   'errors.mustBePositiveInteger': '{field} tiene que ser un número entero positivo.',

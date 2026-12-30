@@ -26,6 +26,7 @@ import {
 import { loadFluxerVoiceNative } from './fluxerVoice/native.ts';
 import { FluxerVoiceAudioSource, FluxerVoiceRoom, FluxerVoiceTrack } from './fluxerVoice/room.ts';
 import type { RemoteAudio } from './fluxerVoice/session.ts';
+import { stereoSignal } from './stereoSignal.ts';
 import {
   CAPTURE_FRAME_MAX_RETRIES,
   CAPTURE_FRAME_RETRY_DELAY_MS,
@@ -117,6 +118,7 @@ type VoiceConnectionOptions = {
   voiceMaxBitrate?: number;
   earrapeProtectionEnabled?: boolean;
   e2eeEnabled?: boolean;
+  stereo?: boolean;
   botUserId?: string | null;
   onEarrapeDetected?: EarrapeDetectionHandler | null;
   earrapeProfileStore?: EarrapeProfileStoreLike | null;
@@ -196,6 +198,7 @@ export class VoiceConnection {
   roomTrackUnsubscribedListener: ((track: unknown, publication: unknown, participant: unknown) => void) | null;
   roomParticipantDisconnectedListener: ((participant: unknown) => void) | null;
   earrapeProtectionEnabled: boolean;
+  stereo: boolean;
   e2eeEnabled: boolean;
   botUserId: string | null;
   onEarrapeDetected: EarrapeDetectionHandler | null;
@@ -261,6 +264,7 @@ export class VoiceConnection {
     this.roomParticipantDisconnectedListener = null;
     this.earrapeProtectionEnabled = options.earrapeProtectionEnabled === true;
     this.e2eeEnabled = options.e2eeEnabled === true;
+    this.stereo = options.stereo === true;
     this.botUserId = String(options.botUserId ?? '').trim() || null;
     this.onEarrapeDetected = options.onEarrapeDetected ?? null;
     this.earrapeProfileStore = options.earrapeProfileStore ?? null;
@@ -626,6 +630,19 @@ export class VoiceConnection {
     this.logger?.info?.('Moved to the main stage room', { guildId: this.guildId, channelId });
   }
 
+  async _signalUrl(roomUrl: string): Promise<string> {
+    if (!this.stereo) return roomUrl;
+    try {
+      return await stereoSignal.urlFor(roomUrl);
+    } catch (err) {
+      this.logger?.warn?.('Stereo is not available, playing in mono', {
+        guildId: this.guildId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return roomUrl;
+    }
+  }
+
   _roomOptions(grant: VoiceServerUpdate): RoomOptions {
     const options: RoomOptions = { autoSubscribe: this.earrapeProtectionEnabled, dynacast: false };
     const key = String(grant?.e2ee_key ?? '').trim();
@@ -801,7 +818,7 @@ export class VoiceConnection {
     const endpoint = String(grant.endpoint ?? '');
     const token = String(grant.token ?? '');
     if (!(room instanceof FluxerVoiceRoom)) {
-      await room.connect(toVoiceRoomUrl(endpoint), token, this._roomOptions(grant));
+      await room.connect(await this._signalUrl(toVoiceRoomUrl(endpoint)), token, this._roomOptions(grant));
       return;
     }
     await room.join({

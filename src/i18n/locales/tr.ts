@@ -428,6 +428,8 @@ export const tr: Catalog = {
   'errors.voiceJoinRefused': 'Fluxer bu ses kanalına katılmamı reddetti ({code}).',
   'errors.notExecutable': '"{command}" komutu çalıştırılamıyor.',
   'errors.rateLimit': 'Hız sınırına ulaşıldı ({scope}). {seconds} sn sonra tekrar dene.',
+  'errors.didYouMean': 'Bu komutu bilmiyorum. {command} mu demek istedin?',
+  'errors.loadUnavailable': 'Şu anda müzik yüklenemiyor. Birkaç dakika sonra tekrar dene.',
   'errors.guildDegraded': 'Fluxer şu anda bu toplulukta gecikme bildiriyor, komutlar normalden uzun sürebilir.',
   'errors.mustBeInteger': '{field} bir tam sayı olmalı.',
   'errors.mustBePositiveInteger': '{field} pozitif bir tam sayı olmalı.',

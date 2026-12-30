@@ -128,10 +128,10 @@ test('voice and NodeLink signals land in their counters', () => {
   reportStabilitySignal({ type: 'voice_connect_failed', kind: 'timeout', code: null });
   reportStabilitySignal({ type: 'voice_reconnect', outcome: 'failed', guildId: '1', reason: 'attempts_exhausted' });
   reportStabilitySignal({ type: 'voice_grant_swap', kind: 'region', ok: true });
-  reportStabilitySignal({ type: 'nodelink_load_failed', source: 'youtube' });
-  reportStabilitySignal({ type: 'nodelink_load_failed', source: 'weird' });
+  reportStabilitySignal({ type: 'nodelink_load_failed', source: 'youtube', unanswered: true });
+  reportStabilitySignal({ type: 'nodelink_load_failed', source: 'weird', unanswered: true });
   unbind();
-  reportStabilitySignal({ type: 'nodelink_load_failed', source: 'youtube' });
+  reportStabilitySignal({ type: 'nodelink_load_failed', source: 'youtube', unanswered: true });
   recordNodeLinkProbe(metricSet, false);
 
   const output = metricSet.registry.renderPrometheus();
@@ -195,8 +195,9 @@ test('NodeLink load failures report the source of the query', async () => {
   off();
 
   assert.deepEqual(signals, [
-    { type: 'nodelink_load_failed', source: 'soundcloud' },
-    { type: 'nodelink_load_failed', source: 'youtube' },
+    { type: 'nodelink_load_failed', source: 'soundcloud', unanswered: true },
+    { type: 'nodelink_load_answered' },
+    { type: 'nodelink_load_failed', source: 'youtube', unanswered: false },
   ]);
   assert.equal(nodeLinkSourceLabel('https://music.youtube.com/watch?v=abc'), 'youtube');
   assert.equal(nodeLinkSourceLabel('https://open.spotify.com/track/1'), 'spotify');

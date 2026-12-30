@@ -2,14 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
-## [0.26.0] - 2026-12-30
+## [0.27.0] - 2026-12-30
 
 - Fluxer Voice: calls on the Fluxer voice server work next to LiveKit, end-to-end encrypted with DAVE, behind `FLUXER_VOICE_ENABLED`
+- Tests: Fluxer Voice protocol, session and connection
+
+## [0.26.0] - 2026-12-30
+
+- Audio: music is published in stereo, before LiveKit mixed it down to mono (`VOICE_STEREO_ENABLED`)
+- Commands: a mistyped command gets a "did you mean" answer, and common names from other music bots work (`fs`, `end`, `lp`, `playtop`, `speed`, `commands` and more)
 - Voice: a server-muted Vinto says so and stays in the channel, since Fluxer only lets moderators unmute members who are in voice
 - Messages:
   - embeds are sent as text where Vinto may not embed links, with a hint about the missing permissions
   - missing permissions and timeouts no longer land in the error channel
-- Tests: Fluxer Voice protocol, session and connection, server mute, text fallback
+- Monitoring: the error channel reports when NodeLink stops answering and when it recovers; analytics keep the reason of refused commands without what was typed
+- Tests: stereo signalling, command suggestions, load health, server mute, text fallback
 
 ## [0.25.0] - 2026-12-16
 

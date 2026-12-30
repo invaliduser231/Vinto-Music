@@ -529,7 +529,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'help',
     category: 'vinto',
-    aliases: ['h'],
+    aliases: ['h', 'commands', 'cmds'],
     description: 'Show usage for a command or for all available commands.',
     usage: 'help [command]',
     async execute(ctx: PlaybackCommandContext) {
@@ -677,7 +677,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'leave',
     category: 'playback',
-    aliases: ['disconnect', 'dc', 'stop'],
+    aliases: ['disconnect', 'dc', 'stop', 'end'],
     description: 'Stop playback, clear queue, and leave voice.',
     usage: 'leave',
     async execute(ctx: PlaybackCommandContext) {
@@ -1102,7 +1102,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'playnext',
     category: 'playback',
-    aliases: ['pn', 'next'],
+    aliases: ['pn', 'next', 'playtop', 'pt'],
     description: 'Queue a song to play right after the current one.',
     usage: 'playnext <query|url>',
     usageHintKey: 'search.sourceHint',
@@ -1280,7 +1280,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'skip',
     category: 'playback',
-    aliases: ['s'],
+    aliases: ['s', 'sk', 'fs', 'forceskip'],
     description: 'Skip current track (DJ or vote-skip).',
     usage: 'skip',
     async execute(ctx: PlaybackCommandContext) {
@@ -1370,7 +1370,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'resume',
     category: 'playback',
-    aliases: ['unpause'],
+    aliases: ['unpause', 'continue'],
     description: 'Resume playback.',
     usage: 'resume',
     async execute(ctx: PlaybackCommandContext) {
@@ -1392,7 +1392,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'now',
     category: 'playback',
-    aliases: ['np', 'nowplaying'],
+    aliases: ['np', 'nowplaying', 'current'],
     description: 'Show the currently playing track.',
     usage: 'now',
     async execute(ctx: PlaybackCommandContext) {
@@ -1610,7 +1610,7 @@ export function registerCorePlaybackCommands(registry: CommandRegistry) {
   registry.register(createCommand({
     name: 'queue',
     category: 'queue',
-    aliases: ['q'],
+    aliases: ['q', 'que'],
     description: 'Show queue contents.',
     usage: 'queue [page]',
     async execute(ctx: PlaybackCommandContext) {

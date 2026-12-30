@@ -36,6 +36,8 @@ import { DashboardServer } from '../monitoring/dashboardServer.ts';
 import { buildMemberAvatarUrl } from '../dashboard/memberProfile.ts';
 import { initializeSentry } from '../monitoring/sentry.ts';
 import { loadFluxerVoiceNative } from '../voice/fluxerVoice/native.ts';
+import { LoadHealth } from '../monitoring/loadHealth.ts';
+import { onStabilitySignal } from '../monitoring/stabilitySignals.ts';
 import { createErrorChannelReporter } from '../monitoring/errorChannel.ts';
 import { NodeLinkClient } from '../player/musicPlayer/NodeLinkClient.ts';
 import { LastFmClient, LIBREFM_API_BASE, LIBREFM_AUTH_BASE } from '../integrations/lastfm/LastFmClient.ts';
@@ -422,6 +424,23 @@ export async function startApp() {
   const sessions = new SessionManager(sessionManagerOptions);
 
   botEventsBinding = bindBotEvents(botEvents, gateway);
+  const loadHealth = new LoadHealth({
+    onChange: ({ down, failed, total }) => {
+      const shard = config.shardCount > 1 ? ` (shard ${config.shardId})` : '';
+      const text = down
+        ? `**NodeLink is not answering**${shard}: ${failed} of the last ${total} track loads failed. A restart of NodeLink usually fixes this.`
+        : `**NodeLink answers again**${shard}`;
+      logger[down ? 'error' : 'info']('Track loading changed state', { down, failed, total });
+      if (!config.errorChannelId) return;
+      rest.sendMessage(config.errorChannelId, text).catch((err: unknown) => {
+        logger.warn('Posting the track loading state failed', { error: err instanceof Error ? err.message : String(err) });
+      });
+    },
+  });
+  const offLoadSignals = onStabilitySignal((signal) => {
+    if (signal.type === 'nodelink_load_answered') loadHealth.record(true);
+    else if (signal.type === 'nodelink_load_failed' && signal.unanswered) loadHealth.record(false);
+  });
   const unbindGatewayMetrics = bindGatewayMetrics(gateway, metricSet, {
     onConnectedChange: (connected) => {
       gatewayConnected = connected;
@@ -1304,6 +1323,7 @@ export async function startApp() {
       uptimeSeconds: botEvents.uptimeSeconds(),
     });
     botEventsBinding?.unbind();
+    offLoadSignals();
 
     await shardRegistry.stop().catch((err) => {
       logger.warn('Shard registry shutdown failed', {

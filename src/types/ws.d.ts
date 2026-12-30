@@ -1,6 +1,7 @@
 declare module 'ws' {
   import { EventEmitter } from 'node:events';
-  import type { Server as HttpServer } from 'node:http';
+  import type { IncomingMessage, Server as HttpServer } from 'node:http';
+  import type { Duplex } from 'node:stream';
 
   class WebSocket extends EventEmitter {
     static readonly CONNECTING: number;
@@ -12,6 +13,7 @@ declare module 'ws' {
       handshakeTimeout?: number;
       perMessageDeflate?: boolean;
       maxPayload?: number;
+      headers?: Record<string, string>;
     });
     send(data: string | Uint8Array): void;
     close(code?: number): void;
@@ -23,8 +25,9 @@ declare module 'ws' {
   }
 
   class WebSocketServer extends EventEmitter {
-    constructor(options: { server: HttpServer });
+    constructor(options: { server: HttpServer } | { noServer: true });
     close(callback?: () => void): void;
+    handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer, callback: (client: WebSocket) => void): void;
     on(event: 'connection', listener: (socket: WebSocket) => void): this;
     on(event: string, listener: (...args: unknown[]) => void): this;
   }

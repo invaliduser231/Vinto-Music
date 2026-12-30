@@ -194,13 +194,16 @@ export class NodeLinkClient {
       signal: AbortSignal.timeout(this.timeoutForIdentifier(identifier)),
     }).catch((err) => {
       this.lastError = `NodeLink load failed: ${getErrorMessage(err)}`;
-      throw new ValidationError(`NodeLink load failed: ${getErrorMessage(err)}`);
+      throw new ValidationError(this.lastError, { status: 503, translationKey: 'errors.loadUnavailable' });
     });
 
     if (!response.ok) {
       const body = await response.text().catch(() => '');
       this.lastError = `NodeLink load failed (${response.status}): ${describeNodeLinkErrorBody(body, response.statusText)}`;
-      throw new ValidationError(this.lastError);
+      throw new ValidationError(this.lastError, {
+        status: response.status,
+        ...(response.status >= 500 ? { translationKey: 'errors.loadUnavailable' } : {}),
+      });
     }
 
     const payload = await response.json().catch((err) => {
