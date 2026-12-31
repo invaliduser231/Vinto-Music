@@ -6,6 +6,7 @@ process.env.FLUXER_OAUTH_CLIENT_SECRET = 'client-secret';
 process.env.FLUXER_OAUTH_REDIRECT_URI = 'https://dashboard.test/api/auth/callback';
 process.env.AUTH_COOKIE_SECRET = 'a'.repeat(48);
 
+const { GET: invite } = await import('../src/app/api/invite/route');
 const { getAuthorizeUrl, resetInstanceEndpointsCache } = await import('../src/lib/fluxer-instance');
 const { readOAuthConfig } = await import('../src/lib/oauth-config');
 
@@ -55,4 +56,15 @@ test('the official api hosts fall back to fluxer.com', async () => {
     useInstance(apiBase, null);
     assert.equal(await authorizeUrl(), 'https://fluxer.com/oauth2/authorize');
   }
+});
+
+test('the invite route redirects to the bot of the instance', async () => {
+  useInstance('https://self.test/api/v1', { webapp: 'https://self.test' });
+  const response = await invite();
+  assert.equal(response.status, 302);
+  const url = new URL(String(response.headers.get('location')));
+  assert.equal(url.origin + url.pathname, 'https://self.test/oauth2/authorize');
+  assert.equal(url.searchParams.get('client_id'), '4711');
+  assert.equal(url.searchParams.get('scope'), 'bot');
+  assert.equal(url.searchParams.has('guild_id'), false);
 });

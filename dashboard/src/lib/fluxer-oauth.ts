@@ -203,13 +203,12 @@ export function canManageGuild(
   return (bits & ADMINISTRATOR) !== 0n || (bits & MANAGE_GUILD) !== 0n;
 }
 
-export async function buildBotInviteUrl(config: OAuthConfig, guildId: string): Promise<string> {
+export async function buildBotInviteUrl(config: OAuthConfig, guildId?: string): Promise<string> {
   const params = new URLSearchParams({
     client_id: config.clientId,
     scope: 'bot',
     permissions: VINTO_BOT_PERMISSIONS,
-    guild_id: guildId,
-    disable_guild_select: 'true',
+    ...(guildId ? { guild_id: guildId, disable_guild_select: 'true' } : {}),
   });
   return `${await getAuthorizeUrl(config)}?${params.toString()}`;
 }

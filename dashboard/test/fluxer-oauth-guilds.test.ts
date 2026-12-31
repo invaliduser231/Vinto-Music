@@ -63,3 +63,12 @@ test('the add link preselects the guild and asks for the bot permissions', async
   assert.equal(url.searchParams.get('permissions'), VINTO_BOT_PERMISSIONS);
   assert.equal(VINTO_BOT_PERMISSIONS, '36029106285308992');
 });
+
+test('the add link without a guild leaves the choice to the user', async () => {
+  const url = new URL(await buildBotInviteUrl(config));
+  assert.equal(url.origin + url.pathname, 'https://web.test/oauth2/authorize');
+  assert.equal(url.searchParams.get('client_id'), config.clientId);
+  assert.equal(url.searchParams.get('permissions'), VINTO_BOT_PERMISSIONS);
+  assert.equal(url.searchParams.has('guild_id'), false);
+  assert.equal(url.searchParams.has('disable_guild_select'), false);
+});

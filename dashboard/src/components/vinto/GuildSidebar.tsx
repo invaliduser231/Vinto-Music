@@ -51,7 +51,7 @@ export function GuildSidebar({
         ) : null
       ))}
       <a
-        href="https://invite.vinto.music"
+        href="/api/invite"
         target="_blank"
         rel="noopener noreferrer"
         className="vinto-guild-item"
