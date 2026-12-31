@@ -72,8 +72,8 @@ test('the pkce challenge is the S256 hash of the verifier', () => {
   assert.equal(pair.challenge, createHash('sha256').update(pair.verifier).digest('base64url'));
 });
 
-test('the authorize url carries the challenge with the S256 method', () => {
-  const url = new URL(buildAuthorizeUrl(config(), 'state-1', 'challenge-1'));
+test('the authorize url carries the challenge with the S256 method', async () => {
+  const url = new URL(await buildAuthorizeUrl(config(), 'state-1', 'challenge-1'));
   assert.equal(url.searchParams.get('code_challenge'), 'challenge-1');
   assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
   assert.equal(url.searchParams.get('state'), 'state-1');

@@ -20,5 +20,5 @@ export async function GET() {
     maxAge: 600,
   });
 
-  return Response.redirect(buildAuthorizeUrl(config, state, pkce.challenge));
+  return Response.redirect(await buildAuthorizeUrl(config, state, pkce.challenge));
 }

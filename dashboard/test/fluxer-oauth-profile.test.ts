@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { fetchOAuthUser } from '../src/lib/fluxer-oauth';
-import { getFluxerMediaBase, instanceDiscoveryUrl, resetFluxerMediaBaseCache } from '../src/lib/fluxer-instance';
+import { getFluxerMediaBase, instanceDiscoveryUrl, resetInstanceEndpointsCache } from '../src/lib/fluxer-instance';
 import type { OAuthConfig } from '../src/lib/oauth-config';
 
 const config: OAuthConfig = {
@@ -41,7 +41,7 @@ test('discovery url strips the api version', () => {
 test('media base comes from discovery once and is cached', async () => {
   delete process.env.FLUXER_CDN_BASE;
   delete process.env.NEXT_PUBLIC_FLUXER_CDN_BASE;
-  resetFluxerMediaBaseCache();
+  resetInstanceEndpointsCache();
   const calls = installFetch((url) => (
     url.endsWith('/.well-known/fluxer')
       ? { status: 200, body: { endpoints: { media: 'https://media.test' } } }
@@ -55,7 +55,7 @@ test('media base comes from discovery once and is cached', async () => {
 
 test('the env override wins over discovery', async () => {
   process.env.FLUXER_CDN_BASE = 'https://cdn.override.test/';
-  resetFluxerMediaBaseCache();
+  resetInstanceEndpointsCache();
   const calls = installFetch(() => null);
   try {
     assert.equal(await getFluxerMediaBase(config.apiBase), 'https://cdn.override.test');
@@ -66,7 +66,7 @@ test('the env override wins over discovery', async () => {
 });
 
 test('userinfo fallback prefers the global name and uses the discovered media host', async () => {
-  resetFluxerMediaBaseCache();
+  resetInstanceEndpointsCache();
   installFetch((url) => {
     if (url.endsWith('/.well-known/fluxer')) return { status: 200, body: { endpoints: { media: 'https://media.test' } } };
     if (url.endsWith('/users/@me')) return { status: 403, body: {} };
@@ -82,7 +82,7 @@ test('userinfo fallback prefers the global name and uses the discovered media ho
 });
 
 test('userinfo fallback uses the username when there is no global name', async () => {
-  resetFluxerMediaBaseCache();
+  resetInstanceEndpointsCache();
   installFetch((url) => {
     if (url.endsWith('/users/@me')) return { status: 403, body: {} };
     if (url.endsWith('/oauth2/userinfo')) return { status: 200, body: { id: '42', username: 'rainer', global_name: null } };

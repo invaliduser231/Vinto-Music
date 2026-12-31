@@ -65,7 +65,7 @@ Register `http://localhost:3000/api/auth/callback` as a redirect URI on your Flu
 
 Defaults:
 
-- Authorize: `https://fluxer.com/oauth2/authorize` (user login + consent in the Fluxer web app)
+- Authorize: `/oauth2/authorize` on the web app that the instance reports, `https://fluxer.com` for the official one. `FLUXER_OAUTH_AUTHORIZE_URL` overrides it
 - Token: `https://fluxer.com/api/oauth2/token` (not under `/v1`)
 - Revoke: the token URL with `/revoke` appended, called once on logout
 - API: `https://fluxer.com/api/v1` for userinfo and guilds

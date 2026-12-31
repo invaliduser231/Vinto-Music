@@ -20,7 +20,7 @@ function restoreEnv(snapshot: Record<string, string | undefined>) {
   }
 }
 
-test('readOAuthConfig uses web app authorize and root token endpoints', () => {
+test('readOAuthConfig uses the root token endpoint', () => {
   const snapshot = { ...process.env };
   for (const [key, value] of Object.entries(REQUIRED_ENV)) {
     process.env[key] = value;
@@ -30,7 +30,7 @@ test('readOAuthConfig uses web app authorize and root token endpoints', () => {
 
   const config = readOAuthConfig();
   assert.ok(config);
-  assert.equal(config.authorizeUrl, 'https://fluxer.com/oauth2/authorize');
+  assert.equal(config.authorizeUrl, null);
   assert.equal(config.tokenUrl, 'https://api.fluxer.app/oauth2/token');
   assert.equal(config.apiBase, 'https://api.fluxer.app/v1');
 
@@ -50,7 +50,7 @@ test('readOAuthConfig defaults to the fluxer.com api and token endpoint', () => 
   assert.ok(config);
   assert.equal(config.apiBase, 'https://fluxer.com/api/v1');
   assert.equal(config.tokenUrl, 'https://fluxer.com/api/oauth2/token');
-  assert.equal(config.authorizeUrl, 'https://fluxer.com/oauth2/authorize');
+  assert.equal(config.authorizeUrl, null);
 
   restoreEnv(snapshot);
 });

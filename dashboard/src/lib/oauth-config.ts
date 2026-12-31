@@ -3,7 +3,7 @@ export type OAuthConfig = {
   clientSecret: string;
   redirectUri: string;
   apiBase: string;
-  authorizeUrl: string;
+  authorizeUrl: string | null;
   tokenUrl: string;
   revokeUrl: string;
   scope: string;
@@ -28,7 +28,7 @@ export function readOAuthConfig(): OAuthConfig | null {
     clientSecret,
     redirectUri,
     apiBase,
-    authorizeUrl: process.env.FLUXER_OAUTH_AUTHORIZE_URL?.trim() || 'https://fluxer.com/oauth2/authorize',
+    authorizeUrl: process.env.FLUXER_OAUTH_AUTHORIZE_URL?.trim() || null,
     tokenUrl,
     revokeUrl: `${tokenUrl}/revoke`,
     scope: process.env.FLUXER_OAUTH_SCOPE?.trim() || 'identify guilds',

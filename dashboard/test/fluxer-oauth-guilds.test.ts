@@ -53,8 +53,8 @@ test('owners, administrators and managers can add Vinto', () => {
   assert.equal(canManageGuild({ owner_id: '1' }, '42'), false);
 });
 
-test('the add link preselects the guild and asks for the bot permissions', () => {
-  const url = new URL(buildBotInviteUrl(config, '900'));
+test('the add link preselects the guild and asks for the bot permissions', async () => {
+  const url = new URL(await buildBotInviteUrl(config, '900'));
   assert.equal(url.origin + url.pathname, 'https://web.test/oauth2/authorize');
   assert.equal(url.searchParams.get('client_id'), config.clientId);
   assert.equal(url.searchParams.get('scope'), 'bot');

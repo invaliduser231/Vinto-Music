@@ -1,6 +1,6 @@
 import type { OAuthConfig } from './oauth-config';
 import { buildGuildIconUrl, resolveUserAvatarUrl } from './fluxer-cdn';
-import { getFluxerMediaBase } from './fluxer-instance';
+import { getAuthorizeUrl, getFluxerMediaBase } from './fluxer-instance';
 
 export type OAuthTokenResponse = {
   access_token: string;
@@ -32,7 +32,11 @@ const MANAGE_GUILD = 1n << 5n;
 const GUILD_PAGE_SIZE = 100;
 const GUILD_PAGE_LIMIT = 20;
 
-export function buildAuthorizeUrl(config: OAuthConfig, state: string, codeChallenge?: string | null): string {
+export async function buildAuthorizeUrl(
+  config: OAuthConfig,
+  state: string,
+  codeChallenge?: string | null,
+): Promise<string> {
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: config.clientId,
@@ -44,7 +48,7 @@ export function buildAuthorizeUrl(config: OAuthConfig, state: string, codeChalle
     params.set('code_challenge', codeChallenge);
     params.set('code_challenge_method', 'S256');
   }
-  return `${config.authorizeUrl}?${params.toString()}`;
+  return `${await getAuthorizeUrl(config)}?${params.toString()}`;
 }
 
 export class OAuthTokenError extends Error {
@@ -199,7 +203,7 @@ export function canManageGuild(
   return (bits & ADMINISTRATOR) !== 0n || (bits & MANAGE_GUILD) !== 0n;
 }
 
-export function buildBotInviteUrl(config: OAuthConfig, guildId: string): string {
+export async function buildBotInviteUrl(config: OAuthConfig, guildId: string): Promise<string> {
   const params = new URLSearchParams({
     client_id: config.clientId,
     scope: 'bot',
@@ -207,7 +211,7 @@ export function buildBotInviteUrl(config: OAuthConfig, guildId: string): string 
     guild_id: guildId,
     disable_guild_select: 'true',
   });
-  return `${config.authorizeUrl}?${params.toString()}`;
+  return `${await getAuthorizeUrl(config)}?${params.toString()}`;
 }
 
 export async function fetchUserGuilds(
@@ -253,7 +257,7 @@ export async function fetchUserGuilds(
         icon,
         iconUrl: buildGuildIconUrl(id, icon, { size: 96, cdnBase }),
         canManage,
-        inviteUrl: canManage ? buildBotInviteUrl(config, id) : null,
+        inviteUrl: canManage ? await buildBotInviteUrl(config, id) : null,
       });
     }
 
