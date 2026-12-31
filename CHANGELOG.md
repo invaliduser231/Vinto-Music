@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.29.0] - 2026-12-31
+
+- Docker: the bot and dashboard images are also published for arm64
+- Dashboard: sign-in and invite links lead to the Fluxer instance behind `FLUXER_API_BASE` (`FLUXER_OAUTH_AUTHORIZE_URL` overrides them), and the invite button adds your own bot instead of the hosted Vinto
+- Deployment:
+  - the Spotify and Pandora token addresses for NodeLink point to the new domain
+  - `NODELINK_SOURCES_PANDORA_ENABLED` in `.env` reaches NodeLink
+- Tests: links on self-hosted instances
+
 ## [0.28.0] - 2026-12-30
 
 - Audio: LiveKit and Fluxer Voice send with real-time priority, so a busy host no longer causes short stutters (`VOICE_REALTIME_ENABLED`, needs the `SYS_NICE` capability from `docker-compose.yml`)
