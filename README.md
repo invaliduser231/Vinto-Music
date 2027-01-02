@@ -4,12 +4,8 @@
 
 # Vinto Music Bot
 
-Music bot for Fluxer. Plays YouTube, SoundCloud, Deezer, Bandcamp and radio, imports Spotify and Apple Music links, scrobbles to Last.fm and keeps playing 24/7. Invite the hosted bot or run your own with Docker Compose.
+Vinto plays music in Fluxer voice channels. Type a song name or paste a link, and everyone in the channel listens together. Invite the hosted bot or run your own with Docker Compose.
 
-[![Node.js](https://img.shields.io/badge/Node.js-24%2B-339933?style=for-the-badge&logo=node.js&logoColor=white)](#requirements)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Required-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](#requirements)
-[![NodeLink](https://img.shields.io/badge/NodeLink-Playback-7c3aed?style=for-the-badge)](#requirements)
-[![Monitoring](https://img.shields.io/badge/Monitoring-healthz%20%7C%20readyz%20%7C%20metrics-0A66C2?style=for-the-badge)](#what-it-does)
 
 [![Invite Bot](https://img.shields.io/badge/Invite-Hosted%20Bot-ff2d78?style=for-the-badge)](https://fluxer.com/oauth2/authorize?client_id=1474774210677452817&scope=bot&permissions=36029106285308992)
 [![Communities](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdashboard.vinto.music%2Fapi%2Fstats&query=%24.guilds&label=Communities&color=ff2d78&style=for-the-badge&cacheSeconds=3600)](https://fluxer.com/oauth2/authorize?client_id=1474774210677452817&scope=bot&permissions=36029106285308992)
@@ -24,13 +20,12 @@ Music bot for Fluxer. Plays YouTube, SoundCloud, Deezer, Bandcamp and radio, imp
 
 ## Overview
 
-| Area | Highlights |
-| --- | --- |
-| Playback | NodeLink-backed YouTube, SoundCloud, Deezer, Bandcamp, Audius, radio streams, and mirrored imports from Spotify, Apple Music, Amazon Music, Tidal, Audiomack, Mixcloud, and JioSaavn |
-| Reliability | reconnect, playback resume, 24/7 voice watchdog, heartbeat watchdogs, REST retries, graceful shutdown |
-| Look and feel | now playing cards with cover art, replies in English, German, Brazilian Portuguese, Spanish and Turkish |
-| Persistence | playlists, favorites, history, templates, recap state, reputation/taste signals |
-| Operations | `/healthz`, `/readyz`, `/metrics`, structured logging, optional Sentry |
+- Plays YouTube, SoundCloud, Deezer, Bandcamp, Audius and radio streams
+- Takes Spotify, Apple Music, Amazon Music and Tidal links and plays the matching tracks
+- Runs a separate queue for each voice channel, so several groups can listen at once
+- Stays in the channel 24/7 if you want, and comes back after a restart
+- Saves playlists, favorites and history, and scrobbles to Last.fm, Libre.fm and ListenBrainz
+- Replies in English, German, Brazilian Portuguese, Spanish and Turkish
 
 ## Jump To
 
